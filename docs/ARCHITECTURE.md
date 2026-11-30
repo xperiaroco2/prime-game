@@ -2688,8 +2688,9 @@ with `SnapshotBuffer`'s poses. What the build pinned:
   drawn pose (accepted); the own steps' plan (WorldSounds) carries the own strength, and the step cadence follows the
   blended cycle (`lerpf` of Walk's and the drunk walk's). When the clip lands: its `CONTACTS` row and the profile's
   `clip_mps` for it, and `tools/assets/asset_contract.json` (which marks no clip optional, so it is not listed yet).
-  The drift turns the walk after the keys' direction caps (`side_speed_mps`, `back_speed_mps`, which only the client
-  keeps), so a drunk walk may exceed them by up to the turn (45 degrees at full); the host checks travel only.
+  The drift turns the walk before the direction caps are chosen (`side_speed_mps`, `back_speed_mps`, which only the
+  client keeps; the host checks travel only), so a drunk walk keeps the cap of the way it really goes (#1733,
+  `player_controller_drunk_test`).
 
 #### 4.7.7 Movement on the network: the code (M4-7, #143)
 - `client/player/`: `PlayerController` takes `rules` (the mode's `PlayerRules`) and, `attach()`ed to the

@@ -491,7 +491,11 @@ func _walk(delta: float) -> void:
 		and not _crouched
 		and not sprint_held
 	)
-	var cap := INF if exiting else _direction_cap()
+	# The drunk drift (#1391, the length kept), turned before the direction cap (#1733).
+	var drift := 0.0
+	if not exiting and _drunk_strength > 0.0 and not move_input.is_zero_approx():
+		drift = DrunkFeel.drift_angle(_drunk_strength, _drift_clock, _drunk_seed(), tuning)
+	var cap := INF if exiting else _direction_cap(drift)
 	if _sprinting and cap <= _speed_of(false):
 		_sprinting = false  # no stamina spent on a sprint the cap takes away (#1334)
 	# The step's own speed before the direction cap: the most the drive may keep while easing.
@@ -507,11 +511,8 @@ func _walk(delta: float) -> void:
 		# A coast is a tick without own movement: the host allows it the walk's travel only
 		# (MovementRule._allowed_travel), Shift held or not.
 		limit = minf(limit, rules.walk_speed_mps)
-	elif _drunk_strength > 0.0:
-		# The drunk drift (#1391): the keys' direction turned, its length kept, so the walk is
-		# never faster than the host's MovementRule allows; never the exit out of `movers`.
-		var angle := DrunkFeel.drift_angle(_drunk_strength, _drift_clock, _drunk_seed(), tuning)
-		steering = DrunkFeel.drifted(steering, angle)
+	elif drift != 0.0:
+		steering = DrunkFeel.drifted(steering, drift)
 	_drive = _driven(steering * speed, speed, limit, delta, exiting)
 	var wish := _push_apart(_drive, delta)
 	velocity.x = wish.x
@@ -678,11 +679,11 @@ func _speed_of(sprinting: bool) -> float:
 
 ## The fastest the keys' direction may move (#1334, art #196): the mode's side_speed_mps for its
 ## sideways part and back_speed_mps in the back family (Locomotion's switch, its hysteresis kept
-## in _moving_back), against the aim; INF without keys or caps.
-func _direction_cap() -> float:
+## in _moving_back), the heading turned by `drift` (#1733); INF without keys or caps.
+func _direction_cap(drift := 0.0) -> float:
 	if move_input.is_zero_approx():
 		return INF
-	var heading := atan2(-move_input.x, move_input.y)
+	var heading := wrapf(atan2(-move_input.x, move_input.y) + drift, -PI, PI)
 	var family := Locomotion.family_of(heading, _moving_back)
 	_moving_back = family == Locomotion.BACK
 	return Locomotion.speed_cap(heading, family, rules.side_speed_mps, rules.back_speed_mps)
