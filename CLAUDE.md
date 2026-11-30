@@ -114,5 +114,5 @@ Code → `code-reviewer` (+ `netcode-security-reviewer`: `core/ server/ net/ voi
   AGENT_WORKFLOW §8.1).
 
 ## Talking to the humans
-In a chat with a human (not a workflow agent), read `docs/HUMAN_SESSIONS.md` before your first reply and after a
-compaction: how to talk, launching a workflow, memory ("запам'ятай"), the dictation glossary.
+In a chat with a human (not a workflow agent), read `docs/HUMAN_SESSIONS.md` before your first reply and again after
+a compaction: dictation, a command for a human, launching a workflow, memory, the glossary.
