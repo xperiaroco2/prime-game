@@ -28,22 +28,27 @@ func test_a_stall_in_the_middle_of_a_walk_corrects_no_honest_bot() -> void:
 
 
 func test_a_stall_within_the_tick_lead_after_the_first_claim_corrects_no_honest_bot() -> void:
-	# The first claim of an epoch waits out the stall in the host's socket, and the credit starts
-	# when it is applied (MovementRule.TICK_LEAD): a stall up to the lead (0.5 s) costs nothing.
+	# The first claim of an epoch waits out the stall in the host's socket; the credit counts from
+	# the placement (#1727), so a stall within the lead (0.5 s) costs nothing, as it always did.
 	var runner := _walk_through(400 * MSEC, true)
 	assert_array(Array(runner.failures)).is_empty()
 	assert_int(runner.clients[2].corrections).is_equal(0)
 
 
-func test_a_stall_past_the_tick_lead_after_the_first_claim_corrects_once() -> void:
-	# The accepted limit (ARCHITECTURE §7.1: a client whose ticks ran ahead of a stalled host's is
-	# corrected once): past the lead the claims that follow cover more client ticks than the credit
-	# counted since the first one was applied, and each bot's next claim is corrected (the run
-	# stops there: ScenarioBot fails it). A rule change that forgives this changes this test.
-	var runner := _walk_through(600 * MSEC, true)
-	assert_str("\n".join(runner.failures)).contains("a Correction outside a placement")
-	for number: int in [1, 2]:
-		assert_int(runner.clients[number].corrections).is_equal(1)
+func test_a_stall_past_the_tick_lead_after_the_first_claim_corrects_no_honest_bot() -> void:
+	# Before #1727 the accepted limit: past the lead the claims that followed covered more client
+	# ticks than the credit counted since the first one was applied, and each bot's next claim was
+	# corrected (the playchecks' honest bots, joined right before the setup's stall). The credit
+	# now counts from the placement (ARCHITECTURE §7.1): the stall is time the bots had.
+	for stall_ms: int in [600, 1500]:
+		var runner := _walk_through(stall_ms * MSEC, true)
+		(
+			assert_array(Array(runner.failures))
+			. override_failure_message("a stall of %d ms: %s" % [stall_ms, runner.failures])
+			. is_empty()
+		)
+		for number: int in [1, 2]:
+			assert_int(runner.clients[number].corrections).is_equal(0)
 
 
 ## Bot 2 walks to FAR_POINT, a few seconds, while bot 1 stands; the simulated clock stalls once for

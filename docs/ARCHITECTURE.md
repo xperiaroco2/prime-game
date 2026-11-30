@@ -1734,9 +1734,8 @@ refused bot), `ViewFile` and the entry `bots_main.gd`. What the build pinned:
   hostile acts after the honest claims of the frame went out, as before). The perf and playcheck runners keep
   claiming as they poll, so their bots move one client tick at most per frame (a stall slows them down).
   `tests/scenarios/bots_stall_test.gd` stalls the one-process runner's clock (`BotsRunner._frame_usec`) in the
-  middle of a walk (60 ms to 1.5 s: no correction; 120 ms and more corrected before the fix), and pins the
-  accepted limit of §7.1.5: a stall right after the first claim of an epoch costs nothing up to `TICK_LEAD` (0.5 s)
-  and corrects the bots once past it. `tests/scenarios/bots_enet_test.gd` covers the ENet runner's start below.
+  middle of a walk (60 ms to 1.5 s: no correction; 120 ms and more corrected before the fix), and right after the
+  first claim of an epoch (0.4 s to 1.5 s: no correction, a host stall since the placement being credit, §7.1.5). `tests/scenarios/bots_enet_test.gd` covers the ENet runner's start below.
 - Bot 1 sends the `ForceRole`s once it knows the peer of every bot that joins at the start, then the setup's
   `ChangeSettings`, as the core runner does at tick 0; a later joiner's `ForceRole` goes once it connected.
 - Over ENet bot 1 takes its first step only once every bot that joins at the start is in its lobby (their
@@ -6994,11 +6993,24 @@ tolerance is a constant of `MovementRule`, a placeholder "not a decision" unless
   one tick of credit per host tick and keeps at most `MAX_TICK_CREDIT`
   (200 ticks, 10 s); a claim may cover no more client ticks than its credit. So a catch-up burst after a stall
   (#70: 50 to 100 claims in one host tick after 5 s, or, merged by the LATEST lane (§4), one claim covering
-  them all) passes, a client that runs its tick ahead gets
-  `TICK_LEAD` (10 ticks) at most, and no claim buys distance by inflating its tick delta. A claim past its credit
+  them all) passes, a client that runs its tick ahead of the host's gets
+  `TICK_LEAD` (10 ticks) at most beyond the host ticks it lived through, and no claim buys distance by inflating its tick delta. A claim past its credit
   is corrected and the next claim starts a new client-tick baseline (credit not refilled), so a client whose ticks
   ran ahead of a stalled host's is corrected once, not on every later claim. A placement (§3.2)
-  restarts the credit and the client-tick baseline, and settles the ticks since the last claim as standing still.
+  restarts the credit and the client-tick baseline (#1727): the credit counts from the latest of the placement's
+  tick (`PlayerState.new_epoch` records it as `epoch_tick`), the current phase's entry and the last tick before
+  this one on which any command was applied (`Match.applied_before`; `MovementRule._credit_from`), not from the
+  epoch's first claim: `TICK_LEAD` plus the host ticks since then when that claim is applied, at most
+  `MAX_TICK_CREDIT`. A first claim that waited out a host stall (in the socket, or polled after the catch-up
+  ticks) is applied late, and the claims after it honestly cover the stall. Only a host stall counts: in play
+  every client claims each tick, so a gap in the applied commands is the host's, and a first claim a client
+  withholds while the others claim gains nothing; the phase's entry bounds it where no claim could be applied
+  (the round's placement comes in the Pregame, which takes none). The ticks since the last claim are settled as
+  standing still only up to that start, so the claims covering the ticks after it pay their own stamina. An
+  unknown placement tick (-1) gives `TICK_LEAD` alone. A print's epoch starts taking claims at its end, so
+  `finish_print` moves `epoch_tick` there. Known limit (the netcode review of #1727, low): after a real host
+  stall a client that sends its epoch's first claim and not the backlog keeps the stall as credit that
+  `credit_gain` does not show (ZE10), up to the stall's length; it cannot cause the stall.
 - Speed: per covered tick the state's speed, each tick with its own flags (below; a tick past the host's clock,
   which the ledger cannot settle yet, is run on from the settled ones for the speed alone; a living player's tick
   without its own movement gets the walk speed, since only movement pays for sprint),

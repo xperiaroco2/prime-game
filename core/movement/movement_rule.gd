@@ -32,7 +32,9 @@ extends RefCounted
 ##   may cover no more client ticks than its credit. So the speed check below can trust the
 ##   client's own tick delta, and no claim teleports by inflating it. A claim past its credit is
 ##   corrected and the next one starts a new client-tick baseline, so a client whose ticks ran
-##   ahead of the host's (the host stalled and lost ticks) is corrected once and goes on.
+##   ahead of the host's (the host stalled and lost ticks) is corrected once and goes on. After a
+##   placement the credit counts from the placement's tick (PlayerState.epoch_tick), not from the
+##   epoch's first claim: a host stall between the two cost an honest client a Correction (#1727).
 ## - Jumps (`jumps`, E2): the client's count of jumps since it adopted the epoch (0 after Welcome,
 ##   a placement or a Correction), which survives the LATEST lane's merge of claims (§4.3). A count
 ##   below the last accepted claim's in the epoch is corrected, and so is a rise d above the client
@@ -89,7 +91,8 @@ const HEIGHT_SLACK_M := 0.001
 const FLOOR_PROBE_M := 0.1
 ## Horizontal travel in one claim that counts as moving, for stamina (the client's MOVE_EPSILON).
 const MOVE_EPSILON := 0.0001
-## Client ticks a player may claim ahead of the host's ticks: the credit after a placement.
+## Client ticks a player may claim ahead of the host's ticks: the credit right after a placement, to
+## which the host ticks since the placement add until the epoch's first claim is applied (#1727).
 const TICK_LEAD := 10
 ## The most host ticks of credit a player keeps: 10 s, above #70's 5 s catch-up burst.
 const MAX_TICK_CREDIT := 200
@@ -206,7 +209,9 @@ func apply(ctx: MatchContext, command: MatchCommand) -> void:
 		return
 	var motion := _motion(ctx.state, player.peer)
 	if motion.epoch != player.epoch:
-		_after_placement(motion, player, ctx.state.player_rules, ctx.tick)
+		_after_placement(
+			motion, player, ctx.state.player_rules, ctx.tick, _credit_from(ctx, player)
+		)
 	SelfStatusFeed.touch(ctx.state, player.peer)
 	var claim := _read(command)
 	if claim == null:
@@ -617,14 +622,18 @@ static func _floor_under(world: WorldQuery, feet: Vector3, rules: PlayerRules) -
 
 
 ## A placement (PlacePlayers, §3.2) set the player's position and epoch: the claims start again
-## from there, on the floor, with a fresh client-tick baseline and credit. The ticks since the
-## last claim are settled as standing still: the player did not move itself across the scene
-## change.
+## from there, on the floor, with a fresh client-tick baseline and the credit since the placement
+## (TICK_LEAD plus the host ticks since PlayerState.epoch_tick, at most MAX_TICK_CREDIT). The
+## ticks since the last claim are settled as standing still: the player did not move itself across
+## the scene change.
 static func _after_placement(
-	motion: Motion, player: PlayerState, rules: PlayerRules, now: int
+	motion: Motion, player: PlayerState, rules: PlayerRules, now: int, from: int
 ) -> void:
 	motion.epoch = player.epoch
-	motion.credit = TICK_LEAD
+	# The credit counts from `from`, not from this first claim's apply (#1727): a host stall between
+	# them (the claim waiting in the socket, the catch-up ticks run first) is time the client really
+	# had, as if it had claimed at once and then stood.
+	motion.credit = TICK_LEAD + now - from
 	motion.credit_tick = now
 	motion.base_y = player.position.y
 	motion.jumping = false
@@ -637,12 +646,28 @@ static func _after_placement(
 	player.claim_tick = -1
 	player.sprint_held = false
 	player.moving = false
-	StaminaLedger.settle_ahead(player, rules, now)
+	# Standing still only up to `from`: the claims that cover the ticks after it settle them with
+	# their own flags, so the credit buys no sprint stamina.
+	StaminaLedger.settle_ahead(player, rules, from)
+
+
+## The host tick the credit after a placement counts from (#1727): the latest of the placement's
+## (PlayerState.epoch_tick), the current phase's entry (only from there could a claim be applied:
+## the round's placement comes in the Pregame, which takes none) and the last tick before this one
+## on which any command was applied (MatchContext.applied_before: only a host stall counts); at
+## most MAX_TICK_CREDIT - TICK_LEAD ticks back; `ctx.tick` itself (TICK_LEAD alone) when unknown.
+static func _credit_from(ctx: MatchContext, player: PlayerState) -> int:
+	if player.epoch_tick < 0:
+		return ctx.tick
+	# A host stall alone counts: in play the other clients' claims are applied each tick, so a gap
+	# since the last command applied is the host's, and a withheld first claim gains nothing.
+	var from := maxi(maxi(player.epoch_tick, ctx.phase_entered_tick()), ctx.applied_before())
+	return clampi(from, ctx.tick - (MAX_TICK_CREDIT - TICK_LEAD), ctx.tick)
 
 
 ## A failed check: a new epoch and the host's position, to that player only (§7).
 static func _correct(ctx: MatchContext, player: PlayerState, motion: Motion) -> void:
-	player.epoch += 1
+	player.new_epoch(ctx.tick)
 	motion.epoch = player.epoch
 	# The client counts its jumps from 0 again once it adopts the new epoch (§4.3).
 	motion.jumps = 0

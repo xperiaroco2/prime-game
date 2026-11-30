@@ -68,6 +68,11 @@ var _phase_spec: PhaseSpec
 var _started := false
 var _now := 0
 var _ticked_through := -1
+## The tick of the commands applied last, and the last earlier tick any command was applied on (-1
+## before any): a host stall applies none, so MovementRule's credit after a placement counts it
+## from there (#1727).
+var _apply_tick := -1
+var _applied_before := -1
 var _in_tick := false
 ## True while a row's actions and the old phase's exit run: no outcome may be reported then.
 var _in_transition := false
@@ -187,6 +192,11 @@ func start(at_tick: int) -> bool:
 	return true
 
 
+## The last tick before the current commands' on which any command was applied, or -1 (#1727).
+func applied_before() -> int:
+	return _applied_before
+
+
 ## One command, stamped with the next tick to run: an intent or a server command. False when it
 ## cannot be applied (not started, or the wrong tick); a rejected intent still returns true.
 ## The command log keeps `command` itself (while `recording`): never change it after this call.
@@ -203,6 +213,9 @@ func apply(command: MatchCommand) -> bool:
 		)
 		return false
 	_now = command.tick
+	if _now != _apply_tick:
+		_applied_before = _apply_tick
+		_apply_tick = _now
 	if recording:
 		command_log.commands.append(command)
 	_begin_step()

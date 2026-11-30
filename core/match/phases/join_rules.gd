@@ -90,7 +90,7 @@ static func hello(ctx: MatchContext, command: MatchCommand, spec: PhaseSpec) -> 
 	joined.velocity = Vector3.ZERO
 	if facing != Vector3.ZERO:
 		joined.facing = facing
-	joined.epoch += 1
+	joined.new_epoch(ctx.tick)
 	# Before Welcome, which copies the settings: the joiner counts (#1492).
 	PlayerCountDefaults.follow(ctx)
 	ctx.emit(_welcome(ctx, joined, spec.id, facing))
