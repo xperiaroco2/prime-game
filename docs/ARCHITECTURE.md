@@ -2665,19 +2665,31 @@ with `SnapshotBuffer`'s poses. What the build pinned:
   heights' difference at `PlayerTuning.view_catch_up_seconds`' rate (a body drawn for the first time: at once). A
   downed body lies at standing size. The spectate camera stands at the target body's head, crouched or not.
 - **Drunk** (#1391; GDD §3 Base mode, "The bar"; §7.1.20): the own `ClientModel.drunk` (from `SelfStatus`, 0 at
-  `clear_match`) eases `PlayerController`'s strength 0..1 (`DrunkFeel.strength`: the value's share of the mode's
-  `drunk_too_much_at`, 0 in a mode with no bar) once per physics step over `PlayerTuning.drunk_ease_seconds`, only
+  `clear_match`) eases `PlayerController`'s strength 0..1 (`DrunkFeel.strength`: the value's share of
+  `DrunkFeel.full_at`, the mode's `drunk_too_much_at`, else its `drunk_max`, 0 without rules) once per physics step over `PlayerTuning.drunk_ease_seconds`, only
   while living. The **sway** (own view only): `_process`, switched on only while the strength is above 0 (sober: no
   cost), rolls and pitches the camera under the head (`DrunkFeel.sway`, two sines on a render clock, the own peer id
   the phase), never its yaw; the head, whose look is the claim's facing (`look_vector()`), never sways, so the host's
   sight and strike checks and the own aim ray do not move. The crosshair, at the swayed camera's centre, then sits
-  up to 1 degree of pitch off that ray (a few cm at a 2 m reach): the aim is the head's, not the picture's. The ears follow the swayed camera (`LifeView._place_ears`),
+  up to the pitch cap off that ray (3 degrees, a few cm at a 2 m reach): the aim is the head's, not the picture's. The ears follow the swayed camera (`LifeView._place_ears`),
   on purpose. The **drift**: `_walk` turns the keys' steering about UP by `DrunkFeel.drift_angle` (a wander plus
   an optional lean, on the physics clock) before the ease and the speed limit, never the walk out of `movers`; the
   turn keeps the length, so the walk is never faster and the host's travel check accepts it with no allowance
   (§7.1.20). Remote players are drawn from their positions, so every peer sees the drift with no wire field. A life
   change, the own respawn and placement (`look_level()`) end both at once; the value's decay eases them out. Every
-  number is in `PlayerTuning`'s Drunk group, provisional (the engineer's taste, #1391).
+  number is in `PlayerTuning`'s Drunk group, provisional (the engineer's taste, #1391); since #1730 (his (b)) the
+  strength's curve is 0.6, so one mug (40 of 90) is already 0.61 of full: roll up to 10 degrees, pitch 3, a 35 degree
+  wander and a 10 degree lean. **The drunk walk others see** (#1730): AvatarViews gives each remote plan the walker's
+  strength (`DrunkFeel.strength` of the snapshot's public `drunk`, the same curve), and the mirror's own stand-in the
+  own; a Walk plan leans into `AvatarClips.WALK_DRUNK` (`Plan.drunk`) where the character has the clip: the rig's
+  `Walk` slot is then a cyclic BlendSpace1D, Walk at 0 and the drunk walk at 1. The clip's name is provisional (the art
+  lane makes and names it after the dungarees); without it, today's alien, Walk plays alone. A remote strength eases
+  in as the own does (`drunk_ease_seconds`) and is read from the newest snapshot, an interpolation delay ahead of the
+  drawn pose (accepted); the own steps' plan (WorldSounds) carries the own strength, and the step cadence follows the
+  blended cycle (`lerpf` of Walk's and the drunk walk's). When the clip lands: its `CONTACTS` row and the profile's
+  `clip_mps` for it, and `tools/assets/asset_contract.json` (which marks no clip optional, so it is not listed yet).
+  The drift turns the walk after the keys' direction caps (`side_speed_mps`, `back_speed_mps`, which only the client
+  keeps), so a drunk walk may exceed them by up to the turn (45 degrees at full); the host checks travel only.
 
 #### 4.7.7 Movement on the network: the code (M4-7, #143)
 - `client/player/`: `PlayerController` takes `rules` (the mode's `PlayerRules`) and, `attach()`ed to the
@@ -2720,7 +2732,10 @@ with `SnapshotBuffer`'s poses. What the build pinned:
   the sway's caps and the unswayed facing; the drift never faster than the walk; the ease-out, a knockdown and a
   placement; the walk out of `movers` unchanged) and `player_network_drunk_test.gd` (`NetPair.with_bar()` and
   `make_drunk()`: at drunk 89 the walk and sprint drift with 0 corrections and the host draws the joiner where it
-  walked); `client/dev/drunk_low_preview.tscn` and `drunk_high_preview.tscn` for `shot`.
+  walked); `client/dev/drunk_low_preview.tscn` and `drunk_high_preview.tscn` for `shot`. #1730: one mug already
+  shows and each shows more (`drunk_feel_test`), `full_at`, the plan's drunk only on a walk with the clip
+  (`avatar_clips_test`), the rig's Walk blend and its fallback (`character_rig_test`), another client's plan from the
+  snapshot (`avatar_views_character_test`), and the playcheck `drunk_walk` (A drinks and walks, B watches).
 - Not headless: how the others look moving, the overlay's key and the feel; the one-PC playtest (the M4 ADR's §6)
   checks them, and the two-machine one records its movement notes on #76.
 
@@ -5142,7 +5157,8 @@ body colour (a follow-up of #522), and a mirror or shadow of the own living play
   family switch at 100° off forward with a ±10° dead zone each way (`family_of(heading, was_back)`). `speed_cap`:
   the back family (its diagonals too) at most `PlayerRules.back_speed_mps`, any move's sideways part at most
   `side_speed_mps` (0: none). `CONTACTS`: the table's cycle and foot contacts per clip at rate 1 (§4.7.43).
-  The alien (#1693) has the four diagonals, `Walk` and `Crouch_Run` (`AvatarClips.EXTRA_CLIPS`: a plan names them
+  The alien (#1693) has the four diagonals, `Walk` and `Crouch_Run` (`AvatarClips.EXTRA_CLIPS`, with the drunk walk
+  `Walk_Drunk` that no character has yet, #1730, §4.7.6 "Drunk": a plan names them
   only for a character that has them, its rig's or set's `extra_clips()`; the rig's `Walk` and `Crouch_Run` slots
   play `Jog_Fwd` and `Crouch_Fwd` on one without them). AvatarClips keeps slice_m1's speeds; the profile corrects
   them per clip (below).

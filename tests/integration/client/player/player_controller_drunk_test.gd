@@ -61,7 +61,9 @@ func test_drunk_the_camera_sways_within_its_caps_and_the_facing_does_not() -> vo
 		top_roll = maxf(top_roll, absf(sway.z))
 		assert_vector(player.look_vector()).is_equal_approx(facing, Vector3.ONE * 0.0001)
 	assert_bool(player.is_processing()).is_true()
-	assert_float(player.drunk_strength()).is_equal_approx(DRUNK / 90.0, 0.001)
+	assert_float(player.drunk_strength()).is_equal_approx(
+		DrunkFeel.strength(DRUNK, 90, player.tuning.drunk_curve), 0.001
+	)
 	assert_float(top_roll).is_greater(roll_cap * 0.3)
 
 

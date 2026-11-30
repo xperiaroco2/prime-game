@@ -514,6 +514,11 @@ func _plan_of(peer: int, moved: Vector3, delta: float, rules: PlayerRules) -> Av
 	state.was_back = _own_plan != null and _own_plan.back
 	state.was_walk = _own_plan != null and _own_plan.slot == AvatarClips.WALK
 	state.drawn_move = move
+	# The own drunk walk, as the others' clients draw it (#1730).
+	if model != null:
+		state.drunk = DrunkFeel.strength(
+			model.drunk, DrunkFeel.full_at(rules), player.tuning.drunk_curve
+		)
 	# The clips the others' clients draw it with (the character set's), so it hears its steps so.
 	var extras: Array[StringName] = []
 	if avatars != null and avatars.character != null:
@@ -533,16 +538,32 @@ func _cycle_of(peer: int, plan: AvatarClips.Plan) -> float:
 	var cycle := 0.0
 	var profile: CharacterProfile = null
 	if body != null and body.character() != null:
-		cycle = body.character().cycle_of(plan.base)
+		cycle = _blended_cycle(
+			body.character().cycle_of(plan.base),
+			body.character().cycle_of(AvatarClips.WALK_DRUNK),
+			plan
+		)
 		profile = body.character().profile
 	elif peer == 0 and avatars != null and avatars.character != null:
-		cycle = avatars.character.cycle_of(plan.base)
+		cycle = _blended_cycle(
+			avatars.character.cycle_of(plan.base),
+			avatars.character.cycle_of(AvatarClips.WALK_DRUNK),
+			plan
+		)
 		profile = avatars.character.profile
 	else:
 		return Locomotion.cycle_s(plan.base)
 	if profile == null:
 		return cycle
 	return cycle / profile.rate_factor(plan.base, plan.slot, plan.blend)
+
+
+## `cycle` (the plan's base clip's) blended toward the drunk walk's `drunk_cycle` by `plan`'s drunk,
+## as the rig's cyclic Walk blend plays them (#1730); `cycle` unless the plan leans into it.
+static func _blended_cycle(cycle: float, drunk_cycle: float, plan: AvatarClips.Plan) -> float:
+	if plan.drunk <= 0.0 or drunk_cycle <= 0.0:
+		return cycle
+	return lerpf(cycle, drunk_cycle, plan.drunk)
 
 
 ## The movement numbers of `peer`'s steps (0: the own player): the client's own copy of the mode's.

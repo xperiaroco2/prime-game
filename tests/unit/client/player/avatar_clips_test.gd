@@ -337,3 +337,27 @@ func test_the_walk_cone_keeps_its_dead_zone() -> void:
 	assert_str(String(AvatarClips.plan(gone, WALK, SPRINT, 2.0, 2.8, extras).slot)).is_equal(
 		"Front"
 	)
+
+
+## #1730: a walk leans into the drunk walk by the walker's drunk strength where the character has
+## the clip; without it (or off a walk: a jog, standing) the plan's drunk stays 0. A strength out of
+## range or not finite (a snapshot's value is the host's, but the maths guards) is clamped or 0.
+func test_a_walk_leans_into_the_drunk_walk_by_the_drunk_strength() -> void:
+	var extras: Array[StringName] = [AvatarClips.WALK, AvatarClips.WALK_DRUNK]
+	var walking := _moving(1.0)
+	walking.drunk = 0.6
+	var plan := AvatarClips.plan(walking, WALK, SPRINT, 0.0, 0.0, extras)
+	assert_str(String(plan.slot)).is_equal(String(AvatarClips.WALK))
+	assert_float(plan.drunk).is_equal_approx(0.6, 0.0001)
+	var no_clip: Array[StringName] = [AvatarClips.WALK]
+	assert_float(AvatarClips.plan(walking, WALK, SPRINT, 0.0, 0.0, no_clip).drunk).is_equal(0.0)
+	var jogging := _moving(4.0)
+	jogging.drunk = 0.6
+	assert_float(AvatarClips.plan(jogging, WALK, SPRINT, 0.0, 0.0, extras).drunk).is_equal(0.0)
+	var standing := _moving(0.0)
+	standing.drunk = 0.6
+	assert_float(AvatarClips.plan(standing, WALK, SPRINT, 0.0, 0.0, extras).drunk).is_equal(0.0)
+	walking.drunk = 3.0
+	assert_float(AvatarClips.plan(walking, WALK, SPRINT, 0.0, 0.0, extras).drunk).is_equal(1.0)
+	walking.drunk = NAN
+	assert_float(AvatarClips.plan(walking, WALK, SPRINT, 0.0, 0.0, extras).drunk).is_equal(0.0)

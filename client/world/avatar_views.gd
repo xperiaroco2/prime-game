@@ -77,6 +77,8 @@ var _given_tick := -1
 var _level := -1
 ## Peer -> its body's drawn position last physics frame (the drawn move picks the clip).
 var _drawn_pos: Dictionary[int, Vector3] = {}
+## Each drawn peer's drunk walk strength, eased toward the snapshot's as the own feel eases (#1730).
+var _drunk: Dictionary[int, float] = {}
 ## Each drawn peer's last AvatarClips plan (#1334): its move family's hysteresis, and WorldSounds
 ## times the footsteps by it (plan_of).
 var _plans: Dictionary[int, AvatarClips.Plan] = {}
@@ -206,6 +208,7 @@ func _physics_process(delta: float) -> void:
 			_drop(_bodies[peer])
 			_bodies.erase(peer)
 			_drawn_pos.erase(peer)
+			_drunk.erase(peer)
 			_plans.erase(peer)
 	_put_away_ragdolls()
 	_drawn_at = buffer.render_tick(now_usec())
@@ -247,7 +250,7 @@ func _physics_process(delta: float) -> void:
 			body.snap_look()
 		var move := Vector3.ZERO if placed else _drawn_move(peer, pose, delta)
 		body.set_pose(pose, move, delta)
-		_animate(body, pose, move)
+		_animate(body, pose, move, delta)
 	_fire_shots()
 	_held.clear()
 	for key: Variant in model.avatars:
@@ -297,13 +300,25 @@ func _drawn_move(peer: int, pose: SnapshotBuffer.Pose, delta: float) -> Vector3:
 
 ## Plans AvatarClips' clips of what is drawn at `pose` moving at `move` (the drawn move), against
 ## the body's yaw (it lags the aim, #1334), and plays them on `body`'s character (if any).
-func _animate(body: RemotePlayerBody, pose: SnapshotBuffer.Pose, move: Vector3) -> void:
+func _animate(
+	body: RemotePlayerBody, pose: SnapshotBuffer.Pose, move: Vector3, delta: float
+) -> void:
 	var state := AvatarClips.State.new()
 	state.downed = body.is_downed()
 	state.yaw = body.body_yaw
 	state.crouched = pose.crouched
 	state.posed = pose.posed
 	state.carrying = _two_handed(model.hand_item(body.peer))
+	# The public drunk value (the newest snapshot's, a delay ahead of the drawn pose: accepted), as
+	# strong as the drunk player's own feel and eased in as it is (#1730).
+	var shown: Dictionary = model.avatars.get(body.peer, {})
+	var tuning := body.tuning
+	var target := DrunkFeel.strength(
+		shown.get("drunk", 0) as int, DrunkFeel.full_at(rules), tuning.drunk_curve
+	)
+	var was: float = _drunk.get(body.peer, target)
+	_drunk[body.peer] = DrunkFeel.eased(was, target, delta, tuning.drunk_ease_seconds)
+	state.drunk = _drunk[body.peer]
 	var last: AvatarClips.Plan = _plans.get(body.peer)
 	state.was_back = last != null and last.back
 	state.was_walk = last != null and last.slot == AvatarClips.WALK

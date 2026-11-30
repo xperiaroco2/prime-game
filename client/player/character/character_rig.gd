@@ -77,6 +77,8 @@ var _has_carry := false
 var _has_shot := false
 ## AvatarClips.EXTRA_CLIPS the character has (read once).
 var _extras: Array[StringName] = []
+## Whether the Walk slot blends into AvatarClips.WALK_DRUNK (#1730): the character has both clips.
+var _drunk_walk := false
 
 
 ## A rig of `character`'s scene, standing in its idle clip; `with_look`: with a HeadLook (a living
@@ -119,6 +121,8 @@ func apply(plan: AvatarClips.Plan) -> void:
 		tree.set("parameters/base/transition_request", String(plan.slot))
 	if _spaces.has(plan.slot):
 		tree.set("parameters/%s/blend_position" % plan.slot, plan.blend)
+	if _drunk_walk and plan.slot == AvatarClips.WALK:
+		tree.set("parameters/%s/blend_position" % AvatarClips.WALK, plan.drunk)
 	tree.set("parameters/rate/scale", rate_of(plan))
 	_carry_target = 1.0 if plan.carry and _has_carry else 0.0
 
@@ -312,6 +316,14 @@ func _build_tree() -> void:
 func _slot_node(slot: StringName) -> AnimationRootNode:
 	if slot == AvatarClips.WALK and not player.has_animation(slot):
 		return _clip_node(AvatarClips.JOG_FWD)
+	if slot == AvatarClips.WALK and player.has_animation(AvatarClips.WALK_DRUNK):
+		# Walk at 0, the drunk walk at 1, kept in step (#1730): Plan.drunk picks the point.
+		var walk := AnimationNodeBlendSpace1D.new()
+		walk.sync_mode = AnimationNodeBlendSpace1D.SYNC_MODE_CYCLIC_MUTABLE
+		walk.add_blend_point(_clip_node(AvatarClips.WALK), 0.0)
+		walk.add_blend_point(_clip_node(AvatarClips.WALK_DRUNK), 1.0)
+		_drunk_walk = true
+		return walk
 	if slot == AvatarClips.CROUCH_RUN and not player.has_animation(slot):
 		return _clip_node(AvatarClips.CROUCH_FWD)
 	if slot != Locomotion.FRONT and slot != Locomotion.BACK:

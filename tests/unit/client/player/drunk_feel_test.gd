@@ -11,6 +11,27 @@ const LONG_S := 120.0
 const SAMPLE_S := 0.05
 
 
+## #1730, the engineer's (b): being drunk shows after the first mug and grows with each: one mug of
+## the shipped mug (its Drink amount) against the base mode's drunk_too_much_at already sways the
+## camera past 5 degrees of roll and turns the walk past 15 degrees at its peak, and two mugs more.
+func test_one_mug_already_shows_and_each_mug_shows_more() -> void:
+	var mug := load("res://content/items/mug.tres") as ItemKind
+	var one := 0
+	for rule: Rule in mug.actions:
+		for effect: RuleEffect in rule.effects:
+			if effect is Drink:
+				one = (effect as Drink).amount
+	assert_int(one).is_greater(0)
+	var full_at := (
+		(load("res://content/modes/base_mode.tres") as GameMode).player_rules.drunk_too_much_at
+	)
+	var after_one := DrunkFeel.strength(one, full_at, TUNING.drunk_curve)
+	var after_two := DrunkFeel.strength(one * 2, full_at, TUNING.drunk_curve)
+	assert_float(after_one * TUNING.sway_roll_max_deg).is_greater(5.0)
+	assert_float(after_one * (TUNING.drift_wander_deg + TUNING.drift_lean_deg)).is_greater(15.0)
+	assert_float(after_two).is_greater(after_one)
+
+
 func test_the_strength_follows_the_value_up_to_too_much_and_is_0_without_a_bar() -> void:
 	assert_float(DrunkFeel.strength(0, 90, 1.0)).is_equal(0.0)
 	assert_float(DrunkFeel.strength(45, 90, 1.0)).is_equal_approx(0.5, 0.0001)
@@ -118,3 +139,15 @@ func test_the_drift_turns_the_walk_about_up_and_keeps_its_length() -> void:
 		assert_float(rad_to_deg(walk.signed_angle_to(turned, Vector3.UP))).is_equal_approx(
 			float(degrees), 0.001
 		)
+
+
+## #1730: full drunk is the mode's drunk_too_much_at, else (no "too much") its drunk_max, 0 without
+## rules: the own feel, the others' view of it and the mirror all ask DrunkFeel.full_at.
+func test_full_drunk_is_too_much_else_the_max() -> void:
+	var rules := PlayerRules.new()
+	rules.drunk_too_much_at = 90
+	rules.drunk_max = 100
+	assert_int(DrunkFeel.full_at(rules)).is_equal(90)
+	rules.drunk_too_much_at = 0
+	assert_int(DrunkFeel.full_at(rules)).is_equal(100)
+	assert_int(DrunkFeel.full_at(null)).is_equal(0)

@@ -1,0 +1,73 @@
+# Being drunk from both sides (#1730, the engineer's (b)): in the lobby, window 1 (A) hosts, walks to
+# the bar's tap (lobby_tap's route), pours a mug with E and drinks it with the right button, then walks
+# backwards from the bar for a few seconds, facing B; window 2 (B) joins, walks up to A facing it
+# (`aim player 1`) and, from the moment A's mug turns empty (ItemChanged), watches A walk. One mug
+# is drunk 40 of the base mode's 90: the camera's sway and the walk's drift show from then on. Its
+# shots:
+#   a_drunk_walk_1, a_drunk_walk_2   A's eyes while walking drunk: the horizon rolled
+#   b_sees_a_1, b_sees_a_2           B's eyes on A walking drunk: A's drifting path (A walks backwards,
+#                                    the back family: the drunk walk, a forward Walk's blend, is not in them)
+# The frames are what the PR compares before and after; nothing here asserts a sway angle (the unit
+# tests do).
+players 2
+windows 2
+route to_tap -15,-2
+
+window 1
+wait phase lobby
+# An off-screen window lacks the focus, so the lobby captures the pointer only as the Esc menu
+# closes (#517); `use_secondary` needs the captured pointer.
+press ui_cancel
+wait esc open
+press ui_cancel
+wait esc closed
+wait pointer captured
+wait players 2 timeout=120
+frames 30
+aim station tap via to_tap
+hold sprint
+hold move_forward
+wait shown lobby.aim on timeout=120
+release move_forward
+release sprint
+frames 20
+press interact
+wait text hand.item is mug
+hold use_secondary
+frames 2
+release use_secondary
+wait text hand.item is mug_empty
+# Face B (the horizon in frame) and walk backwards from the bar, the drink easing in
+# (drunk_ease_seconds).
+aim off
+aim player 2
+hold move_back
+seconds 1.5
+shot a_drunk_walk_1
+seconds 1.0
+shot a_drunk_walk_2
+seconds 1.0
+release move_back
+aim off
+seconds 3
+
+window 2
+wait phase lobby
+press ui_cancel
+wait esc open
+press ui_cancel
+wait esc closed
+wait pointer captured
+wait players 2 timeout=120
+# Up to A at the bar, facing it.
+aim player 1
+hold move_forward
+seconds 4
+release move_forward
+wait event ItemChanged timeout=180
+seconds 1.5
+shot b_sees_a_1
+seconds 1.0
+shot b_sees_a_2
+aim off
+seconds 3

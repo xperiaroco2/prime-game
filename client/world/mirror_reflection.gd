@@ -73,6 +73,8 @@ var _plane := Transform3D.IDENTITY
 var _size := DEFAULT_SIZE_M
 var _marker_at: Node3D
 var _last_plan: AvatarClips.Plan
+## The own drunk walk's strength as the stand-in draws it, eased as the own feel (#1730).
+var _drunk := 0.0
 ## Whether the stand-in was drawn last frame: one shown again faces its look at once.
 var _self_shown := false
 ## The world environment the lens's copy was made from.
@@ -328,6 +330,11 @@ func _show_self(delta: float) -> void:
 	state.posed = pose.posed
 	state.drawn_move = pose.velocity
 	state.carrying = _carries_two_handed(own)
+	# The own drunk value, as the others' clients draw the own walk (#1730).
+	var tuning := self_body.tuning
+	var target := DrunkFeel.strength(model.drunk, DrunkFeel.full_at(rules), tuning.drunk_curve)
+	_drunk = DrunkFeel.eased(_drunk, target, delta, tuning.drunk_ease_seconds)
+	state.drunk = _drunk
 	state.was_back = _last_plan != null and _last_plan.back
 	state.was_walk = _last_plan != null and _last_plan.slot == AvatarClips.WALK
 	_last_plan = AvatarClips.plan_by(state, rules, self_body.extra_clips())

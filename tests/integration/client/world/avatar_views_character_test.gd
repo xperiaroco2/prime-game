@@ -19,6 +19,8 @@ var _views: AvatarViews
 var _model: ClientModel
 var _now := 1000000
 var _tick := 0
+## PEER's public drunk value in the snapshots _arrive makes (#1730).
+var _drunk := 0
 
 
 func before_test() -> void:
@@ -31,6 +33,7 @@ func before_test() -> void:
 	_views.clock = func() -> int: return _now
 	_views.character = CharacterSet.from_scene(Fixture.scene(), Fixture.ragdoll())
 	_tick = 0
+	_drunk = 0
 	add_child(_views)
 
 
@@ -428,6 +431,7 @@ func _arrive(at: Vector3, facing: Vector3, crouched := false, velocity := Vector
 		"velocity": velocity,
 		"facing": facing,
 		"crouched": crouched,
+		"drunk": _drunk,
 	}
 	var fields := {"tick": _tick, "avatars": {PEER: avatar}}
 	_model.fold_snapshot(fields)
@@ -470,3 +474,26 @@ func _rig() -> CharacterRig:
 func _shot_clip() -> StringName:
 	var root := _rig().tree.tree_root as AnimationNodeBlendTree
 	return (root.get_node(&"shot_clip") as AnimationNodeAnimation).animation
+
+
+## #1730: another client sees a drunk player's walk lean into the drunk walk, by the public drunk
+## value in the snapshot and the same strength the player's own feel has; sober, not at all.
+func test_a_drunk_walker_s_walk_leans_into_the_drunk_walk() -> void:
+	var clips := AvatarClips.all_clips()
+	clips.append_array(AvatarClips.EXTRA_CLIPS)
+	_views.character = CharacterSet.from_scene(Fixture.scene(clips), Fixture.ragdoll())
+	# A mode with a bar: the base mode's drunk_too_much_at (the fixture's mode has none).
+	var rules := FixtureModes.player_rules().duplicate() as PlayerRules
+	rules.drunk_too_much_at = 90
+	_views.rules = rules
+	await _stand(Vector3.ZERO)
+	await _walk(Vector3(0, 0, -0.05), Vector3.FORWARD, 10)
+	assert_str(String(_views.plan_of(PEER).slot)).is_equal(String(AvatarClips.WALK))
+	assert_float(_views.plan_of(PEER).drunk).is_equal(0.0)
+	_drunk = 40
+	# Past the ease (drunk_ease_seconds crosses 0..1): 20 ticks is a second.
+	await _walk(Vector3(0, 0, -0.05), Vector3.FORWARD, 30)
+	var body := _views.body_of(PEER)
+	var want := DrunkFeel.strength(40, rules.drunk_too_much_at, body.tuning.drunk_curve)
+	assert_float(want).is_greater(0.0)
+	assert_float(_views.plan_of(PEER).drunk).is_equal_approx(want, 0.0001)
