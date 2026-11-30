@@ -2688,8 +2688,10 @@ with `SnapshotBuffer`'s poses. What the build pinned:
   drawn pose (accepted); the own steps' plan (WorldSounds) carries the own strength, and the step cadence follows the
   blended cycle (`lerpf` of Walk's and the drunk walk's). When the clip lands: its `CONTACTS` row and the profile's
   `clip_mps` for it, and `tools/assets/asset_contract.json` (which marks no clip optional, so it is not listed yet).
-  The drift turns the walk after the keys' direction caps (`side_speed_mps`, `back_speed_mps`, which only the client
-  keeps), so a drunk walk may exceed them by up to the turn (45 degrees at full); the host checks travel only.
+  The drift turns the walk before the direction caps are chosen (`side_speed_mps`, `back_speed_mps`, which only the
+  client keeps; the host checks travel only), so a drunk walk keeps the cap of the way it really goes (#1733,
+  `player_controller_drunk_test`); a forward sprint drifted far enough sideways drops to that cap and, at or below the
+  walk, leaves the sprint state, as a sharp diagonal does.
 
 #### 4.7.7 Movement on the network: the code (M4-7, #143)
 - `client/player/`: `PlayerController` takes `rules` (the mode's `PlayerRules`) and, `attach()`ed to the
@@ -2729,7 +2731,8 @@ with `SnapshotBuffer`'s poses. What the build pinned:
   `player_network_push_test.gd` (the two-client pushes at the interpolation delay, the same-frame pose asserted).
   The drunk feel (#1391): `client/player/drunk_feel.gd` (pure) and `tests/unit/client/player/drunk_feel_test.gd`,
   `tests/integration/client/player/player_controller_drunk_test.gd` (sober nothing differs and no `_process` runs;
-  the sway's caps and the unswayed facing; the drift never faster than the walk; the ease-out, a knockdown and a
+  the sway's caps and the unswayed facing; the drift never faster than the walk and within the cap of the way it
+  really goes, a side step and a forward sprint (#1733); the ease-out, a knockdown and a
   placement; the walk out of `movers` unchanged) and `player_network_drunk_test.gd` (`NetPair.with_bar()` and
   `make_drunk()`: at drunk 89 the walk and sprint drift with 0 corrections and the host draws the joiner where it
   walked); `client/dev/drunk_low_preview.tscn` and `drunk_high_preview.tscn` for `shot`. #1730: one mug already
@@ -6854,7 +6857,8 @@ The local player's controller (#46, `client/player/`):
   numbers `core/` checks with (M4-7); `client/player/player_tuning.tres` (`PlayerTuning`) keeps the client's feel
   only (the push factors, the view's easing, the move's ramp, the drunk sway and drift), with script defaults of 0
   so no number is repeated in code.
-- The move's direction (#1334, art #196): against the aim (the move input's heading, the family switch of
+- The move's direction (#1334, art #196): against the aim (the move input's heading, turned by the drunk drift,
+  §4.7.6 "Drunk"; the family switch of
   `Locomotion.family_of` with its dead zone), a move's sideways part is at most `side_speed_mps` and a move in the
   back family at most `back_speed_mps` (`Locomotion.speed_cap`; 0: no cap). Where the cap is at or below the speed
   without Shift, the step is not in the sprint state (no stamina spent for no speed). The speed ramps linearly
@@ -7745,8 +7749,8 @@ height 2.0 m, placeholders, not a decision; the estate house's `ChairSeat01`, a 
 - **Cleared** (`PlayerState.sober()`: 0, stamp -1, a SelfStatus touch): at a placement (`PlacePlayers`), a
   knockdown (`LifeRules.knock_down`, so a knocked-down player lies sober; a limp one is never hit, §7.1.21), a
   respawn and a reset (`MatchState.reset_player`, the lobby's return). So the Round never sees a drunk player.
-- **The walk drift needs no allowance** (#1391, §4.7.6 "Drunk"): the client turns its walk's direction and keeps
-  its speed, and `MovementRule` checks travel per tick, not direction (§7.1.5), so it never reads `drunk`: a drunk
+- **The walk drift needs no allowance** (#1391, §4.7.6 "Drunk"): the client turns its walk's direction (its length
+  kept: never faster than the sober walk; since #1733 at most the cap of the turned direction), and `MovementRule` checks travel per tick, not direction (§7.1.5), so it never reads `drunk`: a drunk
   claim gets the same limits as a sober one, and a cheater gains nothing by being drunk. The drift is an honest
   client's feel, not a rule: the host cannot enforce it, and a modified client that walks straight while drunk is
   accepted (hobby-project threat model, no hardening). The camera's sway never reaches the host (the claimed

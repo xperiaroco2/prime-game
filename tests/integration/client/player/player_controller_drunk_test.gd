@@ -3,7 +3,8 @@ extends GdUnitTestSuite
 ## sober nothing differs, no _process runs and the camera never turns on its head; drunk, the
 ## strength eases up to the value's, the camera sways within the tuning's caps while the look
 ## vector (the claim's facing) stays the head's, and the walk drifts off the keys' line, never
-## faster than the walk; no keys, no drift; the value's decay eases it out and a knockdown or a
+## faster than the walk and within the cap of the way it really goes (#1733); no keys, no
+## drift; the value's decay eases it out and a knockdown or a
 ## placement ends it at once; the walk out of `movers` is the sober one. The rules are the fixture
 ## mode's with the base mode's bar (drunk 0..100, too much at 90).
 
@@ -126,6 +127,42 @@ func test_the_decay_eases_it_out_and_a_knockdown_or_a_placement_ends_it_at_once(
 	assert_float(player.drunk_strength()).is_equal(0.0)
 	assert_vector(player.get_camera().rotation).is_equal(Vector3.ZERO)
 	assert_bool(player.is_processing()).is_false()
+
+
+## #1733: the drift turns the walk before the client-kept direction caps are chosen, so a drunk
+## walk keeps the cap of the way it really goes: a step to the side leaned into the back range moves
+## no faster than back_speed_mps (it moved at the side cap before).
+func test_a_drifted_walk_keeps_the_cap_of_the_way_it_goes() -> void:
+	_world.rules.side_speed_mps = 3.0
+	_world.rules.back_speed_mps = 2.0
+	var players: Array[PlayerController] = []
+	# Two side steps and a forward sprint (its sideways part past side_speed_mps before #1733).
+	for side: float in [-1.0, 1.0, 0.0]:
+		var player := _world.add_player(Vector3(side * 10.0, 0.0, 10.0 if side == 0.0 else 0.0))
+		player.drunk = DRUNK
+		player.tuning.drunk_ease_seconds = 0.0
+		player.tuning.drift_wander_deg = 0.0
+		# A wide lean: one of the two side steps turns into the back range (150 degrees).
+		player.tuning.drift_lean_deg = 60.0
+		player.move_input = Vector2(side, 0.0) if side != 0.0 else Vector2(0.0, 1.0)
+		player.sprint_held = side == 0.0
+		players.append(player)
+	await _world.frames(60)
+	var into_back := 0
+	for player: PlayerController in players:
+		var moving := Vector3(player.velocity.x, 0.0, player.velocity.z)
+		var local := player.global_transform.basis.inverse() * moving
+		var heading := atan2(-local.x, -local.z)
+		var family := Locomotion.family_of(heading, false)
+		if family == Locomotion.BACK:
+			into_back += 1
+		var cap := Locomotion.speed_cap(heading, family, 3.0, 2.0)
+		(
+			assert_float(moving.length())
+			. override_failure_message("heading %.0f deg" % rad_to_deg(heading))
+			. is_less_equal(cap + 0.01)
+		)
+	assert_int(into_back).is_equal(1)
 
 
 func test_the_walk_out_of_movers_is_the_sober_one() -> void:
