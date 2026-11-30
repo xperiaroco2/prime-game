@@ -197,6 +197,9 @@ func on_event(event_name: StringName, fields: Dictionary) -> void:
 			var item: int = fields["item"]
 			if fields.get("cause", &"") == Items.PUT_DOWN and _held.has(item):
 				_queue_shot(_held[item], item, AvatarClips.Shot.PUTDOWN)
+		&"HitLanded":
+			# A hit in a phase with public hits (#1731): the victim flinches on every screen.
+			_queue_clip(fields["peer"] as int, AvatarClips.FLINCH)
 
 
 func _physics_process(delta: float) -> void:
@@ -333,9 +336,15 @@ func _animate(
 ## delay: the drawn body reaches the event's tick then. None for the own player or without a
 ## character.
 func _queue_shot(peer: int, item: int, shot: AvatarClips.Shot) -> void:
+	if model != null:
+		_queue_clip(peer, AvatarClips.one_shot(shot, _two_handed(item)))
+
+
+## Queues `peer`'s one-shot `clip` as _queue_shot does: after the interpolation delay, never for the
+## own player or without a character; a clip the character lacks plays nothing (CharacterRig).
+func _queue_clip(peer: int, clip: StringName) -> void:
 	if character == null or model == null or peer == model.own_peer:
 		return
-	var clip := AvatarClips.one_shot(shot, _two_handed(item))
 	_shots.append([peer, clip, now_usec() + int(delay_ms() * 1000.0)])
 
 

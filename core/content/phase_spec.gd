@@ -26,6 +26,12 @@ enum Level { NONE, LOBBY, MAP }
 ## knocked down (LifeRules.knock_down). A GoLimp: the victim goes limp for its limp_s instead and
 ## gets up at full health (the base mode's Lobby and Countdown); the phase needs a LimpTicks.
 @export var hit_limp: GoLimp
+## Whether a landed hit here is everyone's to see (#1731, the engineer's (b)): beside the victim's
+## own Damaged, any damage through LifeRules.damage (a strike; the ship zap too, were it here)
+## sends everyone a HitLanded naming only the victim's peer, and every client plays its flinch.
+## On in the base mode's Lobby and Countdown; off in its Round, where a hit stays the victim's
+## alone (everyone sees only the Swung).
+@export var public_hits := false
 
 
 ## A fresh phase object, or null when `phase_class` is missing or not a Phase.

@@ -169,7 +169,7 @@ static func _body(bone: String, parent: Variant, joint: Variant, share: float) -
 
 static func _clip(clip: StringName) -> Animation:
 	var animation := Animation.new()
-	var once := AvatarClips.shot_clips().has(clip)
+	var once := AvatarClips.shot_clips().has(clip) or AvatarClips.OPTIONAL_SHOTS.has(clip)
 	animation.length = SHOT_S if once else 1.0
 	animation.loop_mode = Animation.LOOP_NONE if once else Animation.LOOP_LINEAR
 	if once:

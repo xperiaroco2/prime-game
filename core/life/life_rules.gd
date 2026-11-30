@@ -100,7 +100,8 @@ class KillQueue:
 	var peers: Array[int] = []
 
 
-## `peer` takes `amount` thousandths of damage. Damaged (the victim), its SelfStatus touched, and
+## `peer` takes `amount` thousandths of damage. Damaged (the victim), in a phase with
+## PhaseSpec.public_hits a HitLanded (everyone) when it took any, its SelfStatus touched, and
 ## at 0 health knock_down(), or go_limp() in a phase with a PhaseSpec.hit_limp (#1439). A player who
 ## is not alive takes none: that is a rule error, logged.
 ## An invulnerable player takes none and gets no Damaged, with no error: invulnerability blocks
@@ -115,6 +116,10 @@ static func damage(ctx: MatchContext, peer: int, amount: int, launch := Vector3.
 	var taken := maxi(0, amount)
 	victim.health = maxi(0, victim.health - taken)
 	ctx.emit(DamagedEvent.new(peer, taken, victim.health))
+	var spec := ctx.phase_spec()
+	if taken > 0 and spec != null and spec.public_hits:
+		# The lobby's hit is everyone's to see (#1731): the victim alone, never the amount.
+		ctx.emit(HitLandedEvent.new(peer))
 	SelfStatusFeed.touch(ctx.state, peer)
 	# A hit stops what the victim was holding (a raise: vision revision 1, Revive), unless its effect
 	# goes on through hits (the lift's hold, RD10 (c)).
@@ -122,7 +127,6 @@ static func damage(ctx: MatchContext, peer: int, amount: int, launch := Vector3.
 	if victim.health == 0:
 		# Only the blow that knocks the player down launches it (KD1 (a)): a hit that does not
 		# pushes nothing, since the living move client-side (invariant 7).
-		var spec := ctx.phase_spec()
 		if spec != null and spec.hit_limp != null:
 			# The hall's hit (#1439): the victim goes limp, never down, and gets up refilled.
 			go_limp(ctx, peer, spec.hit_limp.limp_s, true, launch)

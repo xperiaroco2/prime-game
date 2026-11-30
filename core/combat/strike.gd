@@ -176,6 +176,7 @@ func emits() -> Array[Script]:
 	return [
 		SwungEvent,
 		DamagedEvent,
+		HitLandedEvent,
 		SelfStatusEvent,
 		KnockedDownEvent,
 		CorrectionEvent,

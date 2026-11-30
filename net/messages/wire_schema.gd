@@ -117,7 +117,9 @@ extends RefCounted
 ## station kind).
 ## 58 since #1627 (no winner): MatchEnded's side under a flag (has_side): an aliens-only match that
 ## runs out of time names no side, and an id is never empty on the wire.
-const VERSION := 58
+## 59 since #1731 (a hit in the lobby shows): the event HitLanded (kind 101: peer), to everyone,
+## in a phase whose PhaseSpec.public_hits is on.
+const VERSION := 59
 
 ## MoveClaim's RELIABLE twin (§4.3, #429): the claims a client must not lose (an epoch's first, and
 ## its last claim again right before a player action) go on it; the host hands it to core/ as the
@@ -767,6 +769,7 @@ static func _events() -> Array[WireRow]:
 				WireField.list("peers", _peer(""), MAX_MIRROR_PLACES, TYPE_PACKED_INT32_ARRAY),
 			]
 		),
+		_down(101, &"HitLanded", 4, [_peer("peer")]),
 		WireBoothRows.step(),
 		WireBoothRows.replay(),
 	]

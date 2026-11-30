@@ -299,6 +299,7 @@ func emits() -> Array[Script]:
 		ItemVanishedEvent,
 		ShipZappedEvent,
 		DamagedEvent,
+		HitLandedEvent,
 	]
 
 

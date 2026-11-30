@@ -16,7 +16,8 @@ extends Control
 ##   count of the limit in small capitals), then one row per player, the host first: `Dot` (the body
 ##   colour), `Name` (the own "Zinga (you)", cut with an ellipsis), the host's `HostTag`, `Ready`
 ##   (a full pip while ready).
-## - `Bottom` (bottom left, 36 px in): `Hint` (the Esc key and "Menu", only with no session: the
+## - `Bottom` (bottom left, 36 px in): `Suit` (the own health and stamina as in the round, #1731,
+##   SuitPlate), `Hint` (the Esc key and "Menu", only with no session: the
 ##   ship at the boot, #1285), `Ready` (a pip and "Ready: yes/no") and `Mic` (on: `mic` tinted
 ##   `icon_on`; off: `mic-off` tinted `icon_off`). Above it, beyond the handoff, the voice hint
 ##   until a microphone is picked (M5-6).
@@ -51,6 +52,8 @@ var players := PanelContainer.new()
 var rows := VBoxContainer.new()
 var head_label := UiParts.styled_label("", &"ToyKicker")
 var bottom := HBoxContainer.new()
+## The own suit, as in the round (#1731, the engineer's (a)): the own health and stamina only.
+var suit := SuitPlate.new()
 ## The boot's hint (show_hint()): the menu key and its word; hidden in a session.
 var hint := PanelContainer.new()
 var hint_key := PanelContainer.new()
@@ -200,6 +203,11 @@ func show_hand_over(key: String, cue_key: String = "") -> void:
 	_show_aim()
 
 
+## Shows the own suit: the own health and the own predicted stamina, each a fraction 0..1 (#1731).
+func show_suit(health_fraction: float, stamina_fraction: float) -> void:
+	suit.show_bars(health_fraction, stamina_fraction)
+
+
 ## The voice hint until a microphone is picked; "" hides it, and so does the own ship (nobody
 ## hears there).
 func show_voice_hint(text: String) -> void:
@@ -243,7 +251,7 @@ func _show_aim() -> void:
 
 ## Each part's visibility by the own ship (only the hint) and the close-up (only the mic).
 func _show_parts() -> void:
-	for node: Control in [cross, status, players, ready_tile]:
+	for node: Control in [cross, status, players, ready_tile, suit]:
 		node.visible = not _ship and not _close_up
 	mic.visible = not _ship
 	voice_hint.visible = not voice_label.text.is_empty() and not _ship and not _close_up
@@ -391,6 +399,7 @@ func _build_bottom() -> void:
 	bottom.theme_type_variation = &"ToyRowSixteen"
 	var corner := Vector2(EDGE, -EDGE)
 	_pin(bottom, Control.PRESET_BOTTOM_LEFT, corner, GROW_DIRECTION_END, GROW_DIRECTION_BEGIN)
+	bottom.add_child(suit)
 	hint.name = "Hint"
 	hint.theme_type_variation = &"ToyPlate"
 	hint.size_flags_vertical = Control.SIZE_SHRINK_END

@@ -3,8 +3,9 @@ extends GdUnitTestSuite
 ## (the base mode's Lobby and Countdown) a strike damages as in the round, and the hit to 0 health
 ## lays the victim limp for the GoLimp's limp_s instead of down; it gets up by itself at full
 ## health, and nobody is knocked down, dies or respawns there. The countdown's end gets everyone up
-## and back at full health (EndLimps.restore_health). Driven by FixtureLobbyHit with the knife's
-## Strike.
+## and back at full health (EndLimps.restore_health). With PhaseSpec.public_hits (#1731) every
+## landed hit is everyone's HitLanded, naming the victim alone; without it none. Driven by
+## FixtureLobbyHit with the knife's Strike.
 
 const P1 := FixtureLobbyHit.P1
 const P2 := FixtureLobbyHit.P2
@@ -187,6 +188,46 @@ func test_restoring_health_refills_the_living_and_leaves_the_downed() -> void:
 	assert_int(game.state.player(P3).health).is_equal(HEALTH)
 	assert_int(downed.health).is_equal(HEALTH - HIT)
 	assert_int(FixtureCombatModes.received(game, P2, &"SelfStatus").size()).is_equal(statuses)
+
+
+## #1731 (the engineer's (b)): a landed hit in a phase with public_hits is everyone's to see, by
+## the victim alone (no attacker, no amount, no health); a swing that lands on nobody, or on a limp
+## player, sends none; without public_hits a hit stays the victim's alone.
+func test_a_public_hit_is_everyone_s_hit_landed_naming_the_victim_alone() -> void:
+	var game := FixtureLobbyHit.armed(FixtureLobbyHit.mode(), [P1, P2, P3])
+	FixtureLobbyHit.hit(game, 10)
+	for peer: int in [P1, P2, P3]:
+		var landed := FixtureCombatModes.received(game, peer, &"HitLanded")
+		assert_array(landed).override_failure_message(str(peer)).has_size(1)
+		assert_int((landed[0] as HitLandedEvent).peer).is_equal(P2)
+		assert_dict(landed[0].to_dict()).is_equal({"peer": P2})
+	# The knock-out blow lands too; the limp body takes no more, and shows no more.
+	FixtureLobbyHit.hit(game, 11)
+	assert_bool(game.state.player(P2).is_limp()).is_true()
+	FixtureLobbyHit.hit(game, 12)
+	assert_array(FixtureCombatModes.received(game, P3, &"HitLanded")).has_size(2)
+	assert_array(FixtureCombatModes.received(game, P3, &"Swung")).has_size(3)
+	assert_array(Array(game.diagnostics)).is_empty()
+
+
+func test_a_swing_at_nobody_sends_no_hit_landed() -> void:
+	var game := FixtureLobbyHit.armed(FixtureLobbyHit.mode(), [P1, P2, P3])
+	FixtureCombatModes.use(game, P1, -FixtureLobbyHit.FACING, 10)
+	FixtureModes.run_ticks(game, 1)
+	assert_array(FixtureCombatModes.received(game, P3, &"Swung")).has_size(1)
+	for peer: int in [P1, P2, P3]:
+		assert_array(FixtureCombatModes.received(game, peer, &"HitLanded")).is_empty()
+
+
+func test_without_public_hits_a_hit_stays_the_victim_s_alone() -> void:
+	var made := FixtureLobbyHit.mode()
+	for phase_id: StringName in [&"lobby", &"countdown"]:
+		made.find_phase(phase_id).public_hits = false
+	var game := FixtureLobbyHit.armed(made, [P1, P2, P3])
+	FixtureLobbyHit.hit(game, 10)
+	assert_array(FixtureCombatModes.received(game, P2, &"Damaged")).has_size(1)
+	for peer: int in [P1, P2, P3]:
+		assert_array(FixtureCombatModes.received(game, peer, &"HitLanded")).is_empty()
 
 
 func test_a_phase_without_hit_limp_still_knocks_down() -> void:
