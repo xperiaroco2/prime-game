@@ -130,13 +130,15 @@ func test_claims_ahead_of_the_host_spend_the_credit_and_meet_the_past_credit_dro
 	var game := _downed()
 	var downed := game.state.player(P2)
 	var seen := FixtureMoves.corrections(game, P2).size()
-	# Within one host tick the client claims ever more ticks of its own: the lead of 10 is taken,
-	# then the credit is spent and the next two are dropped, with no Correction and their facing
-	# not taken.
+	# Within one host tick the client claims ever more ticks of its own: the credit is taken, the
+	# lead of 10 and the host ticks since the knockdown (#1727: one, the claims' tick), then it is
+	# spent and the next two are dropped, with no Correction and their facing not taken.
 	var tick := game.ticked_through()
-	for i in 12:
+	var credit := MovementRule.TICK_LEAD + (tick + 1 - downed.epoch_tick)
+	assert_int(credit).is_equal(MovementRule.TICK_LEAD + 1)
+	for i in credit + 2:
 		tick += 1
-		var facing := EAST if i < 10 else WEST
+		var facing := EAST if i < credit else WEST
 		FixtureMoves.claim(game, P2, LIES + EAST * 0.2 * i, {"client_tick": tick, "facing": facing})
 	assert_int(FixtureMoves.corrections(game, P2).size()).is_equal(seen)
 	assert_int(downed.claim_tick).is_equal(tick - 2)

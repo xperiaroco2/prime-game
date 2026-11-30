@@ -58,7 +58,7 @@ func run(ctx: MatchContext) -> void:
 		if player.sober() or was_posed:
 			SelfStatusFeed.touch(ctx.state, player.peer)
 		player.velocity = Vector3.ZERO
-		player.epoch += 1
+		player.new_epoch(ctx.tick)
 		placed[player.peer] = player.position
 	ctx.emit(PlayersPlacedEvent.new(placed))
 	for peer: int in peers:

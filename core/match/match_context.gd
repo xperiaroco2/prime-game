@@ -44,6 +44,18 @@ func content_hash() -> int:
 	return _match.content_hash
 
 
+## The last tick before the current commands' on which any command was applied, or -1: in play
+## every client claims each tick, so a gap is a host stall (Match.applied_before, #1727).
+func applied_before() -> int:
+	return _match.applied_before() if _match != null else -1
+
+
+## The host tick the current phase was entered on (Phase.entered_tick), or 0 with none.
+func phase_entered_tick() -> int:
+	var phase := _match.current_phase() if _match != null else null
+	return phase.entered_tick if phase != null else 0
+
+
 ## The spec of the match's current phase, or null (before the start). In a transition action it is
 ## the phase being left. Read from the match, so a context built by hand sees it too.
 func phase_spec() -> PhaseSpec:

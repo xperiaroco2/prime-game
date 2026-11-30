@@ -94,8 +94,12 @@ var drunk := 0
 var drunk_stamp := -1
 ## The client tick of the last accepted claim, or -1.
 var claim_tick := -1
-## Raised by every placement; a claim of another epoch is dropped as stale (§7).
+## Raised by every placement and Correction (new_epoch); a claim of another epoch is dropped as
+## stale (§7).
 var epoch := 0
+## The host tick the current epoch began on (new_epoch), or -1 when unknown: the movement rule's
+## credit after a placement counts from it, or from the phase's entry when later (#1727).
+var epoch_tick := -1
 ## The three item places, the hand and the two belt slots (GDD §6 "Drawing from the belt", #1040
 ## c6320249563): each an item id or -1. An item keeps its place; `selected_place` is in the hand,
 ## the other two hang on the belt. Index 0..2 here and on the wire; the HUD and the keys say 1..3.
@@ -147,6 +151,13 @@ var limp: LimpState = null
 func _init(peer_id: int, player_name: String) -> void:
 	peer = peer_id
 	name = player_name
+
+
+## A placement or a Correction at host tick `tick`: a new epoch, begun then (§7; MovementRule's
+## credit, #1727).
+func new_epoch(tick: int) -> void:
+	epoch += 1
+	epoch_tick = tick
 
 
 ## Whether the player is living: ALIVE only, never downed or dead.

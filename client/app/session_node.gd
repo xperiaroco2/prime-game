@@ -21,9 +21,10 @@ extends Node
 ##
 ## While the client sends no claims (before the Welcome, during Loading, while dead), the count
 ## is re-synced the same way before every step. The host's next claim from it then follows a
-## placement, which restarts the client-tick baseline with only MovementRule.TICK_LEAD ticks of
-## credit: a jump after that placement's first claim would cover the whole stall (a map load, a
-## death) and cost an honest player a Correction (the netcode review of M4-9).
+## placement, which restarts the client-tick baseline with MovementRule.TICK_LEAD ticks of credit
+## (plus only a host stall since the placement, #1727): a jump after that placement's first claim
+## would cover the client's own stall before it (a map load, a death) and cost an honest player a
+## Correction (the netcode review of M4-9).
 
 const PHYSICS_PRIORITY := -90
 ## Steps behind the real clock that make the count jump forward (one client tick at 60 Hz).

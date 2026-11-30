@@ -162,7 +162,7 @@ static func knock_down(ctx: MatchContext, peer: int, launch := Vector3.ZERO) -> 
 	var stood := downed.stand_up()
 	if downed.sober() or stood:
 		SelfStatusFeed.touch(ctx.state, peer)
-	downed.epoch += 1
+	downed.new_epoch(ctx.tick)
 	if moves:
 		# The body starts at the last accepted position with the launch (§4, step 2): the
 		# knockdown tick's snapshot starts each ragdoll the way the host's body starts.
@@ -350,7 +350,7 @@ static func revive(ctx: MatchContext, peer: int, health: int) -> void:
 	revived.sprint_held = false
 	revived.moving = false
 	revived.velocity = Vector3.ZERO
-	revived.epoch += 1
+	revived.new_epoch(ctx.tick)
 	make_invulnerable(ctx, peer)
 	ctx.emit(RevivedEvent.new(peer))
 	ctx.emit(CorrectionEvent.new(peer, revived.epoch, revived.position, revived.velocity))
@@ -396,7 +396,7 @@ static func respawn(ctx: MatchContext, peer: int, at: Vector3, facing := Vector3
 	back.velocity = Vector3.ZERO
 	if facing != Vector3.ZERO:
 		back.facing = facing
-	back.epoch += 1
+	back.new_epoch(ctx.tick)
 	make_invulnerable(ctx, peer)
 	ctx.emit(RespawnedEvent.new(peer, at))
 	ctx.emit(CorrectionEvent.new(peer, back.epoch, back.position, back.velocity, facing))
@@ -477,7 +477,7 @@ static func begin_print(
 	back.velocity = Vector3.ZERO
 	if facing != Vector3.ZERO:
 		back.facing = facing
-	back.epoch += 1
+	back.new_epoch(ctx.tick)
 	ctx.emit(PrintStartedEvent.new(peer, at, print_s))
 	ctx.emit(CorrectionEvent.new(peer, back.epoch, back.position, back.velocity, facing))
 	SelfStatusFeed.touch(ctx.state, peer)
@@ -494,6 +494,8 @@ static func finish_print(ctx: MatchContext, peer: int) -> void:
 	back.life = PlayerState.Life.ALIVE
 	back.life_deadline = -1
 	back.stamina_settled_tick = ctx.tick
+	# The print's epoch takes claims only from now (#1727): MovementRule's credit counts from here.
+	back.epoch_tick = ctx.tick
 	make_invulnerable(ctx, peer)
 	ctx.emit(RespawnedEvent.new(peer, back.position))
 	SelfStatusFeed.touch(ctx.state, peer)
@@ -562,7 +564,7 @@ static func go_limp(
 	player.moving = false
 	player.limp = LimpState.new(ctx.tick + maxi(1, Ticks.from_seconds(limp_s)))
 	player.limp.refill = refill
-	player.epoch += 1
+	player.new_epoch(ctx.tick)
 	player.velocity = launch if launch.is_finite() else Vector3.ZERO
 	player.motion = BodyMotion.new(player.epoch, lies_at)
 	ctx.emit(CorrectionEvent.new(peer, player.epoch, player.position, player.velocity))
@@ -591,7 +593,7 @@ static func get_up(ctx: MatchContext, peer: int) -> void:
 	player.sprint_held = false
 	player.moving = false
 	player.velocity = Vector3.ZERO
-	player.epoch += 1
+	player.new_epoch(ctx.tick)
 	ctx.emit(CorrectionEvent.new(peer, player.epoch, player.position, player.velocity))
 	SelfStatusFeed.touch(ctx.state, peer)
 

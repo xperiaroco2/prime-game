@@ -85,7 +85,7 @@ func send_to_hall(ctx: MatchContext) -> void:
 	var facing := ctx.layout.facing_at(hall_tag, drawn)
 	if facing != Vector3.ZERO:
 		dead.facing = facing
-	dead.epoch += 1
+	dead.new_epoch(ctx.tick)
 	ctx.emit(CorrectionEvent.new(ctx.actor, dead.epoch, dead.position, dead.velocity, facing))
 
 

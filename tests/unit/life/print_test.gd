@@ -150,3 +150,24 @@ func _kill(game: Match) -> void:
 ## Runs ticks through P2's life deadline: the tick it dies or the print starts.
 func _run_out(game: Match) -> void:
 	FixtureModes.run_ticks(game, game.state.player(P2).life_deadline - game.ticked_through())
+
+
+## #1727: the print's epoch takes claims only from its end, so the movement credit counts from there
+## (finish_print moves PlayerState.epoch_tick): a print with no command applied meanwhile is no host
+## stall, and a claim after Respawned covering past TICK_LEAD gets a Correction.
+func test_the_movement_credit_counts_from_the_print_s_end() -> void:
+	for over: int in [0, 1]:
+		var game := _duel()
+		_kill(game)
+		_run_out(game)
+		var back := game.state.player(P2)
+		FixtureModes.run_ticks(game, FixtureHallModes.PRINT_TICKS)
+		assert_int(back.epoch_tick).is_equal(game.ticked_through())
+		var seen := FixtureMoves.corrections(game, P2).size()
+		FixtureMoves.claim(game, P2, back.position, {"client_tick": 0})
+		# The lead and the one tick since the print's end, less the first claim's one tick.
+		var covers := MovementRule.TICK_LEAD + over
+		FixtureMoves.claim(game, P2, back.position, {"client_tick": covers})
+		FixtureModes.run_ticks(game, 1)
+		var refused := FixtureMoves.corrections(game, P2).size() - seen
+		assert_int(refused).override_failure_message("over %d" % over).is_equal(over)
