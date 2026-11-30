@@ -96,7 +96,7 @@ static func make(character: CharacterSet, with_look := false) -> CharacterRig:
 	rig.skeleton = rig.model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	rig.player = rig.model.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
 	rig._has_carry = rig.player.has_animation(AvatarClips.CARRY_UPPER)
-	for clip: StringName in AvatarClips.shot_clips():
+	for clip: StringName in AvatarClips.shot_clips() + AvatarClips.OPTIONAL_SHOTS:
 		rig._has_shot = rig._has_shot or rig.player.has_animation(clip)
 	for clip: StringName in AvatarClips.EXTRA_CLIPS:
 		if rig.player.has_animation(clip):
@@ -288,7 +288,7 @@ func _build_tree() -> void:
 		last = &"carry"
 	if _has_shot:
 		var shot_clip := AnimationNodeAnimation.new()
-		for clip: StringName in AvatarClips.shot_clips():
+		for clip: StringName in AvatarClips.shot_clips() + AvatarClips.OPTIONAL_SHOTS:
 			if player.has_animation(clip):
 				shot_clip.animation = clip
 				break

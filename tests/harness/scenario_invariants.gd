@@ -46,6 +46,9 @@ extends RefCounted
 ##   is_limp(), a limp player not alive, or one in a phase that lists no LimpTicks (limp_problem).
 ## - No Damaged reaches a player whose invulnerability runs (PlayerState.invulnerable_until, after a
 ##   respawn or a revive: strikes skip it, M4-3).
+## - A HitLanded (#1731, the hit everyone sees) only in a phase whose PhaseSpec.public_hits the
+##   mode sets (read from the mode by the phase id, not through LifeRules), and only right after a
+##   Damaged of some health to the peer it names, in the same tick: never a Round hit confirmed.
 ## - The scenario's `never` events reach nobody they name.
 ## - The record invariant (the photo ADR §8, #781): every row of a ShotTaken names a present peer
 ##   ALIVE or knocked down at the shot, once, at its accepted position now (the shot's own call),
@@ -117,6 +120,8 @@ var _seeds: Array[int] = []
 ## keys() for a numbers map of `_keys_for` entries (-1: not built yet).
 var _keys := PackedStringArray()
 var _keys_for := -1
+## The tick of each peer's last Damaged that took health (the HitLanded check).
+var _hurt_at: Dictionary[int, int] = {}
 
 
 ## `peers` is the runner's map from bot number to peer id (the `never` check); the core runner's by
@@ -212,6 +217,7 @@ func check_event(emitted: EmittedEvent) -> PackedStringArray:
 						% [peer, emitted.tick, victim.invulnerable_until]
 					)
 				)
+	found.append_array(_check_public_hit(emitted))
 	for never: NeverEvent in _scenario.never:
 		if not ScenarioPlay.event_matches(event, never.event, never.fields, _peers):
 			continue
@@ -222,6 +228,30 @@ func check_event(emitted: EmittedEvent) -> PackedStringArray:
 		found.append_array(_check_record(event as ShotTakenEvent))
 	if event is BoothStepEvent and (event as BoothStepEvent).step == BoothStepEvent.FLASH:
 		found.append_array(_check_flash(event as BoothStepEvent))
+	return found
+
+
+## A HitLanded only where the mode makes hits public, right after the named peer's Damaged of
+## some health in the same tick (#1731); notes each such Damaged.
+func _check_public_hit(emitted: EmittedEvent) -> PackedStringArray:
+	var found := PackedStringArray()
+	if emitted.event is DamagedEvent and (emitted.event as DamagedEvent).amount > 0:
+		_hurt_at[(emitted.event as DamagedEvent).peer] = emitted.tick
+	if not emitted.event is HitLandedEvent:
+		return found
+	var victim := (emitted.event as HitLandedEvent).peer
+	var spec := _game.mode.find_phase(_game.phase_id())
+	if spec == null or not spec.public_hits:
+		found.append(
+			(
+				"HitLanded of peer %d in phase %s, whose hits are not public"
+				% [victim, _game.phase_id()]
+			)
+		)
+	if _hurt_at.get(victim, -1) != emitted.tick:
+		found.append(
+			"HitLanded of peer %d at tick %d with no Damaged of it" % [victim, emitted.tick]
+		)
 	return found
 
 

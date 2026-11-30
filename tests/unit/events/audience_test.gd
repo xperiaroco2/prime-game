@@ -106,6 +106,7 @@ func test_each_event_class_declares_its_audience_kind() -> void:
 		SwungEvent.new(P1, Vector3.FORWARD),
 		DamagedEvent.new(P1, 1, 0),
 		ShipZappedEvent.new(P1),
+		HitLandedEvent.new(P1),
 		DiedEvent.new(P1, Vector3.ZERO),
 	]
 	for event: MatchEvent in events:

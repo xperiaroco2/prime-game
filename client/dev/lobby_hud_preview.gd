@@ -14,7 +14,9 @@ extends "res://client/dev/hud_preview.gd"
 ## - `boot`: the own ship with no session (#1285, s04 `boot`): the player alone in its private
 ##   lobby, no HUD but the Esc hint (GameUi.set_ship);
 ## With `hand_over`, Aim shows the hand-over's cue under the crosshair (#1411: E would hand the
-## hand item to a living player there). The microphone on. Dev only: nothing here reaches the game.
+## hand item to a living player there). With `hit`, the own suit after hits (#1731): 60 of 100
+## health and 75 of 100 stamina (a sample, not a decision); else both full. The microphone on. Dev
+## only: nothing here reaches the game.
 
 ## The players the host's shortfall counts against in `short` and `code-waiting`: the handoff's
 ## sample, not a decision.
@@ -33,6 +35,8 @@ const TARAS_HANDED_AT := Vector3(0.0, 0.0, -1.4)
 @export var hand_over := false
 ## The voice hint, as before a microphone is picked (#1725).
 @export var voice_hint := false
+## The own suit after a hit (#1731).
+@export var hit := false
 
 
 func _ready() -> void:
@@ -62,6 +66,11 @@ func _ready() -> void:
 	ui.show_screen(GameFlow.Screen.LOBBY)
 	ui.lobby_hud.show_mic(true)
 	ui.refresh(_model, mode, NOW, _hosts())
+	var local := HudText.Local.new()
+	local.stamina = _full_stamina() - (25.0 if hit else 0.0)
+	if hit:
+		_model.fold(&"SelfStatus", {"health": 60000, "stamina": 75000, "sprint_available": true})
+	ui.refresh_round(_model, mode, NOW, local)
 	if hand_over:
 		ui.lobby_hud.show_hand_over(KeyLabel.of_action(&"interact"))
 	if voice_hint:

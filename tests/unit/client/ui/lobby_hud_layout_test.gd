@@ -47,6 +47,12 @@ func test_the_tree_is_the_handoffs_node_for_node() -> void:
 		["Players/Rows/Host/HostTag", "PanelContainer", &"ToyRosterTagHost"],
 		["Players/Rows/Host/HostTag/Text", "Label", &"ToyRosterTagHostText"],
 		["Bottom", "HBoxContainer", &"ToyRowSixteen"],
+		# The own suit, as in the round (#1731, SuitPlate).
+		["Bottom/Suit", "PanelContainer", &"ToyPlate"],
+		["Bottom/Suit/Rows/Title", "Label", &"ToyKicker"],
+		["Bottom/Suit/Rows/Health/Label", "Label", &"ToyHudCaption"],
+		["Bottom/Suit/Rows/Health/Pips", "HBoxContainer", &"ToyRowFour"],
+		["Bottom/Suit/Rows/Stamina/Pips", "HBoxContainer", &"ToyRowFour"],
 		["Bottom/Hint", "PanelContainer", &"ToyPlate"],
 		["Bottom/Hint/Row", "HBoxContainer", &"ToyRowTwelve"],
 		["Bottom/Hint/Row/Key", "PanelContainer", &"ToyKeyOnDark"],
@@ -78,7 +84,7 @@ func test_the_tree_is_the_handoffs_node_for_node() -> void:
 		)
 	assert_array(_names(hud)).is_equal(["Cross", "Aim", "Status", "Players", "Bottom", "VoiceHint"])
 	assert_array(_names(hud.rows)).is_equal(["Head", "Host", "Row2", "Self", "Row4"])
-	assert_array(_names(hud.bottom)).is_equal(["Hint", "Ready", "Mic"])
+	assert_array(_names(hud.bottom)).is_equal(["Suit", "Hint", "Ready", "Mic"])
 	# Only the host's row has the tag.
 	for row_name: String in ["Row2", "Self", "Row4"]:
 		assert_bool(hud.rows.has_node("%s/HostTag" % row_name)).is_false()
@@ -182,6 +188,19 @@ func test_the_voice_hint_shows_in_the_player_s_language() -> void:
 		var shown := hud.voice_label.atr(hud.voice_label.text)
 		assert_str(shown).override_failure_message(locale).is_not_equal(VoicePanel.LOBBY_HINT)
 		assert_str(shown).override_failure_message(locale).is_equal(tr(VoicePanel.LOBBY_HINT))
+
+
+## #1731, the engineer's (a): the lobby shows the own suit as the round does, so a hit there
+## shows: its health and stamina pips follow the own fractions, the health caption alarmed low.
+func test_the_lobby_shows_the_own_suit() -> void:
+	var hud := await _hud()
+	assert_object(hud.suit.get_parent()).is_same(hud.bottom)
+	assert_int(hud.suit.get_index()).is_equal(0)
+	hud.show_suit(1.0, 1.0)
+	assert_bool(hud.suit.health.alarmed()).is_false()
+	hud.show_suit(0.1, 0.5)
+	assert_bool(hud.suit.health.alarmed()).is_true()
+	assert_str(hud.suit.health_label.theme_type_variation).is_equal("ToyTextAlertOnLight")
 
 
 func test_no_node_takes_the_mouse_or_focus_and_names_cut_with_an_ellipsis() -> void:
@@ -453,7 +472,7 @@ func test_the_pinball_close_up_shows_only_the_mic() -> void:
 	hud.show_aim("item.package")
 	hud.show_voice_hint("Pick a microphone")
 	var hidden: Array[Control] = [
-		hud.cross, hud.aim, hud.status, hud.players, hud.ready_tile, hud.voice_hint
+		hud.cross, hud.aim, hud.status, hud.players, hud.ready_tile, hud.voice_hint, hud.suit
 	]
 	for node in hidden:
 		assert_bool(node.visible).is_true()
@@ -479,12 +498,14 @@ func test_the_close_up_and_the_own_ship_hide_together() -> void:
 	hud.set_ship(true)
 	hud.set_close_up(true)
 	hud.set_close_up(false)
-	for node: Control in [hud.cross, hud.status, hud.players, hud.ready_tile, hud.mic]:
+	for node: Control in [hud.cross, hud.status, hud.players, hud.ready_tile, hud.suit, hud.mic]:
 		assert_bool(node.visible).override_failure_message(String(node.name)).is_false()
 	assert_bool(hud.voice_hint.visible).is_false()
 	hud.set_close_up(true)
 	hud.set_ship(false)
-	for node: Control in [hud.cross, hud.status, hud.players, hud.ready_tile, hud.voice_hint]:
+	for node: Control in [
+		hud.cross, hud.status, hud.players, hud.ready_tile, hud.suit, hud.voice_hint
+	]:
 		assert_bool(node.visible).override_failure_message(String(node.name)).is_false()
 	assert_bool(hud.mic.visible).is_true()
 

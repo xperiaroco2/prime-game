@@ -143,6 +143,7 @@ static func events() -> Dictionary[String, Array]:
 	]
 	found["EngineBlastEvent"] = [EngineBlastEvent.new(1), EngineBlastEvent.new(3)]
 	found["ShipZappedEvent"] = [ShipZappedEvent.new(1)]
+	found["HitLandedEvent"] = [HitLandedEvent.new(1)]
 	found["GillFlippedEvent"] = [
 		GillFlippedEvent.new(1, 0, true), GillFlippedEvent.new(0xFFFE, 4, false)
 	]

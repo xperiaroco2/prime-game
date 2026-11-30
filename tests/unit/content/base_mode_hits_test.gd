@@ -112,6 +112,18 @@ func test_a_swing_is_public_and_its_damage_the_victim_s_alone() -> void:
 	assert_array(FixtureCombatModes.received(game, 2, &"Damaged")).has_size(1)
 	for peer: int in [1, 3, 4]:
 		assert_array(FixtureCombatModes.received(game, peer, &"Damaged")).is_empty()
+	# The Round's hits are not public (#1731): nobody, the victim included, gets a HitLanded.
+	for peer: int in PEERS:
+		assert_array(FixtureCombatModes.received(game, peer, &"HitLanded")).is_empty()
+
+
+## #1731 (the engineer's (b)): a landed hit is everyone's to see in the lobby and the countdown,
+## one rule flag in the mode; in the Round it stays the victim's alone.
+func test_hits_are_public_in_the_lobby_and_the_countdown_only() -> void:
+	var mode := load(BASE_MODE) as GameMode
+	for spec: PhaseSpec in mode.phases:
+		var public := spec.id in [&"lobby", &"countdown"]
+		assert_bool(spec.public_hits).override_failure_message(spec.id).is_equal(public)
 
 
 func test_the_melee_fixture_is_the_base_mode_with_the_knives() -> void:

@@ -38,10 +38,9 @@ const SLOTS_EDGE := 36
 const TIME_DOWN := 36
 const AIM_BELOW := 64
 const COPS_DOWN := 168
-## Fixed sizes the handoff gives (px; layout, not style): the timer's minimum width, the pips'
-## captions, the siren, the mic icon and the raise bar.
+## Fixed sizes the handoff gives (px; layout, not style): the timer's minimum width (the pips'
+## captions: SuitPlate), the siren, the mic icon and the raise bar.
 const TIME_WIDTH := 120
-const CAPTION_WIDTH := 150
 const SIREN := Vector2(36, 36)
 const MIC_ICON := Vector2(42, 42)
 const RAISE_BAR := Vector2(360, 24)
@@ -70,12 +69,13 @@ var cross := Panel.new()
 var aim := PanelContainer.new()
 var aim_label := UiParts.styled_label("", &"ToyChipPlateText")
 var vitals := HBoxContainer.new()
-var suit := PanelContainer.new()
-var health_box := HBoxContainer.new()
-var health_label := UiParts.styled_label("hud.health", &"ToyHudCaption")
-var health := ToyPips.new(ToyPips.HEALTH, ToyPips.HEALTH_ALARM)
-var stamina_box := HBoxContainer.new()
-var stamina := ToyPips.new(ToyPips.STAMINA)
+## The own suit (SuitPlate, shared with the lobby's HUD, #1731); its rows by their old names.
+var suit := SuitPlate.new()
+var health_box := suit.health_box
+var health_label := suit.health_label
+var health := suit.health
+var stamina_box := suit.stamina_box
+var stamina := suit.stamina
 var mic := PanelContainer.new()
 var mic_icon := TextureRect.new()
 ## The dead's hall: who else waits there, beside the mic (s09).
@@ -152,11 +152,7 @@ func show_hud(shown: HudText.Shown) -> void:
 	_show_roster()
 	vitals.visible = shown.vitals
 	suit.visible = shown.bars
-	health.set_fraction(shown.health)
-	health_label.theme_type_variation = (
-		&"ToyTextAlertOnLight" if health.alarmed() else &"ToyHudCaption"
-	)
-	stamina.set_fraction(shown.stamina)
+	suit.show_bars(shown.health, shown.stamina)
 	mic_icon.texture = ToyIcons.texture(&"mic" if shown.mic else &"mic-off")
 	others.visible = not shown.others.is_empty()
 	_show_others()
@@ -430,21 +426,7 @@ func _build_vitals() -> void:
 	vitals.theme_type_variation = &"ToyRowTwentyFour"
 	var corner := Vector2(EDGE, -EDGE)
 	_pin(vitals, Control.PRESET_BOTTOM_LEFT, corner, GROW_DIRECTION_END, GROW_DIRECTION_BEGIN)
-	suit.name = "Suit"
-	suit.theme_type_variation = &"ToyPlate"
-	suit.size_flags_vertical = Control.SIZE_SHRINK_END
 	vitals.add_child(suit)
-	var rows := VBoxContainer.new()
-	rows.name = "Rows"
-	rows.theme_type_variation = &"ToyColumnEight"
-	suit.add_child(rows)
-	var title := UiParts.styled_label("hud.suit", &"ToyKicker")
-	title.name = "Title"
-	title.uppercase = true
-	rows.add_child(title)
-	_pips_row(rows, health_box, "Health", health_label, health)
-	var stamina_label := UiParts.styled_label("hud.stamina", &"ToyHudCaption")
-	_pips_row(rows, stamina_box, "Stamina", stamina_label, stamina)
 	mic.name = "Mic"
 	mic.theme_type_variation = &"ToyMic"
 	mic.size_flags_vertical = Control.SIZE_SHRINK_END
@@ -464,20 +446,6 @@ func _build_vitals() -> void:
 	others_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	others.add_child(others_label)
 	vitals.add_child(others)
-
-
-## A pips row `box` named `box_name` in `rows`: its caption `label` (150 px) and its pips.
-func _pips_row(
-	rows: VBoxContainer, box: HBoxContainer, box_name: String, label: Label, pips: ToyPips
-) -> void:
-	box.name = box_name
-	box.theme_type_variation = &"ToyRowSixteen"
-	label.name = "Label"
-	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	label.custom_minimum_size = Vector2(CAPTION_WIDTH, 0)
-	box.add_child(label)
-	box.add_child(pips)
-	rows.add_child(box)
 
 
 func _build_slots() -> void:

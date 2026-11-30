@@ -5,7 +5,8 @@ extends GdUnitTestSuite
 ## from the drawn move, the yaw and the crouch bit, never the claimed velocity; a placement's jump
 ## is no move; a two-handed hand item adds the carry layer; picking up and putting down (the cause
 ## put_down only, its holder the one drawn holding it) play their one-shots after the
-## interpolation delay, on others' bodies only. Without a character the bodies stay capsules.
+## interpolation delay, on others' bodies only, as the flinch of a public hit does (#1731; no clip,
+## no flinch). Without a character the bodies stay capsules.
 
 const Fixture := preload("res://tests/integration/client/player/character_fixture.gd")
 const PEER := 2
@@ -192,6 +193,29 @@ func test_the_own_player_s_pick_up_queues_nothing() -> void:
 	_model.own_peer = OWN
 	_spawn(TOOL, &"tool")
 	_pick_up(OWN, TOOL)
+	await _past_delay()
+	assert_bool(_rig().is_shot_active()).is_false()
+
+
+## #1731 (the engineer's (b)): the host's HitLanded plays the victim's flinch after the delay, on
+## others' bodies only; a character without the clip plays nothing (no clip, no-op).
+func test_a_hit_landed_plays_the_victim_s_flinch_after_the_delay() -> void:
+	var clips := AvatarClips.all_clips()
+	clips.append_array(AvatarClips.OPTIONAL_SHOTS)
+	_views.character = CharacterSet.from_scene(Fixture.scene(clips), Fixture.ragdoll())
+	await _stand(Vector3.ZERO)
+	_event(&"HitLanded", {"peer": PEER})
+	await _frame()
+	assert_bool(_rig().is_shot_active()).is_false()
+	await _past_delay()
+	assert_bool(_rig().is_shot_active()).is_true()
+	assert_str(String(_shot_clip())).is_equal(String(AvatarClips.FLINCH))
+
+
+func test_without_the_flinch_clip_a_hit_landed_plays_nothing() -> void:
+	await _stand(Vector3.ZERO)
+	assert_bool(_rig().player.has_animation(AvatarClips.FLINCH)).is_false()
+	_event(&"HitLanded", {"peer": PEER})
 	await _past_delay()
 	assert_bool(_rig().is_shot_active()).is_false()
 

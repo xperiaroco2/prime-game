@@ -3,8 +3,9 @@ extends RefCounted
 ## FixtureLimp's hall with the knife's hit (#1439; a part's unit test never loads `content/`,
 ## ARCHITECTURE §9.6): the item kind `knife` (FixtureCombatModes.knife_rule(): 50 damage, a cooldown
 ## of 0.5 s, 25 stamina), and Lobby and Countdown with a PhaseSpec.hit_limp of LIMP_S, so a hit to
-## 0 health there lays the victim limp instead of down. The `countdown_done` row's EndLimps restores
-## health when mode() is asked to. armed() puts P1, a knife in its hand, before P2.
+## 0 health there lays the victim limp instead of down; their PhaseSpec.public_hits is on, as the
+## base mode's (#1731), so a hit there is everyone's HitLanded. The `countdown_done` row's EndLimps
+## restores health when mode() is asked to. armed() puts P1, a knife in its hand, before P2.
 
 const P1 := FixtureLimp.P1
 const P2 := FixtureLimp.P2
@@ -30,6 +31,7 @@ static func mode(restore := true) -> GameMode:
 	go.limp_s = LIMP_S
 	for phase_id: StringName in [&"lobby", &"countdown"]:
 		made.find_phase(phase_id).hit_limp = go
+		made.find_phase(phase_id).public_hits = true
 	for row: Transition in made.transitions:
 		for action: RuleEffect in row.actions:
 			if action is EndLimps:
