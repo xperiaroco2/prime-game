@@ -5190,7 +5190,11 @@ body colour (a follow-up of #522), and a mirror or shadow of the own living play
   the clips lower): the hand and belt at the idle clip's first frame, the carry with `Carry_Upper`'s first frame on
   the carry layer's bones (the art's carry leans the chest forward, so a socket fitted at idle tipped the package).
   A `shot` close-up: `client/dev/sockets_preview.tscn` (needs the LFS art). A tint multiplies each surface's own (a look's skin through the look)
-  albedo: the body colour of #551 (§4.7.50) stays on the character.
+  albedo: the body colour of #551 (§4.7.50) stays on the character. A character that names its skin (a material
+  ending in `_static_skin` or `_body_skin`, the art's names) takes the player's colour on the skin alone, its clothes
+  keeping the art's colours (#1737, the engineer's "No, the skin only", art#199); `set_tint(colour, whole)` with
+  `whole` (the dead body's grey) still multiplies every surface, the clothes too. One that names none (slice_m1)
+  multiplies every surface.
 - `client/player/character/HeadLook` (#1334): a `SkeletonModifier3D` on the living rig's skeleton (`make(set,
   true)`, only with the `Neck` and `Head` bones; a ragdoll's and a picture's rig have none) that turns `Neck` and
   `Head` (the Neck half the aim, a placeholder; the Head, which inherits it, the rest of the whole turn, so yaw and
@@ -5243,7 +5247,8 @@ body colour (a follow-up of #522), and a mirror or shadow of the own living play
   joints; past `SNAP_M` from where the pelvis belongs (the lying centre raised by the standing pelvis height as much
   as it stands, so a standing pose is never snapped into the floor) every bone moves by one offset. The bones take
   the capsule's low `FRICTION`, not the data's, so the floor does not hold a body off the point. `lie_at_rest` lays the rig on its back along the yaw's
-  axis with its pelvis on the lying centre; `make_dead` greys the tint and puts every bone on no layer; the handover
+  axis with its pelvis on the lying centre; `make_dead` greys the tint on every surface (`whole`, repainted even
+  when set up grey: `BodyViews`' fresh body) and puts every bone on no layer; the handover
   to `BodyViews` keeps it simulating, and `BodyViews.character` (set by `Game` with `AvatarViews.character`) dresses
   a fresh body. The living rig has no physical bones. The export ships the data and the look's JSON
   (`include_filter="*.ragdoll.json, *_look.json"`, #1693; `character_set_test` checks every profile's files

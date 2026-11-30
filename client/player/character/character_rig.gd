@@ -23,8 +23,9 @@ extends Node3D
 ## update, so a socket (and an item view on it) may show the previous step's bone pose: a one-step
 ## lag, accepted (ARCHITECTURE §4.7.53). No root motion: the clips are in place, the tree
 ## has no root motion track, and the rig node never moves itself; the body's code moves the body.
-## Its meshes take a tint (the player's body colour, #551; grey for a dead body) multiplied into
-## each surface's albedo. It has no PhysicalBoneSimulator3D: a living rig is no ray target.
+## Its meshes take a tint multiplied into the surfaces' albedo: the player's body colour (#551) on
+## the skin alone when the character names its skin (#1737), grey for a dead body on every surface.
+## It has no PhysicalBoneSimulator3D: a living rig is no ray target.
 
 ## The base clips' cross-fade, the carry layer's fade and the one-shot's fades, in seconds:
 ## placeholders, "not a decision".
@@ -71,6 +72,11 @@ var _tint := Color.WHITE
 var _sockets: Dictionary[StringName, Node3D] = {}
 var _materials: Array[BaseMaterial3D] = []
 var _albedo: Array[Color] = []
+## Per _materials entry: a skin surface (named as the art names its skin: AlienStatic.SUFFIX or
+## BODY_SUFFIX, #1737).
+var _is_skin: Array[bool] = []
+## Whether the character names its skin: then the player's colour goes on the skin alone.
+var _names_skin := false
 ## The look's skin materials (a profile with a look, #1693: the alien's), tinted through the look.
 var _skins: Array[ShaderMaterial] = []
 var _has_carry := false
@@ -199,13 +205,19 @@ func socket(socket_name: StringName) -> Node3D:
 	return _sockets.get(socket_name) as Node3D
 
 
-## Tints every surface by `colour` (white: the art's own look). A character with a look (the
-## alien's) takes it as its skin through the look (AlienStatic.set_skin), the rest of its paint
+## Tints the character by `colour` (white: the art's own look). A character that names its skin
+## (a `*_static_skin` or `*_body_skin` surface, the alien's) takes the player's colour on the skin
+## alone, its clothes keeping the art's colours (#1737, the engineer: "No, the skin only",
+## art#199); `whole` (the dead body's grey, LifeLooks.BODY_COLOUR) multiplies every surface, as
+## before. A character that names none (slice_m1) multiplies every surface. A character with a look
+## takes the colour as its skin through the look (AlienStatic.set_skin), the rest of its paint
 ## following it as the art's does; white puts back the look's own skin.
-func set_tint(colour: Color) -> void:
+func set_tint(colour: Color, whole := false) -> void:
 	_tint = colour
+	var skin_only := _names_skin and not whole
 	for i: int in _materials.size():
-		_materials[i].albedo_color = _albedo[i] * colour
+		var paint := colour if _is_skin[i] or not skin_only else Color.WHITE
+		_materials[i].albedo_color = _albedo[i] * paint
 	if _skins.is_empty():
 		return
 	if colour == Color.WHITE:
@@ -451,3 +463,9 @@ func _own_materials() -> void:
 			mesh.set_surface_override_material(i, own)
 			_materials.append(own)
 			_albedo.append(own.albedo_color)
+			var skin := (
+				own.resource_name.ends_with(AlienStatic.SUFFIX)
+				or own.resource_name.ends_with(AlienStatic.BODY_SUFFIX)
+			)
+			_is_skin.append(skin)
+			_names_skin = _names_skin or skin

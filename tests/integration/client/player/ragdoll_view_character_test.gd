@@ -163,6 +163,28 @@ func test_knocked_down_on_a_step_whose_point_steps_down_it_does_not_snap_into_th
 	step.free()
 
 
+## #1737: a dressed character's living ragdoll wears the player's colour on its skin alone; the dead
+## body's grey stays on every surface, the clothes too, also for a body set up grey (BodyViews'
+## fresh body, whose make_dead repaints the same grey whole).
+func test_a_dressed_ragdoll_tints_its_skin_and_greys_whole_when_dead() -> void:
+	var dressed := CharacterSet.from_scene(
+		Fixture.scene(AvatarClips.all_clips(), Fixture.BONES, false, true), Fixture.ragdoll()
+	)
+	var living := RagdollView.new()
+	living.setup(_rules, 8, BodyColours.of(3), dressed)
+	add_child(living)
+	assert_that(_albedo(living, "Garment")).is_equal(Fixture.CLOTH)
+	assert_that(_albedo(living, "Body")).is_equal(Fixture.ALBEDO * BodyColours.of(3))
+	living.free()
+	var fresh := RagdollView.new()
+	fresh.setup(_rules, 9, LifeLooks.BODY_COLOUR, dressed)
+	add_child(fresh)
+	fresh.make_dead(Vector3.ZERO)
+	assert_that(_albedo(fresh, "Garment")).is_equal(Fixture.CLOTH * LifeLooks.BODY_COLOUR)
+	assert_that(_albedo(fresh, "Body")).is_equal(Fixture.ALBEDO * LifeLooks.BODY_COLOUR)
+	fresh.free()
+
+
 func test_a_dead_one_is_grey_with_every_body_on_no_layer() -> void:
 	_ragdoll.start(Vector3.ZERO, 0.0, Vector3(2.0, 0.0, 0.0))
 	add_child(_ragdoll)
@@ -230,3 +252,9 @@ func _box(size: Vector3, at: Vector3) -> StaticBody3D:
 	body.add_child(shape)
 	add_child(body)
 	return body
+
+
+## The albedo of the mesh named `mesh_name` in `ragdoll`'s rig now.
+func _albedo(ragdoll: RagdollView, mesh_name: String) -> Color:
+	var mesh := ragdoll.rig().model.find_child(mesh_name, true, false) as MeshInstance3D
+	return (mesh.get_active_material(0) as BaseMaterial3D).albedo_color

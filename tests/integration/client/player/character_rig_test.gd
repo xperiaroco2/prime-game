@@ -244,6 +244,35 @@ func test_the_tint_is_per_avatar_and_multiplies_the_albedo() -> void:
 	assert_float(tinted.g).is_equal_approx(Fixture.ALBEDO.g, 0.001)
 
 
+## #1737 (the engineer: "No, the skin only", art#199): a character whose skin is named as the
+## art names it (*_skin) takes the player's colour on the skin alone; its clothes keep the art's
+## colours. A whole tint (the dead body's grey) still darkens every surface, as before.
+func test_a_dressed_character_takes_the_colour_on_its_skin_alone() -> void:
+	var character := CharacterSet.from_scene(
+		Fixture.scene(AvatarClips.all_clips(), Fixture.BONES, false, true), Fixture.ragdoll()
+	)
+	var rig: CharacterRig = auto_free(CharacterRig.make(character))
+	add_child(rig)
+	var orange := Color(1.0, 0.5, 0.0)
+	rig.set_tint(orange)
+	assert_that(_albedo(rig, "Body")).is_equal(Fixture.ALBEDO * orange)
+	assert_that(_albedo(rig, "Head")).is_equal(Fixture.ALBEDO * orange)
+	assert_that(_albedo(rig, "Garment")).is_equal(Fixture.CLOTH)
+	var grey := Color(0.4, 0.4, 0.4)
+	rig.set_tint(grey, true)
+	assert_that(_albedo(rig, "Body")).is_equal(Fixture.ALBEDO * grey)
+	assert_that(_albedo(rig, "Garment")).is_equal(Fixture.CLOTH * grey)
+	rig.set_tint(Color.WHITE)
+	assert_that(_albedo(rig, "Body")).is_equal(Fixture.ALBEDO)
+	assert_that(_albedo(rig, "Garment")).is_equal(Fixture.CLOTH)
+
+
+## The albedo of the mesh named `mesh_name` in the rig's model now.
+func _albedo(rig: CharacterRig, mesh_name: String) -> Color:
+	var mesh := rig.model.find_child(mesh_name, true, false) as MeshInstance3D
+	return (mesh.get_active_material(0) as BaseMaterial3D).albedo_color
+
+
 ## `bone`'s pose now in the rig's frame.
 func _bone_in_rig(rig: CharacterRig, bone: StringName) -> Transform3D:
 	var to_rig := rig.model.transform * rig.skeleton.get_parent_node_3d().transform
