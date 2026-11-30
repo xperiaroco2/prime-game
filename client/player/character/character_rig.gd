@@ -121,7 +121,7 @@ func apply(plan: AvatarClips.Plan) -> void:
 		tree.set("parameters/base/transition_request", String(plan.slot))
 	if _spaces.has(plan.slot):
 		tree.set("parameters/%s/blend_position" % plan.slot, plan.blend)
-	if _drunk_walk:
+	if _drunk_walk and plan.slot == AvatarClips.WALK:
 		tree.set("parameters/%s/blend_position" % AvatarClips.WALK, plan.drunk)
 	tree.set("parameters/rate/scale", rate_of(plan))
 	_carry_target = 1.0 if plan.carry and _has_carry else 0.0

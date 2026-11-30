@@ -5,8 +5,8 @@
 # is drunk 40 of the base mode's 90: the camera's sway and the walk's drift show from then on. Its
 # shots:
 #   a_drunk_walk_1, a_drunk_walk_2   A's eyes while walking drunk: the horizon rolled
-#   b_sees_a_1, b_sees_a_2           B's eyes on A walking drunk: A's drifting path (the drunk walk clip
-#                                    plays where the character has it, AvatarClips.WALK_DRUNK)
+#   b_sees_a_1, b_sees_a_2           B's eyes on A walking drunk: A's drifting path (A walks backwards,
+#                                    the back family: the drunk walk, a forward Walk's blend, is not in them)
 # The frames are what the PR compares before and after; nothing here asserts a sway angle (the unit
 # tests do).
 players 2

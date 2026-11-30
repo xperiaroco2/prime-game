@@ -139,3 +139,15 @@ func test_the_drift_turns_the_walk_about_up_and_keeps_its_length() -> void:
 		assert_float(rad_to_deg(walk.signed_angle_to(turned, Vector3.UP))).is_equal_approx(
 			float(degrees), 0.001
 		)
+
+
+## #1730: full drunk is the mode's drunk_too_much_at, else (no "too much") its drunk_max, 0 without
+## rules: the own feel, the others' view of it and the mirror all ask DrunkFeel.full_at.
+func test_full_drunk_is_too_much_else_the_max() -> void:
+	var rules := PlayerRules.new()
+	rules.drunk_too_much_at = 90
+	rules.drunk_max = 100
+	assert_int(DrunkFeel.full_at(rules)).is_equal(90)
+	rules.drunk_too_much_at = 0
+	assert_int(DrunkFeel.full_at(rules)).is_equal(100)
+	assert_int(DrunkFeel.full_at(null)).is_equal(0)

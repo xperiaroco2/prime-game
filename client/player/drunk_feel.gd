@@ -14,6 +14,15 @@ const SECOND_PHASE := 0.37
 const SEED_SPREAD := 0.618034
 
 
+## The drunk value at which the effect is full in a mode of `rules`: its drunk_too_much_at, else
+## (a mode with no "too much") its drunk_max; 0 for no rules (#1730: the own feel, the others'
+## view of it and the mirror all ask here, so all three agree).
+static func full_at(rules: PlayerRules) -> int:
+	if rules == null:
+		return 0
+	return rules.drunk_too_much_at if rules.drunk_too_much_at > 0 else rules.drunk_max
+
+
 ## How strong the effect is for the drunk value `drunk`: 0 sober, 1 at `full_at` (the mode's
 ## PlayerRules.drunk_too_much_at) and above, `curve` the exponent between (1 linear; 0 or less
 ## also linear). 0 when `full_at` is 0 or less: a mode with no bar.

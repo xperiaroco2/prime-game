@@ -638,8 +638,7 @@ func _follow_drunk(delta: float) -> void:
 	if not is_living():
 		_stop_drunk()
 		return
-	var full_at := rules.drunk_too_much_at if rules.drunk_too_much_at > 0 else rules.drunk_max
-	var target := DrunkFeel.strength(drunk, full_at, tuning.drunk_curve)
+	var target := DrunkFeel.strength(drunk, DrunkFeel.full_at(rules), tuning.drunk_curve)
 	_drunk_strength = DrunkFeel.eased(_drunk_strength, target, delta, tuning.drunk_ease_seconds)
 	if _drunk_strength <= 0.0:
 		_stop_drunk()

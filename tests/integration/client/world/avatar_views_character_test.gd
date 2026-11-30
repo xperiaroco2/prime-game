@@ -33,6 +33,7 @@ func before_test() -> void:
 	_views.clock = func() -> int: return _now
 	_views.character = CharacterSet.from_scene(Fixture.scene(), Fixture.ragdoll())
 	_tick = 0
+	_drunk = 0
 	add_child(_views)
 
 
@@ -490,7 +491,8 @@ func test_a_drunk_walker_s_walk_leans_into_the_drunk_walk() -> void:
 	assert_str(String(_views.plan_of(PEER).slot)).is_equal(String(AvatarClips.WALK))
 	assert_float(_views.plan_of(PEER).drunk).is_equal(0.0)
 	_drunk = 40
-	await _walk(Vector3(0, 0, -0.05), Vector3.FORWARD, 10)
+	# Past the ease (drunk_ease_seconds crosses 0..1): 20 ticks is a second.
+	await _walk(Vector3(0, 0, -0.05), Vector3.FORWARD, 30)
 	var body := _views.body_of(PEER)
 	var want := DrunkFeel.strength(40, rules.drunk_too_much_at, body.tuning.drunk_curve)
 	assert_float(want).is_greater(0.0)
