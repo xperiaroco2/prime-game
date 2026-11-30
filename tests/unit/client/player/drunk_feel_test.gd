@@ -11,6 +11,27 @@ const LONG_S := 120.0
 const SAMPLE_S := 0.05
 
 
+## #1730, the engineer's (b): being drunk shows after the first mug and grows with each: one mug of
+## the shipped mug (its Drink amount) against the base mode's drunk_too_much_at already sways the
+## camera past 5 degrees of roll and turns the walk past 15 degrees at its peak, and two mugs more.
+func test_one_mug_already_shows_and_each_mug_shows_more() -> void:
+	var mug := load("res://content/items/mug.tres") as ItemKind
+	var one := 0
+	for rule: Rule in mug.actions:
+		for effect: RuleEffect in rule.effects:
+			if effect is Drink:
+				one = (effect as Drink).amount
+	assert_int(one).is_greater(0)
+	var full_at := (
+		(load("res://content/modes/base_mode.tres") as GameMode).player_rules.drunk_too_much_at
+	)
+	var after_one := DrunkFeel.strength(one, full_at, TUNING.drunk_curve)
+	var after_two := DrunkFeel.strength(one * 2, full_at, TUNING.drunk_curve)
+	assert_float(after_one * TUNING.sway_roll_max_deg).is_greater(5.0)
+	assert_float(after_one * (TUNING.drift_wander_deg + TUNING.drift_lean_deg)).is_greater(15.0)
+	assert_float(after_two).is_greater(after_one)
+
+
 func test_the_strength_follows_the_value_up_to_too_much_and_is_0_without_a_bar() -> void:
 	assert_float(DrunkFeel.strength(0, 90, 1.0)).is_equal(0.0)
 	assert_float(DrunkFeel.strength(45, 90, 1.0)).is_equal_approx(0.5, 0.0001)

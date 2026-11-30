@@ -328,6 +328,9 @@ func _show_self(delta: float) -> void:
 	state.posed = pose.posed
 	state.drawn_move = pose.velocity
 	state.carrying = _carries_two_handed(own)
+	# The own drunk value, as the others' clients draw the own walk (#1730).
+	var full_at := rules.drunk_too_much_at if rules != null else 0
+	state.drunk = DrunkFeel.strength(model.drunk, full_at, self_body.tuning.drunk_curve)
 	state.was_back = _last_plan != null and _last_plan.back
 	state.was_walk = _last_plan != null and _last_plan.slot == AvatarClips.WALK
 	_last_plan = AvatarClips.plan_by(state, rules, self_body.extra_clips())

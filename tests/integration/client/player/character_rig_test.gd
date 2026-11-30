@@ -333,7 +333,8 @@ func test_walk_and_crouch_run_play_where_the_character_has_them() -> void:
 	var stand_in := {
 		AvatarClips.WALK: AvatarClips.JOG_FWD, AvatarClips.CROUCH_RUN: AvatarClips.CROUCH_FWD
 	}
-	for clip: StringName in AvatarClips.EXTRA_CLIPS:
+	# The two slot clips (the drunk walk is no slot of its own but Walk's blend point, #1730).
+	for clip: StringName in [AvatarClips.WALK, AvatarClips.CROUCH_RUN]:
 		rig.apply(_plan(clip))
 		without.apply(_plan(clip))
 		_run(rig, 0.5)
@@ -350,6 +351,39 @@ func test_walk_and_crouch_run_play_where_the_character_has_them() -> void:
 			assert_float(_angle(without, &"UpperLeg.L"))
 			. override_failure_message(String(clip))
 			. is_equal_approx(instead, 0.01)
+		)
+
+
+## #1730: with the drunk walk the Walk slot blends Walk into it by Plan.drunk (0 Walk, 1 the drunk
+## walk, between them a mix); without it (the greybox fallback, today's alien) Walk plays alone
+## whatever Plan.drunk says.
+func test_the_walk_blends_into_the_drunk_walk_by_the_plan_s_drunk() -> void:
+	var clips := Fixture.eight_way_clips()
+	clips.append_array(AvatarClips.EXTRA_CLIPS)
+	var rig := _rig_of(clips)
+	var sober_only := Fixture.eight_way_clips()
+	sober_only.append(AvatarClips.WALK)
+	var without := _rig_of(sober_only)
+	var walk := Fixture.base_angle(AvatarClips.WALK)
+	var drunk_walk := Fixture.base_angle(AvatarClips.WALK_DRUNK)
+	assert_float(absf(drunk_walk - walk)).is_greater(0.05)
+	for drunk: float in [0.0, 1.0, 0.5]:
+		var plan := _plan(AvatarClips.WALK)
+		plan.drunk = drunk
+		rig.apply(plan)
+		without.apply(plan)
+		_run(rig, 0.5)
+		_run(without, 0.5)
+		var want := lerpf(walk, drunk_walk, drunk)
+		(
+			assert_float(_angle(rig, &"UpperLeg.L"))
+			. override_failure_message("drunk %s" % drunk)
+			. is_equal_approx(want, 0.02)
+		)
+		(
+			assert_float(_angle(without, &"UpperLeg.L"))
+			. override_failure_message("without, drunk %s" % drunk)
+			. is_equal_approx(walk, 0.01)
 		)
 
 

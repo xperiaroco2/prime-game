@@ -304,6 +304,10 @@ func _animate(body: RemotePlayerBody, pose: SnapshotBuffer.Pose, move: Vector3) 
 	state.crouched = pose.crouched
 	state.posed = pose.posed
 	state.carrying = _two_handed(model.hand_item(body.peer))
+	# The public drunk value (the snapshot's), as strong as the drunk player's own feel (#1730).
+	var shown: Dictionary = model.avatars.get(body.peer, {})
+	var full_at := rules.drunk_too_much_at if rules != null else 0
+	state.drunk = DrunkFeel.strength(shown.get("drunk", 0) as int, full_at, body.tuning.drunk_curve)
 	var last: AvatarClips.Plan = _plans.get(body.peer)
 	state.was_back = last != null and last.back
 	state.was_walk = last != null and last.slot == AvatarClips.WALK

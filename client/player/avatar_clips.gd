@@ -41,7 +41,11 @@ const CROUCH_FWD := &"Crouch_Fwd"
 ## a character without them plays Jog_Fwd and Crouch_Fwd there (EXTRA_CLIPS).
 const WALK := &"Walk"
 const CROUCH_RUN := &"Crouch_Run"
-const EXTRA_CLIPS: Array[StringName] = [WALK, CROUCH_RUN]
+## The drunk walk (#1730, the engineer's (b)): Walk blends into it by the walker's drunk strength
+## (Plan.drunk), so everyone sees a drunk player stagger. The art lane makes it after the dungarees
+## and names it: this name is provisional. A character without it walks Walk alone.
+const WALK_DRUNK := &"Walk_Drunk"
+const EXTRA_CLIPS: Array[StringName] = [WALK, CROUCH_RUN, WALK_DRUNK]
 ## The seated watcher's clip (#1296; GDD §12): Idle until the art set has a seated clip, which no
 ## character has yet (blocked on art). Not a decision.
 const SEATED := IDLE
@@ -104,6 +108,8 @@ class State:
 	var was_back := false
 	## Whether the last plan played Walk (Plan.slot): the Walk edge's dead zone.
 	var was_walk := false
+	## How drunk the walker is, 0 sober to 1 (DrunkFeel.strength of the public drunk value, #1730).
+	var drunk := 0.0
 
 
 ## What to play.
@@ -122,6 +128,9 @@ class Plan:
 	var blend := Vector2.ZERO
 	## Whether the move is in the back family (feeds the next State.was_back).
 	var back := false
+	## How far a Walk leans into WALK_DRUNK, 0..1 (#1730): State.drunk while the plan walks and the
+	## character has the clip, else 0.
+	var drunk := 0.0
 
 
 ## The plan for `state`, with the mode's walk and sprint speeds and its crouch's and fast crouch's
@@ -179,6 +188,8 @@ static func plan(
 		out.base = WALK
 		out.slot = out.base
 		out.rate = _rate(speed, WALK_MPS)
+		if extras.has(WALK_DRUNK) and is_finite(state.drunk):
+			out.drunk = clampf(state.drunk, 0.0, 1.0)
 	else:
 		out.base = JOG_FWD
 		out.rate = _rate(speed, JOG_MPS)

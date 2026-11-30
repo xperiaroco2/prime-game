@@ -2671,13 +2671,19 @@ with `SnapshotBuffer`'s poses. What the build pinned:
   cost), rolls and pitches the camera under the head (`DrunkFeel.sway`, two sines on a render clock, the own peer id
   the phase), never its yaw; the head, whose look is the claim's facing (`look_vector()`), never sways, so the host's
   sight and strike checks and the own aim ray do not move. The crosshair, at the swayed camera's centre, then sits
-  up to 1 degree of pitch off that ray (a few cm at a 2 m reach): the aim is the head's, not the picture's. The ears follow the swayed camera (`LifeView._place_ears`),
+  up to the pitch cap off that ray (3 degrees, a few cm at a 2 m reach): the aim is the head's, not the picture's. The ears follow the swayed camera (`LifeView._place_ears`),
   on purpose. The **drift**: `_walk` turns the keys' steering about UP by `DrunkFeel.drift_angle` (a wander plus
   an optional lean, on the physics clock) before the ease and the speed limit, never the walk out of `movers`; the
   turn keeps the length, so the walk is never faster and the host's travel check accepts it with no allowance
   (§7.1.20). Remote players are drawn from their positions, so every peer sees the drift with no wire field. A life
   change, the own respawn and placement (`look_level()`) end both at once; the value's decay eases them out. Every
-  number is in `PlayerTuning`'s Drunk group, provisional (the engineer's taste, #1391).
+  number is in `PlayerTuning`'s Drunk group, provisional (the engineer's taste, #1391); since #1730 (his (b)) the
+  strength's curve is 0.6, so one mug (40 of 90) is already 0.61 of full: roll up to 10 degrees, pitch 3, a 35 degree
+  wander and a 10 degree lean. **The drunk walk others see** (#1730): AvatarViews gives each remote plan the walker's
+  strength (`DrunkFeel.strength` of the snapshot's public `drunk`, the same curve), and the mirror's own stand-in the
+  own; a Walk plan leans into `AvatarClips.WALK_DRUNK` (`Plan.drunk`) where the character has the clip: the rig's
+  `Walk` slot is then a cyclic BlendSpace1D, Walk at 0 and the drunk walk at 1. The clip's name is provisional (the art
+  lane makes and names it after the dungarees); without it, today's alien, Walk plays alone.
 
 #### 4.7.7 Movement on the network: the code (M4-7, #143)
 - `client/player/`: `PlayerController` takes `rules` (the mode's `PlayerRules`) and, `attach()`ed to the
@@ -5142,7 +5148,8 @@ body colour (a follow-up of #522), and a mirror or shadow of the own living play
   family switch at 100° off forward with a ±10° dead zone each way (`family_of(heading, was_back)`). `speed_cap`:
   the back family (its diagonals too) at most `PlayerRules.back_speed_mps`, any move's sideways part at most
   `side_speed_mps` (0: none). `CONTACTS`: the table's cycle and foot contacts per clip at rate 1 (§4.7.43).
-  The alien (#1693) has the four diagonals, `Walk` and `Crouch_Run` (`AvatarClips.EXTRA_CLIPS`: a plan names them
+  The alien (#1693) has the four diagonals, `Walk` and `Crouch_Run` (`AvatarClips.EXTRA_CLIPS`, with the drunk walk
+  `Walk_Drunk` that no character has yet, #1730, §4.7.6 "Drunk": a plan names them
   only for a character that has them, its rig's or set's `extra_clips()`; the rig's `Walk` and `Crouch_Run` slots
   play `Jog_Fwd` and `Crouch_Fwd` on one without them). AvatarClips keeps slice_m1's speeds; the profile corrects
   them per clip (below).
