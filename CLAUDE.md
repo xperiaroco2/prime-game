@@ -76,13 +76,16 @@ surprises, `\\` arriving as `\`, `.cmd` quirks: AGENT_WORKFLOW §2.2.
 Code → `code-reviewer` (+ `netcode-security-reviewer`: `core/ server/ net/ voice/ tests/harness/ client/`, not `client/ui/`), `.gd/.tscn/.tres` → `godot-api-checker`, tests → `test-runner`; skills by description; a manager kickoff: `orchestrate-stage` (`docs/MANAGERS.md`), a design kickoff: `design-manager` (`..\prime-game-design`).
 
 ## Definition of done (AGENT_WORKFLOW §4.2)
+- **Done is good and fun, not "works":** no demo-quality piece ships; its defects are fixed before release; a
+  player-facing piece goes references, scored concepts, a blueprint, the build.
+<!-- see docs/interventions/2026-12-01-engineer-no-demo-quality.md -->
 1. `verify` (lint and check) green, its tail pasted; CI (the full suite) green on the PR; red → stop and report
-   (a design-only diff, §4.2: neither check nor the suite runs).
+   (a design-only diff: neither, §4.2).
 2. Fresh-context review as routed above (none for a design-only diff, §4.2); fix findings or list them in the PR.
 3. Docs updated if durable knowledge changed; intervention and credit entries if any.
 4. Engineer's sessions (`gh api user` is xperiaroco2) publish once 1-3 hold; others ask once: "Publish now?". Then
    `publish`, the PR, the handoff comment.
-5. Merges: the engineer's manager, or his director (AGENT_WORKFLOW §7.2) (`merge <pr> --base main`, the trust ADR's gate, task PRs included); gate exceptions, the designer's PRs and solo sessions' non-technical PRs without his word go
+5. Merges: the engineer's manager, or his director (AGENT_WORKFLOW §7.2) (`merge <pr> --base main`, the trust ADR's gate); gate exceptions, the designer's PRs and solo sessions' non-technical PRs without his word go
    to the engineer. A child left on a merged parent: `gh pr edit <n> --base <its base>` (AGENT_WORKFLOW §8.5).
 
 ## Stop and ask before
@@ -111,6 +114,5 @@ Code → `code-reviewer` (+ `netcode-security-reviewer`: `core/ server/ net/ voi
   AGENT_WORKFLOW §8.1).
 
 ## Talking to the humans
-In a chat with a human (not a workflow agent), read `docs/HUMAN_SESSIONS.md` before your first reply and again after
-a compaction: how to talk (dictation, plain explanations, a command for a human), launching a workflow (state the agent
-count and cost, wait for a yes), memory ("запам'ятай"), the dictation glossary (add a row per real misrecognition).
+In a chat with a human (not a workflow agent), read `docs/HUMAN_SESSIONS.md` before your first reply and after a
+compaction: how to talk, launching a workflow, memory ("запам'ятай"), the dictation glossary.
