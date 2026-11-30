@@ -8,6 +8,7 @@ extends RefCounted
 ## Jog_Fwd also moves the Root bone (a root track).
 ## Plus a small ragdoll in the art's prime-ragdoll format.
 
+const AlienStatic = preload("res://client/player/character/alien_look/alien_static.gd")
 const BONES: Array[StringName] = [
 	&"Root",
 	&"Body",
@@ -44,6 +45,12 @@ const CARRY_CHEST := 0.4
 const SHOT_CHEST := 0.7
 const SHOT_S := 0.5
 const ALBEDO := Color(0.8, 0.6, 0.4)
+## The dressed scene's garment's own albedo (#1737), and its skin's material name (the art's
+## `*_body_skin`, AlienStatic.BODY_SUFFIX).
+const CLOTH := Color(0.2, 0.3, 0.9)
+const SKIN_MATERIAL := "fixture" + AlienStatic.BODY_SUFFIX
+## The dressed scene's head skin (the art's `*_static_skin`, AlienStatic.SUFFIX).
+const HEAD_MATERIAL := "fixture" + AlienStatic.SUFFIX
 
 
 ## The angle a base clip (or one of Locomotion's optional points, or AvatarClips' extra clips,
@@ -84,7 +91,8 @@ static func plan(clip: StringName, rate := 1.0, carry := false) -> AvatarClips.P
 static func scene(
 	clips: Array[StringName] = AvatarClips.all_clips(),
 	bones: Array[StringName] = BONES,
-	arms_out := false
+	arms_out := false,
+	dressed := false
 ) -> PackedScene:
 	var root := Node3D.new()
 	root.name = "Fixture"
@@ -114,6 +122,27 @@ static func scene(
 	box.material = material
 	mesh.mesh = box
 	skeleton.add_child(mesh)
+	if dressed:
+		# The skin named as the art names it, and a garment of its own colour (#1737).
+		material.resource_name = SKIN_MATERIAL
+		var garment := MeshInstance3D.new()
+		garment.name = "Garment"
+		var cloth := BoxMesh.new()
+		var trousers := StandardMaterial3D.new()
+		trousers.resource_name = "trousers"
+		trousers.albedo_color = CLOTH
+		cloth.material = trousers
+		garment.mesh = cloth
+		skeleton.add_child(garment)
+		var head := MeshInstance3D.new()
+		head.name = "Head"
+		var head_box := BoxMesh.new()
+		var head_skin := StandardMaterial3D.new()
+		head_skin.resource_name = HEAD_MATERIAL
+		head_skin.albedo_color = ALBEDO
+		head_box.material = head_skin
+		head.mesh = head_box
+		skeleton.add_child(head)
 	var player := AnimationPlayer.new()
 	player.name = "AnimationPlayer"
 	root.add_child(player)

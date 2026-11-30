@@ -215,7 +215,8 @@ func set_colour(tint: Color) -> void:
 ## The death (KD7 (a)): it keeps its pose, greyed, held still at the body's `point`, on no layer, so
 ## no ray (the raise, the items) stops at a body; BodyViews draws the cross over it.
 func make_dead(point: Vector3) -> void:
-	_paint(LifeLooks.BODY_COLOUR)
+	# The grey on every surface, the clothes too, as before (#1737 left the dead body's look).
+	_paint(LifeLooks.BODY_COLOUR, true)
 	_dead = true
 	collision_layer = 0
 	for bone: PhysicalBone3D in _bones:
@@ -404,10 +405,10 @@ func _pull_rig(delta: float) -> void:
 	global_transform = pelvis_state.transform
 
 
-func _paint(tint: Color) -> void:
+func _paint(tint: Color, whole := false) -> void:
 	if _rig != null:
-		if _rig.tint() != tint:
-			_rig.set_tint(tint)
+		if _rig.tint() != tint or whole:
+			_rig.set_tint(tint, whole)
 		return
 	var material := (_mesh.mesh as CapsuleMesh).material as StandardMaterial3D
 	if material.albedo_color != tint:
