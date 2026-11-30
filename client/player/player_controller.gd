@@ -491,7 +491,7 @@ func _walk(delta: float) -> void:
 		and not _crouched
 		and not sprint_held
 	)
-	# The drunk drift (#1391, the length kept), turned before the direction cap (#1733).
+	# The drunk drift (#1391: turned, never faster, never out of `movers`), before the cap (#1733).
 	var drift := 0.0
 	if not exiting and _drunk_strength > 0.0 and not move_input.is_zero_approx():
 		drift = DrunkFeel.drift_angle(_drunk_strength, _drift_clock, _drunk_seed(), tuning)
@@ -677,7 +677,7 @@ func _speed_of(sprinting: bool) -> float:
 	return rules.sprint_speed_mps if sprinting else rules.walk_speed_mps
 
 
-## The fastest the keys' direction may move (#1334, art #196): the mode's side_speed_mps for its
+## The fastest the move's direction may go (#1334, art #196): the mode's side_speed_mps for its
 ## sideways part and back_speed_mps in the back family (Locomotion's switch, its hysteresis kept
 ## in _moving_back), the heading turned by `drift` (#1733); INF without keys or caps.
 func _direction_cap(drift := 0.0) -> float:

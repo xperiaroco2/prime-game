@@ -3,7 +3,8 @@ extends GdUnitTestSuite
 ## sober nothing differs, no _process runs and the camera never turns on its head; drunk, the
 ## strength eases up to the value's, the camera sways within the tuning's caps while the look
 ## vector (the claim's facing) stays the head's, and the walk drifts off the keys' line, never
-## faster than the walk; no keys, no drift; the value's decay eases it out and a knockdown or a
+## faster than the walk and within the cap of the way it really goes (#1733); no keys, no
+## drift; the value's decay eases it out and a knockdown or a
 ## placement ends it at once; the walk out of `movers` is the sober one. The rules are the fixture
 ## mode's with the base mode's bar (drunk 0..100, too much at 90).
 
@@ -135,14 +136,16 @@ func test_a_drifted_walk_keeps_the_cap_of_the_way_it_goes() -> void:
 	_world.rules.side_speed_mps = 3.0
 	_world.rules.back_speed_mps = 2.0
 	var players: Array[PlayerController] = []
-	for side: float in [-1.0, 1.0]:
-		var player := _world.add_player(Vector3(side * 10.0, 0.0, 0.0))
+	# Two side steps and a forward sprint (its sideways part past side_speed_mps before #1733).
+	for side: float in [-1.0, 1.0, 0.0]:
+		var player := _world.add_player(Vector3(side * 10.0, 0.0, 10.0 if side == 0.0 else 0.0))
 		player.drunk = DRUNK
 		player.tuning.drunk_ease_seconds = 0.0
 		player.tuning.drift_wander_deg = 0.0
 		# A wide lean: one of the two side steps turns into the back range (150 degrees).
 		player.tuning.drift_lean_deg = 60.0
-		player.move_input = Vector2(side, 0.0)
+		player.move_input = Vector2(side, 0.0) if side != 0.0 else Vector2(0.0, 1.0)
+		player.sprint_held = side == 0.0
 		players.append(player)
 	await _world.frames(60)
 	var into_back := 0
