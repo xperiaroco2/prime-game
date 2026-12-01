@@ -1,6 +1,6 @@
 ---
 name: start-task
-description: Start work on a prime-game GitHub issue - doctor, read the issue, ownership check, task branch, board In progress, then restate the plan. Use when a human says "start task 42", "почни задачу 42", "візьми задачу 42" or runs /start-task 42.
+description: Start a prime-game card (a GitHub issue) in this session - doctor, read the card, ownership check, task branch and worktree, board In progress, then the card's path and plan. Use when a session is started on a card, or the engineer says "start task 42", "почни задачу 42", "візьми задачу 42" or runs /start-task 42.
 argument-hint: "[issue-number]"
 allowed-tools:
   - Bash(tools/run.sh *)
@@ -11,49 +11,30 @@ allowed-tools:
   - PowerShell(gh pr list *)
 ---
 
-# Start a task (docs/AGENT_WORKFLOW.md §4.1)
+# Start a card (docs/AGENT_WORKFLOW.md §4.1 and §7.1)
 
-Issue: $ARGUMENTS. If no number was given, ask for it: one short question, nothing else.
+Issue: $ARGUMENTS. If no number was given, ask for it: one short question, nothing else. One card per session: if
+this session already worked on another card, say the card needs a new session and stop.
 
-Commands below use the PowerShell form `tools\run.cmd`; in Git Bash use `tools/run.sh`.
+Commands use the PowerShell form `tools\run.cmd`; in Git Bash `tools/run.sh`.
 
-1. **Environment.** Run `tools\run.cmd doctor --quick`. Red blocks the task: explain the fix in plain words and stop.
-2. **One issue per session.** If this session already worked on another issue, suggest `/clear` or a new session
-   first (§4.3).
-3. **Read.** `gh issue view <n> --comments`. Read the latest handoff comment, the docs and ADRs it links, and the
-   `CLAUDE.md` of every area the task touches. The issue's acceptance criteria are the definition of the task.
-4. **Ownership.** List the paths the task will change and compare them with the ownership map in root `CLAUDE.md`.
-   - The content area (`content/ levels/ docs/GDD.md docs/design/`, the two content skills): go on only on the
-     engineer's word (the issue, his comment or his chat; `docs/AGENT_WORKFLOW.md` §9), else stop and ask. In the
-     designer's session, paths outside the content area and the shared logs: stop and ask before anything else.
-   - Scenes (`.tscn`) the task edits: `gh pr list --state open --json number,author,files`. If another human's open
-     PR changes one of them, stop: scenes are single-owner.
-   - If the task touches `.tscn` or `.tres` files, remind the human now: Save All Scenes in Godot (Ctrl+Shift+Alt+S,
-     «Зберегти всі сцени») and no hand edits while you work.
-5. **Branch and board.** Run `tools\run.cmd start <n>`. It creates or resumes `<area>/<n>-<slug>` from `origin/main`,
-   assigns the issue if nobody has it, and moves it to In progress.
-   - Stacked on an open PR (the issue or the human names a parent task whose PR is not merged yet): run
-     `start <n> --base <parent branch>`. It branches from `origin/<parent>` and records it, so `publish` and the PR
-     use the parent as base. "origin has no branch": the parent is not pushed yet; ask the human. On a branch that
-     already exists `--base` is ignored (it says so).
-   - "uncommitted changes": show the human the list and ask one question: do these changes belong to this task
-     (`--include`) or should they be put away? Never discard them. `git stash` is forbidden (one stash for all worktrees): put
-     them in a WIP commit on the old branch (later `git reset --soft HEAD~1` there). Run `start` again with the answer
-     (`--include`, or no flag once they are committed).
-   - "no area label": ask which area it is and run `start` again with `--area <x>`; add the label to the issue only
-     if the human wants it.
-   - Output line `WORKTREE <path>`: the engineer's task has its own worktree (the default; `--here` keeps a task in
-     this checkout only when the human asks). There git and deletes need no prompt, and the main checkout stays
-     untouched. Enter it with the EnterWorktree tool (`path`). If that tool is not available, work there with
-     `cd <path> && ...` (Git Bash) or `Set-Location <path>; ...` (PowerShell) at the start of every shell command,
-     or tell the human to open a new session in that folder
-     and stop here.
-   - "another Claude session is working on this checkout" (the designer, or `--here` not given): tell the human which
-     session, and ask them to finish or close it. Only if they say it is idle, run `start` again with `--here`.
-   - "checked out in the worktree <path>": enter that worktree (EnterWorktree) instead.
-   - Unsure what `start` would do? `tools\run.cmd start <n> --dry-run` only fetches and says what it would do.
-6. **Restate** in the human's chat language, briefly: the goal, the acceptance criteria, your plan, the verification
-   commands you will run, and the risks. Non-trivial work: use plan mode and wait for "go" before editing. Small,
-   obvious work ("just do it"): go ahead.
-
-Finish with the `finish-task` skill ("finish", "заверши задачу").
+1. **Environment.** `tools\run.cmd doctor --quick`. Red blocks the card: explain the fix in plain words and stop.
+2. **Read.** `gh issue view <n> --comments`: the card, its epic (the parent issue), the latest handoff, the docs and
+   ADR sections they link (by section), and the `CLAUDE.md` of every area the card touches. The card's "Done when" is
+   the definition of the task; anything new and visible that it does not name is not built (root `CLAUDE.md`).
+3. **Ownership.** The content area (`content/ levels/ docs/GDD.md docs/design/`): go on only on the engineer's word
+   (the card he approved, an issue, his comment or chat); else stop and ask. Scenes (`.tscn`) the card edits:
+   `gh pr list --state open --json number,files`; a scene another open PR changes is never edited. Touching
+   `.tscn`/`.tres` with the editor open: remind him to Save All Scenes (Ctrl+Shift+Alt+S, «Зберегти всі сцени»).
+4. **Branch, worktree, board.** `tools\run.cmd start <n>`: creates or resumes `<area>/<n>-<slug>` from `origin/main`,
+   assigns the card, moves it to In progress and prints `WORKTREE <path>`: enter it with EnterWorktree (else
+   `cd <path> && ...` / `Set-Location <path>; ...` on every command). There git and deletes need no prompt.
+   - Stacked on an open PR: `start <n> --base <parent branch>`.
+   - "uncommitted changes": ask whether they belong to this card (`--include`) or go into a WIP commit on their
+     branch; never discard, never `git stash`.
+   - "no area label": ask which area and rerun with `--area <x>`.
+   - Unsure: `start <n> --dry-run` only fetches and says what it would do.
+5. **The path** (§7.1): research → concepts scored by a fresh-context critic → blueprint → build → finish, with a
+   video or shots. A pure code card skips the concepts. Say which steps this card takes.
+6. **Restate** in his chat language, briefly: the goal, "done when", the plan, the verification you will run, the
+   risks. Then work; finish with `finish-task`. Every turn ends with the note of §7.1 step 7.
