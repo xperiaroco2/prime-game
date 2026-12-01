@@ -13,7 +13,7 @@
   relayed in [comment 6090227509](https://github.com/xperiaroco2/prime-game/issues/683#issuecomment-6090227509): storage
   holds different items, each to be carried to its own location by what it is ("wine to the living room, maybe oil to
   the garage, something to the garden"; "by the location's sense, not by colours"). The DD items are game rules and
-  taste he left open: they are his (the [trust ADR](2026-10-04-trust-based-autonomy-gated-merge-into-main.md)'s tier
+  taste he left open: they are his (the trust ADR's tier
   (c)), each with options and a recommendation. He answered DD1 to DD8 on 2026-10-10 in
   [PR #713, comment 6095445718](https://github.com/xperiaroco2/prime-game/pull/713#issuecomment-6095445718): every
   recommendation stands except DD4, which he answered otherwise (by meaning alone, and no marker through walls any
@@ -56,8 +56,8 @@
   `TaskType.maps` in its G8, G0's subtasks setting, G3's flat-fake rule, G6's `CircleViews` filter), [the cooking
   ADR](2026-10-10-cooking-task.md) (#682: item kinds, not a variant field; CE18's optional spawn tag; CE21's belt rule
   for every take), #738 (the shared task total goes), #767 (the greybox a test bench only), [level piece
-  conventions](2026-10-09-level-piece-conventions.md), [MVP content built by the
-  engineer](2026-09-29-mvp-content-built-by-the-engineer.md) (content and levels are provisional, approved in their
+  conventions](2026-10-09-level-piece-conventions.md), MVP content built by the
+  engineer (content and levels are provisional, approved in their
   PRs), [the House map](../design/house-map.md) (§2 decision 5, §6's Delivery rows, §7's routes), [tests on
   CI](2026-10-09-tests-on-ci-local-lint-and-check.md) (#605: what "green" means in §8)
 - **Numbering:** DD and DE are this ADR's own; the issues are D1, D2a, D2, D3a, D3, D4 and D5 (§8), proposals for the

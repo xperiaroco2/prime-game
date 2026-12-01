@@ -5,7 +5,7 @@
 - **Deciders:** the engineer (the brief's author)
 
 ## Context
-KICKOFF §7 asks M0 for "ADRs for the decisions above". The brief now lives in `docs/history/KICKOFF.md`; this record
+KICKOFF §7 asks M0 for "ADRs for the decisions above". The brief now lives in the Phase A archive (git history); this record
 keeps its locked technical choices findable in `docs/decisions/`.
 
 ## Decision

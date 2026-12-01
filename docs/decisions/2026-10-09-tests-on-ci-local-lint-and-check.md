@@ -5,7 +5,7 @@
 - **Deciders:** the engineer. Approved by the engineer: https://github.com/xperiaroco2/prime-game/issues/302#issuecomment-6082442125
   (after #302's comments 6080608901 and 6082221423)
 - **Tracking:** #605, #302 (token efficiency)
-- **Supersedes:** N4 (a) of the [AI productivity ADR](2026-10-02-ai-productivity-baseline-and-pipeline-v2.md)
+- **Supersedes:** N4 (a) of the AI productivity ADR
   ("`verify` stays exactly what CI runs") for a local `verify`; CI's run is still the whole suite.
 
 ## Context

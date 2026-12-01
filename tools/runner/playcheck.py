@@ -1,7 +1,6 @@
 """`playcheck [scenario ...]`: scripted runs of the real game in off-screen windows, screenshots at named steps.
 
-#186, the AI productivity design's P9 (docs/decisions/2026-10-02-ai-productivity-baseline-and-pipeline-v2.md, item
-8); usage in docs/AGENT_WORKFLOW.md §11. It catches what only a playtest saw before (#168, #169).
+#186; usage in docs/AGENT_WORKFLOW.md §11.13. It catches what only a playtest saw before (#168, #169).
 
 A scenario, tools/playcheck/scenarios/<name>.txt, names its players: the first `windows` are the game,
 client/app/game.tscn, each in a real window kept off-screen as `shot`'s (tools/runner/offscreen.py; never headless or

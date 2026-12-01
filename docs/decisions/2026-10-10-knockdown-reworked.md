@@ -5,7 +5,7 @@
   ([PR #695, comment 6096108206](https://github.com/xperiaroco2/prime-game/pull/695#issuecomment-6096108206)). The
   rules are his: #728's "Decided" list and his answer A in its comment 6095620279 (first given as RD7 on PR #709,
   comment 6095445261). The KD items are game rules and taste (the
-  [trust ADR](2026-10-04-trust-based-autonomy-gated-merge-into-main.md)'s "ask and wait"), and KE1 and KE5 are his
+  trust ADR's "ask and wait"), and KE1 and KE5 are his
   too: KE1 answers #728's open question 4 ("Open (the engineer's)") and departs from its sketch (a client-only
   ragdoll, the host keeping the rest position), as the throwing ADR's TE1 is his; KE5 changes ARCHITECTURE §5's
   per-peer rule "nobody gets their own avatar", an architecture boundary. **He answered every one on 2026-10-10**
@@ -412,7 +412,7 @@ ragdoll is a thing in the world, which `SightHider` hides like the avatar it rep
 
 Proposals for the M7 backlog, each `base: release/m7`; the manager opens them now that the engineer has answered
 (§11), and none is built until he says so. Every content file named is provisional under the
-[MVP content ADR](2026-09-29-mvp-content-built-by-the-engineer.md), for his approval in its PR, and every number in
+MVP content ADR, for his approval in its PR, and every number in
 one is a placeholder marked "not a decision" (KD9 (b)). 728a and 728d apply on every map, the greybox included (the
 rework "applies wherever today's knockdown does"); the motion of 728b and 728e moves bodies on the House only (KE12).
 The engineer answered KD12 and KD13 with (a) (§2, §11). 728f builds KD12 (a), the levels' convention and the House's

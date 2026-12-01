@@ -21,4 +21,4 @@ Plain plan mode plus our own project skills (`start-task`, `finish-task`, `new-m
 ## Consequences
 - Nothing to install, the lowest fixed token cost, and GitHub Issues stays the only moving state.
 - An engineer-only Superpowers trial on the M1 spike remains an open question.
-- Research: `docs/history/2026-09-28-phase-a/research/superpowers.md` and `gsd.md`.
+- Research: the Phase A archive (git history) and `gsd.md`.

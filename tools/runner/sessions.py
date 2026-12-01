@@ -1,4 +1,4 @@
-"""Other Claude Code sessions working on this checkout (docs/decisions/2026-09-28-worktrees-only-for-parallel-sessions.md).
+"""Other Claude Code sessions working on this checkout (docs/AGENT_WORKFLOW.md §4.1).
 
 Claude Code keeps one file per running session in ~/.claude/sessions/<pid>.json with the session's `cwd`,
 `sessionId`, `status` ("busy" while it works, "idle" while it waits for its human) and `updatedAt` (ms). A session

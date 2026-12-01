@@ -290,22 +290,19 @@ class RealFilesTest(unittest.TestCase):
                     return symbol
         return None
 
-    def test_every_const_of_the_workflow_scripts(self) -> None:
-        for name in ("issue-task.js", "pr-rebase.js"):
-            path = ROOT / ".claude" / "workflows" / name
+    def test_every_const_of_the_signalling_scripts(self) -> None:
+        # The workflow scripts this test once read are retired (2026-12-01); the signalling service is the repo's JS.
+        paths = sorted((ROOT / "tools" / "signal" / "src").glob("*.js"))
+        self.assertTrue(paths)
+        for path in paths:
             lines = path.read_text(encoding="utf-8").splitlines()
             found = symbols.symbols("\n".join(lines), ".js")
-            _ranges_are_disjoint(self, found, len(lines), name)
+            _ranges_are_disjoint(self, found, len(lines), path.name)
             for number, text in enumerate(lines, 1):
                 match = re.match(r"^(?:export )?const (\w+)", text)
                 if match:
-                    with self.subTest(file=name, line=number):
+                    with self.subTest(file=path.name, line=number):
                         self.assertIsNotNone(self.owner(found, match.group(1), number, lines))
-
-    def test_rules_ends_on_its_join(self) -> None:
-        path = ROOT / ".claude" / "workflows" / "pr-rebase.js"
-        out = symbols.extract(path, ["RULES"])
-        self.assertTrue(out[-1].startswith("]") and ".join(" in out[-1], out[-1])
 
     def test_every_gdscript_func(self) -> None:
         for area in ("core", "server", "net", "client", "voice"):

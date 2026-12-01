@@ -580,10 +580,10 @@ def plan_shards(costs: dict[str, float], count: int) -> list[list[str]]:
 # project's physics ticks per second (the default; project.godot sets none) and perf's FIXED_FPS, so each frame runs
 # exactly one physics step. That is also what it hides: a frame never runs several physics steps, the condition
 # behind #222 and #225. So by default only FIXED_FPS_SUITES run so, in shards of their own, in `test` with no paths:
-# verify's and CI's test step (#341, the engineer's option (b) on PR #323; the amendment of #341 in
-# docs/decisions/2026-10-02-ai-productivity-baseline-and-pipeline-v2.md). The rest of that run, named paths,
+# verify's and CI's test step (#341, the engineer's option (b) on PR #323; docs/AGENT_WORKFLOW.md
+# §11.20). The rest of that run, named paths,
 # `--repeat` (the nightly flaky job) and `test --real-time` stay real-time and keep covering the #222 class. The
-# default is code and a flag changes it, never an environment variable, so a local verify equals CI (that ADR's N4 (a)).
+# default is code and a flag changes it, never an environment variable, so a local verify equals CI.
 FIXED_FPS_ARGS: tuple[str, ...] = ("--fixed-fps", FIXED_FPS)
 # How the first line of `test` and of `test --repeat N` names the clock flag given (None: none).
 CLOCK_NOTE: dict[bool | None, str] = {True: f" --fixed-fps ({FIXED_FPS})", False: " --real-time", None: ""}

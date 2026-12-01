@@ -1,5 +1,4 @@
-"""`merge-check` and `merge`: merge safety for open PRs (docs/AGENT_WORKFLOW.md §7.1; P4 of
-docs/decisions/2026-10-02-ai-productivity-baseline-and-pipeline-v2.md, item 3).
+"""`merge-check` and `merge`: merge safety for open PRs (docs/AGENT_WORKFLOW.md §10).
 
 `merge-check [--base B] [<pr>...]` checks the open PRs (default: every one, grouped by base) before a merge, with no
 Godot: each PR onto its base tip, and each pair of PRs into the same base.
@@ -39,7 +38,7 @@ check (its base is gone from origin).
 `--no-ff` in a scratch detached worktree under `tools/out/merge/`, then that tree's own `verify`; it reports and
 removes the worktree. For what no symbol match sees (behaviour, test expectations).
 
-`merge <pr> --base main [--dry-run]` (#300, docs/decisions/2026-10-04-trust-based-autonomy-gated-merge-into-main.md):
+`merge <pr> --base main [--dry-run]` (#300, docs/AGENT_WORKFLOW.md §10):
 the engineer's manager merges a PR into `main` through GitHub when a deterministic gate passes. The gate collects
 every refusal (a dry run prints them all): not open into `main`; a draft; not authored by the engineer's account, or
 gh not running as it (the designer's PRs go to the engineer); CI not green on its head; GitHub's `mergeable`
@@ -60,7 +59,7 @@ Then `origin/main` is read again (`git ls-remote`; moved: refused), `gh pr merge
 commit. A real merge refuses a task checkout; `--dry-run` merges nothing and runs anywhere.
 
 `merge <pr> --base release/<x>`: a milestone manager's merge of a task PR into its release branch
-(docs/decisions/2026-10-01-release-branch-per-milestone.md; no local verify since #622, as #605's answer: tests run on
+(the stage branches of the retired process; no local verify since #622, as #605's answer: tests run on
 CI only). It refuses any other base and a task checkout (a `.claude/worktrees/<n>` worktree or a task branch, here or
 in the current folder); fetches only when a human already merged the PR; requires a ready, open PR into that base with
 green CI (`gh pr checks`) whose head origin has and which contains `origin/<base>` (the check of the gate into `main`:
@@ -1534,7 +1533,7 @@ def refuse_base(base: str, sync_main: bool = False) -> None:
     if not release and base != "main":
         raise Failure(
             f"merge goes only into a release branch (release/<x>) or, through its gate, into main; not {base} "
-            "(docs/decisions/2026-10-04-trust-based-autonomy-gated-merge-into-main.md). Nothing was changed."
+            "(docs/AGENT_WORKFLOW.md §10). Nothing was changed."
         )
 
 

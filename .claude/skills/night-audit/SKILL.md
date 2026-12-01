@@ -1,6 +1,6 @@
 ---
 name: night-audit
-description: One read-only audit lens a night for prime-game (docs drift, decisions vs docs, coverage, flaky tests, dead code by weekday), every finding re-checked by a skeptic before it becomes an issue, and a summary on the "Night jobs" issue. Started each night by the Desktop scheduled task `night-audit` (23:30 local); a manager runs it as a workflow only by hand (a missed night, a lens on its own), or when a human says "night audit" or runs /night-audit with a lens.
+description: One read-only audit lens a night for prime-game (docs drift, decisions vs docs, coverage, flaky tests, dead code by weekday), every finding re-checked by a skeptic before it becomes an issue, and a summary on the "Night jobs" issue. Started each night by the Desktop scheduled task `night-audit` (23:30 local), or by hand when the engineer says "night audit" or runs /night-audit with a lens (a missed night, a lens on its own).
 argument-hint: "[docs-drift | decisions | coverage | flaky | dead-code]"
 allowed-tools:
   - Bash(tools/run.sh *)
@@ -39,7 +39,7 @@ Unattended: nobody answers at night, so never ask in chat and never wait for a r
 weekday below). Work in English. Root `CLAUDE.md` applies in full.
 
 ## Bounds (state them in the summary)
-- **One lens** a run. **At most 2 agents**: you (the auditor) and one skeptic subagent (as a workflow 3, below).
+- **One lens** a run. **At most 2 agents**: you (the auditor) and one `night-skeptic` subagent.
   **About 100 tool calls** together: you about 70, the skeptic about 30. About $10 list a night.
 - **Read-only on the repo:** never Edit or Write a tracked file, never commit, push, open a PR, run `publish` or
   `start`, and never close, reopen or edit an issue. The only writes: `gh issue create` (confirmed findings, at most
@@ -50,24 +50,11 @@ weekday below). Work in English. Root `CLAUDE.md` applies in full.
 - Lenses beyond docs drift are the first thing to drop: the engineer drops them by setting every weekday below to
   `docs-drift`.
 
-## Scheduled, and as a workflow
-The night audit starts by the Desktop scheduled task `night-audit` (daily at 23:30 local, about 20:30Z): its session
-follows the steps below itself, with the subagent of step 4 (the engineer's answer,
-https://github.com/xperiaroco2/prime-game/issues/302#issuecomment-6166579802, item 2; it reverses #302 comment
-6107272934). The meta manager does not launch it before the night. A scheduled session starts in acceptEdits: file
-edits pass, but a tool call outside this skill's `allowed-tools` stops on a permission card nobody answers at night,
-so stay inside the steps and tools here (the audit edits no tracked file).
-
-By hand (a missed night, a lens run on its own) a manager runs the lens as a workflow from its own session, each
-`agent()` call with its lean type (AGENT_WORKFLOW §5, #466).
-Bounds: 3 agents, about 100 tool calls split among them (auditor about 60, skeptic about 30, filer about 10), the
-rest of the bounds above. Steps 1 and 2 are the script's or the manager's, not an agent's: a workflow agent starts in
-the manager's checkout, where step 1's own-worktree test would skip the run and a lean type may not switch
-branches. The manager makes a detached worktree at origin/main, finds the Night jobs issue and the lens (and stops
-when today's summary exists), and puts the worktree's `cd`, the origin/main sha, the lens and the issue number in
-every prompt. Then: the auditor (step 3) `{agentType: 'lean-reader'}`, on Sonnet; the skeptic (step 4) `{agentType:
-'night-skeptic'}`, as above; the filer (steps 5 and 6) `{agentType: 'lean-writer', model: 'sonnet'}`. Lean agents
-have no Skill tool: each prompt names this file and the steps that agent follows.
+## Scheduled
+The Desktop scheduled task `night-audit` (daily at 23:30 local) starts a session that follows the steps below itself,
+with the subagent of step 4. It starts in acceptEdits: a tool call outside this skill's `allowed-tools` stops on a
+permission card nobody answers at night, so stay inside the steps and tools here (the audit edits no tracked file).
+By hand, the same steps in a session started in a detached worktree at `origin/main`.
 
 ## Steps
 1. **Where you are.** Find the Night jobs issue first: `gh issue list --state open --search "\"Night jobs\"
@@ -103,7 +90,7 @@ have no Skill tool: each prompt names this file and the steps that agent follows
    unsure and not re-checked (one line each), inputs that were missing, tool calls used by you and the skeptic.
 
 ## Lenses
-Not findings in any lens: history (`docs/history/`, `docs/interventions/` entries, an ADR's Context and
+Not findings in any lens: history (git, an ADR's Context and
 Alternatives), items marked as later or open (`[M0]`, "later", open questions, 👤 steps), style, and `addons/`.
 
 **docs-drift** (first; the default). Docs that say something the code or the repo no longer does. Start from what
@@ -115,7 +102,7 @@ code no longer has (Grep); a number (timeout, port, budget, count) that differs 
 to a missing file; a "Tests" line naming a test that does not exist.
 
 **decisions.** An engineer's answer of the last 7 days that changes a documented flow, rule or number while an ADR,
-a doc, a skill or a `CLAUDE.md` on `main` still says the old thing (MANAGERS.md §10). List the answers (`<date>`:
+a doc, a skill or a `CLAUDE.md` on `main` still says the old thing. List the answers (`<date>`:
 7 days ago). The list cuts silently at `--limit` and at each issue's first 100 comments: on `issues: 100` or a
 timeout, split the week by `updated:<from>..<to>` ranges; on each `refetch #<n>`, run the same comment filter on
 `gh issue view <n> --json comments`, which returns them all:
@@ -145,6 +132,6 @@ main checkout and every worktree (`git worktree list`): one JSON line per `verif
 step FAILED and then passed with the same `tree` is evidence. A missing history file goes in the summary.
 
 **dead-code.** A class, function, signal, constant, scene or resource that nothing references outside its own
-file (Grep the name across the repo, without `addons/` and `docs/history/`), or a runner function with no caller.
+file (Grep the name across the repo, without `addons/`), or a runner function with no caller.
 Content API classes and anything loaded by name from `.tres`, `.tscn` or a string path are alive when such a
 reference exists. A finding shows the definition and the empty search.

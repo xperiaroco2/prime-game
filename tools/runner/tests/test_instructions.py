@@ -18,46 +18,8 @@ disallowedTools: Edit, Write, NotebookEdit, Agent
 Body.
 """
 
-# The lean workflow agent types (docs/decisions/2026-10-04-lean-workflow-agent-types.md), as their real frontmatter.
-WRITER = """---
-name: {name}
-description: A lean workflow agent. Edits files in its task worktree.
-model: opus
-tools: Bash, PowerShell, Read, Edit, Write, Grep, Glob, Monitor, TaskStop, WebFetch, WebSearch{extra}
-disallowedTools: NotebookEdit, Agent, Skill
----
-
-Body.
-"""
-WRITER_FILES = {
-    ".claude/agents/task-implementer.md": WRITER.format(name="task-implementer", extra=""),
-    ".claude/agents/task-publisher.md": WRITER.format(name="task-publisher", extra=", SendUserFile"),
-}
-# The lean types of the other workflows (docs/decisions/2026-10-06-lean-reader-and-writer-types.md).
-LEAN_READER = """---
-name: lean-reader
-description: A lean workflow agent. Reads and reports.
-model: sonnet
-tools: Read, Grep, Glob, Bash, PowerShell, WebFetch, WebSearch{extra}
-disallowedTools: Edit, Write, NotebookEdit, Agent, Skill
----
-
-Body.
-"""
-LEAN_WRITER = """---
-name: lean-writer
-description: A lean workflow agent. Writes where its prompt says.
-model: opus
-tools: Read, Grep, Glob, Bash, PowerShell, WebFetch, WebSearch, Edit, Write{extra}
-disallowedTools: NotebookEdit, Agent, Skill
----
-
-Body.
-"""
-LEAN_FILES = {
-    ".claude/agents/lean-reader.md": LEAN_READER.format(extra=""),
-    ".claude/agents/lean-writer.md": LEAN_WRITER.format(extra=""),
-}
+# A writable agent: no project agent may be one (AGENT_WORKFLOW §5).
+WRITER = AGENT.replace("disallowedTools: Edit, Write, NotebookEdit, Agent", "disallowedTools: NotebookEdit, Agent")
 
 
 def write(root: Path, rel: str, text: str) -> None:
@@ -96,7 +58,7 @@ class LoadedLinesTest(unittest.TestCase):
     def test_comments_are_free_but_not_inside_code(self) -> None:
         body = [
             "# T",
-            "<!-- see docs/interventions/x.md -->",
+            "<!-- see docs/x.md -->",
             "<!--",
             "multi-line note",
             "-->",
@@ -108,10 +70,10 @@ class LoadedLinesTest(unittest.TestCase):
         self.assertEqual(instructions.loaded_lines(body), 5)
 
     def test_bytes_count_only_the_loaded_lines(self) -> None:
-        # #561: the byte budgets measure what Claude Code injects, so an intervention note costs nothing.
+        # #561: the byte budgets measure what Claude Code injects, so an HTML note costs nothing.
         body = ["# T", "text é"]
         self.assertEqual(instructions.loaded_bytes(body), len("# T\ntext é\n".encode("utf-8")))
-        noted = [body[0], "<!-- see docs/interventions/x.md -->", "<!--", "note", "-->", body[1]]
+        noted = [body[0], "<!-- see docs/x.md -->", "<!--", "note", "-->", body[1]]
         self.assertEqual(instructions.loaded_bytes(noted), instructions.loaded_bytes(body))
 
 
@@ -139,7 +101,7 @@ class BudgetTest(unittest.TestCase):
         # #561: 88 lines of 100 bytes pass the line budget but not the bytes; comments stay free.
         line = "x" * 99 + "\n"
         fits = line * (instructions.ROOT_BYTES // len(line))
-        note = "<!-- see docs/interventions/x.md -->\n" * 20
+        note = "<!-- see docs/x.md -->\n" * 20
         report = self.check({"CLAUDE.md": fits + note})
         self.assertEqual(report.errors, [])
         size = len(fits)
@@ -210,76 +172,22 @@ class BudgetTest(unittest.TestCase):
         fable = self.check({"CLAUDE.md": "x\n", ".claude/agents/helper.md": AGENT.replace("model: sonnet", "model: fable")})
         self.assertEqual(fable.errors, [])
 
-    def test_lean_writer_types_may_edit(self) -> None:
-        # docs/decisions/2026-10-04-lean-workflow-agent-types.md: exactly these two workflow types edit.
-        report = self.check({"CLAUDE.md": "x\n", **WRITER_FILES})
-        self.assertEqual(report.errors, [])
-        self.assertIn("2 subagents: frontmatter, model guard, read-only or a lean writer", report.notes)
-
-    def test_the_exemption_goes_by_name_only(self) -> None:
-        # A regression guard: the writer frontmatter under any other name is still held to the read-only rule.
-        helper = WRITER.format(name="helper", extra="")
-        report = self.check({"CLAUDE.md": "x\n", ".claude/agents/helper.md": helper})
-        self.assertEqual(
-            report.errors,
-            [".claude/agents/helper.md: disallowedTools: must include Edit, Write (subagents are read-only)"],
-        )
-
-    def test_a_writer_type_stays_within_its_allowlist(self) -> None:
-        implementer = WRITER.format(name="task-implementer", extra="")
-        publisher = WRITER_FILES[".claude/agents/task-publisher.md"]
-        cases = (
-            ("task-implementer", WRITER.format(name="task-implementer", extra=", SendUserFile"), "tools: SendUserFile is outside the lean allowlist"),
-            ("task-implementer", WRITER.format(name="task-implementer", extra=", mcp__x__y"), "tools: mcp__x__y is outside the lean allowlist"),
-            ("task-implementer", implementer.replace(", Skill\n", "\n"), "disallowedTools: must include Skill"),
-            ("task-publisher", publisher.replace("model: opus\n", "model: opus\neffort: high\n"), "effort: is set by the workflow per role"),
-        )
-        for name, text, want in cases:
-            with self.subTest(want=want):
+    def test_every_agent_is_read_only_whatever_its_name(self) -> None:
+        # The lean writer types are gone (docs/decisions/2026-12-01-release-epics-cards.md): no name is exempt.
+        for name in ("helper", "task-implementer", "lean-writer"):
+            with self.subTest(name=name):
+                text = WRITER.replace("name: helper", f"name: {name}")
                 report = self.check({"CLAUDE.md": "x\n", f".claude/agents/{name}.md": text})
-                self.assertEqual(len(report.errors), 1, report.errors)
-                self.assertIn(want, report.errors[0])
-        # The publisher's own allowlist has SendUserFile (the screenshots of a visual PR).
-        self.assertEqual(self.check({"CLAUDE.md": "x\n", ".claude/agents/task-publisher.md": publisher}).errors, [])
+                self.assertEqual(
+                    report.errors,
+                    [f".claude/agents/{name}.md: disallowedTools: must include Edit, Write (subagents are read-only)"],
+                )
+        report = self.check({"CLAUDE.md": "x\n", ".claude/agents/helper.md": AGENT})
+        self.assertIn("1 subagents: frontmatter, model family, read-only, body paths", report.notes)
 
-    def test_the_lean_reader_and_writer_pass(self) -> None:
-        # docs/decisions/2026-10-06-lean-reader-and-writer-types.md: a read-only reader and a third writer.
-        report = self.check({"CLAUDE.md": "x\n", **LEAN_FILES})
-        self.assertEqual(report.errors, [])
-        self.assertIn("2 subagents: frontmatter, model guard, read-only or a lean writer", report.notes)
-
-    def test_the_lean_reader_and_writer_stay_within_their_allowlists(self) -> None:
-        reader = LEAN_FILES[".claude/agents/lean-reader.md"]
-        writer = LEAN_FILES[".claude/agents/lean-writer.md"]
-        cases = (
-            ("lean-reader", LEAN_READER.format(extra=", Monitor"), "tools: Monitor is outside the lean allowlist"),
-            ("lean-reader", LEAN_READER.format(extra=", mcp__x__y"), "tools: mcp__x__y is outside the lean allowlist"),
-            ("lean-reader", reader.replace(", Skill\n", "\n"), "disallowedTools: must include Skill"),
-            ("lean-reader", reader.replace("Edit, Write, ", ""), "disallowedTools: must include Edit, Write"),
-            ("lean-reader", reader.replace("model: sonnet\n", "model: sonnet\neffort: high\n"), "effort: is set by"),
-            ("lean-writer", LEAN_WRITER.format(extra=", Monitor"), "tools: Monitor is outside the lean allowlist"),
-            ("lean-writer", LEAN_WRITER.format(extra=", SendUserFile"), "tools: SendUserFile is outside the lean"),
-            ("lean-writer", writer.replace(", Skill\n", "\n"), "disallowedTools: must include Skill"),
-            ("lean-writer", writer.replace(", Agent, ", ", "), "disallowedTools: must include Agent (lean agent"),
-            ("lean-writer", writer.replace("model: opus\n", "model: opus\neffort: high\n"), "effort: is set by"),
-        )
-        for name, text, want in cases:
-            with self.subTest(name=name, want=want):
-                report = self.check({"CLAUDE.md": "x\n", f".claude/agents/{name}.md": text})
-                self.assertEqual(len(report.errors), 1, report.errors)
-                self.assertIn(want, report.errors[0])
-
-    def test_the_reader_frontmatter_under_another_name_is_a_plain_read_only_agent(self) -> None:
-        # The lean allowlist and the Skill rule go by name: under another name only the read-only rule applies.
-        helper = LEAN_READER.format(extra=", Monitor").replace("name: lean-reader", "name: helper")
-        report = self.check({"CLAUDE.md": "x\n", ".claude/agents/helper.md": helper.replace(", Skill\n", "\n")})
-        self.assertEqual(report.errors, [])
-
-    def test_a_lean_agent_names_only_files_that_exist(self) -> None:
-        # #557: task-implementer.md sent agents to `.claude/skills/<name>/SKILL.md` for workflow-authoring, a skill
-        # bundled with Claude Code that has no file there. A lean body's backticked docs/ or .claude/ path must exist;
-        # a placeholder (`<name>`) or a glob is not a path.
-        writer = WRITER_FILES[".claude/agents/task-implementer.md"]
+    def test_an_agent_names_only_files_that_exist(self) -> None:
+        # #557: an agent body sent agents to `.claude/skills/<name>/SKILL.md`, which did not exist. A body's backticked
+        # docs/ or .claude/ path must exist; a placeholder (`<name>`) or a glob is not a path.
         cases = (
             ("Read `docs/nope.md`.", {}, ["body names docs/nope.md, which does not exist"]),
             ("Read `.claude/skills/nope/SKILL.md`.", {}, ["body names .claude/skills/nope/SKILL.md, which does not exist"]),
@@ -288,31 +196,16 @@ class BudgetTest(unittest.TestCase):
         )
         for body, extra, want in cases:
             with self.subTest(body=body):
-                files = {"CLAUDE.md": "x\n", ".claude/agents/task-implementer.md": writer.replace("Body.", body), **extra}
+                files = {"CLAUDE.md": "x\n", ".claude/agents/helper.md": AGENT.replace("Body.", body), **extra}
                 report = self.check(files)
                 self.assertEqual([e.split(": ", 1)[1] for e in report.errors], want)
-        # Only the lean types: another agent's body is its own business (and is read-only anyway).
-        helper = AGENT.replace("Body.", "Read `docs/nope.md`.")
-        self.assertEqual(self.check({"CLAUDE.md": "x\n", ".claude/agents/helper.md": helper}).errors, [])
-
-    def test_a_lean_agent_preloads_no_skill(self) -> None:
-        # #557's probe: `skills:` puts each named skill's whole text into the agent's context at start, on every call
-        # (workflow-authoring: +6.2k tokens of a 19.5k first call), for every task of that type.
-        for rel, text in (*WRITER_FILES.items(), *LEAN_FILES.items()):
-            with self.subTest(agent=rel):
-                changed = text.replace("\n---\n\n", "\nskills: workflow-authoring\n---\n\n", 1)
-                report = self.check({"CLAUDE.md": "x\n", rel: changed})
-                self.assertEqual(len(report.errors), 1, report.errors)
-                self.assertIn("skills: a lean type preloads no skill", report.errors[0])
 
     def test_no_agent_sets_permission_mode(self) -> None:
         # Project subagents inherit the session's permission mode; a field that could change it is an error.
-        for rel, text in ((".claude/agents/helper.md", AGENT), *WRITER_FILES.items(), *LEAN_FILES.items()):
-            with self.subTest(agent=rel):
-                changed = text.replace("\n---\n\n", "\npermissionMode: acceptEdits\n---\n\n", 1)
-                report = self.check({"CLAUDE.md": "x\n", rel: changed})
-                self.assertEqual(len(report.errors), 1, report.errors)
-                self.assertIn("permissionMode: project subagents inherit the session's", report.errors[0])
+        changed = AGENT.replace("\n---\n\n", "\npermissionMode: acceptEdits\n---\n\n", 1)
+        report = self.check({"CLAUDE.md": "x\n", ".claude/agents/helper.md": changed})
+        self.assertEqual(len(report.errors), 1, report.errors)
+        self.assertIn("permissionMode: project subagents inherit the session's", report.errors[0])
 
 
 SKILL = """---
@@ -381,7 +274,7 @@ class SkillTest(unittest.TestCase):
         self.assertTrue(any("bundled /workflow-authoring" in p for p in reserved), reserved)
 
     def test_a_relative_link_in_a_skill_must_name_a_file(self) -> None:
-        # #415: SKILL.md points to a supporting file (orchestrate-stage's budget.md), which links the ADRs.
+        # #415: SKILL.md points to a supporting file, which links the ADRs.
         links = (
             "See [budget](budget.md#the-unit), [ADR](../../../docs/decisions/x.md), [web](https://example.com/a.md),\n"
             "[top](#top) and [mail](mailto:a@b.c).\n```text\n[example](not-there.md)\n```\n"
@@ -407,7 +300,7 @@ class SkillTest(unittest.TestCase):
         head = "\nBody.\n"  # SKILL's body after its frontmatter
         line = "z" * 79 + "\n"
         body = line * ((instructions.SKILL_BYTES - len(head)) // len(line))
-        fits = SKILL + body + "<!-- see docs/interventions/x.md -->\n" * 50
+        fits = SKILL + body + "<!-- see docs/x.md -->\n" * 50
         self.assertEqual(self.problems(fits), [])
         size = len(head + body + line)
         self.assertEqual(

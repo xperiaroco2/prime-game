@@ -3,7 +3,7 @@
 - **Status:** Accepted; built in part, see the issues (amended 2026-10-22, #1243). First written as: Proposed on 2026-10-10. Nothing here is built, and nothing will be until the engineer says so: for now
   the track only designs (PR #695's comment 6096108206; §8). The rules are the engineer's: #679's "Decided" list
   (chat, 2026-10-09). The GD items are game rules and taste that list leaves open: they are his (the
-  [trust ADR](2026-10-04-trust-based-autonomy-gated-merge-into-main.md)'s tier (c)), each with options and a
+  trust ADR's tier (c)), each with options and a
   recommendation. He answered every one on 2026-10-10 (§5): GD1 to GD11 in
   [PR #695, comment 6095326452](https://github.com/xperiaroco2/prime-game/pull/695#issuecomment-6095326452), where every
   recommendation stands except GD3 and GD5, which he answered otherwise, and GD7, which he made precise; GD12 in
@@ -32,7 +32,7 @@
   hearing range), [the zone task ADR](2026-10-09-m7-zone-task.md) (#36, built on `release/m7`: `StationState.contains`,
   `ZoneProgress`, the station mode checks, the client's progress fold), [level piece
   conventions](2026-10-09-level-piece-conventions.md) (station scenes in `levels/stations/`),
-  [MVP content built by the engineer](2026-09-29-mvp-content-built-by-the-engineer.md) (content and levels are
+  MVP content built by the engineer (content and levels are
   provisional, approved in their PRs), [the House map](../design/house-map.md) (§2 decision 8, the stations of §6),
   [tests on CI](2026-10-09-tests-on-ci-local-lint-and-check.md) (#605: what "green" means in §8)
 - **Numbering:** GD and GE are this ADR's own; the issues are G0 to G9 (§8), proposals for the M7 backlog, which the

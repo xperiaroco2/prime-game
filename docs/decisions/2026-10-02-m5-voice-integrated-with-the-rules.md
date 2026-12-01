@@ -17,7 +17,7 @@
   thresholds), [vision revision 1](2026-10-01-vision-revision-1.md) (Voice, the life table, Hidden information),
   [the M4 client](2026-10-01-m4-first-person-client.md) (E33, D9, its §3 checklist and its shape),
   [wire format and the host session](2026-09-30-wire-format-and-host-session.md) (E7, E11),
-  [Git LFS](2026-09-29-git-lfs-for-binary-assets.md), [a release branch per milestone](2026-10-01-release-branch-per-milestone.md)
+  [Git LFS](2026-09-29-git-lfs-for-binary-assets.md), a release branch per milestone
 - **Numbering:** the choices continue the M4 design's: **E34 to E47** and **D11 to D15**. The issues are **M5-1 to
   M5-7**: M5-1 #215, M5-2 #216, M5-3 #217, M5-4 #218, M5-5 #219, M5-6 #220, M5-7 #221 (and M5-4b, opened only if
   M5-4's measurement asks for it).

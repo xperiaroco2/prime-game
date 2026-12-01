@@ -25,5 +25,5 @@ after a parse error.
 
 ## Consequences
 The headless editor re-save is undocumented: `normalize`'s selftest runs it against the real Godot, and it is re-checked
-on every Godot upgrade. Research: `docs/history/2026-09-28-phase-a/AGENT_WORKFLOW-proposal.md` §12.4 and
-`docs/history/2026-09-28-phase-a/local-tests/uidlab/`.
+on every Godot upgrade. Research: the Phase A archive (git history) §12.4 and
+the Phase A archive (git history).

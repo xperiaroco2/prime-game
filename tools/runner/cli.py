@@ -684,12 +684,6 @@ def build_parser() -> argparse.ArgumentParser:
     scope = p.add_mutually_exclusive_group()
     scope.add_argument("--session", help="session id (default: this Claude Code session, else all)")
     scope.add_argument("--all", action="store_true", help="every session of this checkout")
-    scope.add_argument(
-        "--launch",
-        action="store_true",
-        help="judge no transcript: check this checkout before an issue-task or pr-rebase launch (the lean agent "
-        "files exist and pass, the scripts exist, both match origin/main after a fetch; #557)",
-    )
 
     p = sub.add_parser(
         "metrics",
@@ -775,7 +769,7 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="ID",
         help="alone: each workflow run named (wf_45e2297a-4a6, or its start) so far, in flight or finished: its agents, "
         "who works now, its %% of the week and its list $ by phase, over the track checkouts found on this machine "
-        "(the check after a large launch's first phase, docs/MANAGERS.md §9)",
+        "(the check after a large workflow launch's first phase)",
     )
 
     p = sub.add_parser(
@@ -1110,7 +1104,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "agents-check":
             from . import agents_check
 
-            return agents_check.main(session=args.session, all_sessions=args.all, launch=args.launch)
+            return agents_check.main(session=args.session, all_sessions=args.all)
         if args.command == "metrics":
             from . import metrics, transcript_cache
 

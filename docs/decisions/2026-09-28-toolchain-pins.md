@@ -8,7 +8,7 @@
 KICKOFF §2 requires the exact Godot version to be pinned in an ADR, in CI and in the task runner, with a fast, clear
 failure on a mismatch. Several tools report success when something is broken: `godot --import` exits 0 on script
 errors, `load()` returns a script that does not compile, and the GdUnit4 console can print PASSED for a failing suite
-(GdUnit4 #1330). Research: `docs/history/2026-09-28-phase-a/research/godot_toolchain.md`.
+(GdUnit4 #1330). Research: the Phase A archive (git history).
 
 ## Decision
 **Pins.** They live in one place, `tools/runner/pins.py`. CI reads them with `tools/run.sh pins --get <name>`.

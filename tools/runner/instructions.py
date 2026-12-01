@@ -1,7 +1,7 @@
 """Instruction files for Claude Code: line and byte budgets, frontmatter and skills' links (docs/AGENT_WORKFLOW.md §3, §5).
 
 Budgets count the lines and bytes Claude Code loads: frontmatter and block-level HTML comments are removed before
-injection (code.claude.com/docs/en/memory), so `<!-- see docs/interventions/... -->` notes are free.
+injection (code.claude.com/docs/en/memory), so `<!-- ... -->` notes are free.
 Frontmatter is checked strictly: when a rule's YAML does not parse, Claude Code silently ignores its
 `paths:` and loads the rule at every launch.
 """
@@ -19,26 +19,9 @@ ROOT_BYTES = 9216  # the same files' loaded bytes (9 KiB, #561; the engineer rai
 NESTED_BUDGET = 100  # each CLAUDE.md below the root (loads when a file in its folder is read)
 NESTED_BYTES = 10240  # the same files' loaded bytes (10 KiB, #1242): the largest area files sit near 9.9 KB, a long-line map got client/ to 14.7 KB
 RULE_BUDGET = 60  # each .claude/rules/**/*.md
-# The model families an agent file may name, a typo guard; fable since #1615 (the model-guard ADR's amendment of
-# 2026-11-16 ended the guard on it): docs/decisions/2026-09-28-model-guard-no-fable-in-shared-config.md
+# The model families an agent file may name, a typo guard (fable since #1615, when the model guard ended).
 AGENT_MODELS = ("opus", "sonnet", "haiku", "fable")
-READ_ONLY = ("Edit", "Write", "NotebookEdit", "Agent")  # every project subagent but the lean writers is read-only (§5)
-# The lean workflow agent types: exactly these names, each within its own tools allowlist, Skill disallowed, no
-# effort (docs/decisions/2026-10-04-lean-workflow-agent-types.md; the reader and lean-writer:
-# docs/decisions/2026-10-06-lean-reader-and-writer-types.md). The writers are the only writable subagents; a fourth
-# writer needs a new ADR. The reader stays read-only.
-_LEAN_TOOLS = (
-    "Bash", "PowerShell", "Read", "Edit", "Write", "Grep", "Glob", "Monitor", "TaskStop", "WebFetch", "WebSearch",
-)  # fmt: skip
-_READER_TOOLS = ("Read", "Grep", "Glob", "Bash", "PowerShell", "WebFetch", "WebSearch")
-WRITERS = {
-    "task-implementer": _LEAN_TOOLS,
-    "task-publisher": (*_LEAN_TOOLS, "SendUserFile"),
-    "lean-writer": (*_READER_TOOLS, "Edit", "Write"),
-}
-READERS = {"lean-reader": _READER_TOOLS}
-LEAN = {**WRITERS, **READERS}
-WRITER_DISALLOWED = ("NotebookEdit", "Agent", "Skill")
+READ_ONLY = ("Edit", "Write", "NotebookEdit", "Agent")  # every project subagent is read-only (AGENT_WORKFLOW §5)
 # Skills (§6), against the frontmatter reference at code.claude.com/docs/en/skills (checked 2026-09-29). Claude Code
 # ignores an unknown field without a word, so a misspelled `allowed_tools` would silently grant nothing.
 SKILL_FIELDS = {
@@ -46,7 +29,7 @@ SKILL_FIELDS = {
     "user-invocable", "allowed-tools", "disallowed-tools", "model", "effort", "context", "agent", "background",
     "hooks", "paths", "shell", "metadata", "license", "compatibility",
 }  # fmt: skip
-# Would replace bundled commands (§6); workflow-authoring is the bundled skill a manager loads for a script (#557).
+# Would replace bundled commands (§6); workflow-authoring is the bundled skill a session loads for a workflow script (#557).
 SKILL_RESERVED = ("doctor", "verify", "run", "workflow-authoring")
 SKILL_NO_FORK = ("start-task", "finish-task")  # they need the conversation (§6)
 SKILL_LISTING_CAP = 1536  # description + when_to_use are cut here in the skill listing
@@ -55,19 +38,19 @@ SKILL_BYTES = 16000  # loaded bytes of each SKILL.md body (#561): an invocation 
 SKILL_NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 # The skill listing (#562): `skillOverrides` in .claude/settings.json hides the bundled skills no agent of ours uses.
 # Values from code.claude.com/docs/en/skills, "Override skill visibility from settings" (read 2026-10-08, Claude Code
-# 2.1.293). Our skills and workflows stay listed (dictation, the manager's launches), and so do the bundled skills our
+# 2.1.293). Our skills and workflows stay listed (dictation), and so do the bundled skills our
 # instructions send the model to (SKILL_KEPT). `disableBundledSkills` would remove those with the rest, and an "on"
 # entry cannot bring them back (seen in the 2.1.293 binary), so it stays unset.
 SKILL_OVERRIDE_VALUES = ("on", "name-only", "user-invocable-only", "off")
 SKILL_KEPT = {
-    "workflow-authoring": "a manager loads it to write a workflow script (#557)",
+    "workflow-authoring": "a session loads it to write a workflow script (#557)",
     "code-review": "finish-task step 2 and AGENT_WORKFLOW §4.2 route a docs-only or content-data diff to it",
 }
 # A Markdown link's target (inline links only); a scheme (https:, mailto:) or a bare #anchor is not a file.
 LINK_RE = re.compile(r"\]\(([^)\s]+)\)")
 CODE_SPAN_RE = re.compile(r"`[^`]*`")
 EXTERNAL_RE = re.compile(r"^(?:[A-Za-z][A-Za-z0-9+.-]*:|#)")
-# A repo path a lean agent's body names in backticks (#557): docs/ or .claude/, no placeholder, glob or space.
+# A repo path an agent's body names in backticks (#557): docs/ or .claude/, no placeholder, glob or space.
 BODY_PATH_RE = re.compile(r"`((?:docs|\.claude)/[^`<>*\s]+)`")
 FALSE = ("false", "no", "off", "0")
 TRUE = ("true", "yes", "on", "1")
@@ -271,7 +254,7 @@ def check(root: Path) -> Report:
     for path in agents:
         report.errors += [f"{rel(path)}: {problem}" for problem in agent_problems(path)]
     if agents:
-        report.notes.append(f"{len(agents)} subagents: frontmatter, model guard, read-only or a lean writer")
+        report.notes.append(f"{len(agents)} subagents: frontmatter, model family, read-only, body paths")
 
     skills_dir = root / ".claude" / "skills"
     skills = sorted(p for p in skills_dir.iterdir() if p.is_dir()) if skills_dir.is_dir() else []
@@ -328,7 +311,7 @@ def skill_override_problems(root: Path, report: Report) -> list[str]:
 
 def skill_links(root: Path, folder: Path) -> list[str]:
     """Each relative link in a skill's Markdown files (SKILL.md and its supporting files, which SKILL.md points to and
-    the agent reads on demand: orchestrate-stage's budget.md, #415) must name a file or folder that exists, so a
+    the agent reads on demand, #415) must name a file or folder that exists, so a
     renamed supporting file or ADR cannot leave a pointer to nothing. Links inside code fences (``` or ~~~) and inline
     code spans are examples."""
     problems = []
@@ -460,38 +443,22 @@ def agent_problems(path: Path) -> list[str]:
     if not fm.fields.get("description"):
         problems.append("description: is empty")
     if fm.fields.get("model") not in AGENT_MODELS:
-        problems.append(f"model: must be one of {', '.join(AGENT_MODELS)} (model guard ADR)")
+        problems.append(f"model: must be one of {', '.join(AGENT_MODELS)}")
     tools = _as_list(fm.fields.get("tools"))
     if not tools:
         problems.append("tools: is empty (list the minimal tools)")
     disallowed = _as_list(fm.fields.get("disallowedTools"))
-    if path.stem in LEAN:
-        for tool in tools:
-            if tool not in LEAN[path.stem]:
-                problems.append(f"tools: {tool} is outside the lean allowlist (lean agent types ADR)")
-    if path.stem not in WRITERS:
-        missing = [t for t in READ_ONLY if t not in disallowed]
-        if missing:
-            problems.append(f"disallowedTools: must include {', '.join(missing)} (subagents are read-only)")
-    if path.stem in LEAN:
-        # A reader's NotebookEdit and Agent are already in the read-only line above.
-        required = WRITER_DISALLOWED if path.stem in WRITERS else [t for t in WRITER_DISALLOWED if t not in READ_ONLY]
-        missing = [t for t in required if t not in disallowed]
-        if missing:
-            problems.append(f"disallowedTools: must include {', '.join(missing)} (lean agent types ADR)")
-        if "effort" in fm.fields:
-            problems.append("effort: is set by the workflow per role (lean agent types ADR)")
-        if "skills" in fm.fields:
-            # #557's probe: a preloaded skill's whole text is in every call of every task of the type.
-            problems.append("skills: a lean type preloads no skill (its text is in every call; #557)")
-        # #557: the body sent agents to a SKILL.md that does not exist; a named path must (the root is the agents'
-        # .claude/agents/ two levels up).
-        root = path.resolve().parents[2]
-        for rel in dict.fromkeys(BODY_PATH_RE.findall("\n".join(fm.body))):
-            if not (root / rel).exists():
-                problems.append(f"body names {rel}, which does not exist")
+    missing = [t for t in READ_ONLY if t not in disallowed]
+    if missing:
+        problems.append(f"disallowedTools: must include {', '.join(missing)} (subagents are read-only)")
+    # #557: a body that sent agents to a file that does not exist; a named path must (the root is the agents'
+    # .claude/agents/ two levels up).
+    root = path.resolve().parents[2]
+    for rel in dict.fromkeys(BODY_PATH_RE.findall("\n".join(fm.body))):
+        if not (root / rel).exists():
+            problems.append(f"body names {rel}, which does not exist")
     if "permissionMode" in fm.fields:
-        problems.append("permissionMode: project subagents inherit the session's mode (lean agent types ADR)")
+        problems.append("permissionMode: project subagents inherit the session's mode (AGENT_WORKFLOW §5)")
     if "memory" in fm.fields:
         problems.append("memory: is not used by project subagents")
     return problems
