@@ -329,7 +329,7 @@ class SkillOverridesTest(unittest.TestCase):
             root = Path(tmp)
             write(root, "CLAUDE.md", "x\n")
             write(root, ".claude/skills/start-task/SKILL.md", SKILL)
-            write(root, ".claude/workflows/issue-task.js", "// a workflow\n")
+            write(root, ".claude/skills/director/SKILL.md", SKILL.replace("name: start-task", "name: director"))
             write(root, ".claude/settings.json", json.dumps(settings))
             return instructions.check(root).errors
 
@@ -337,8 +337,8 @@ class SkillOverridesTest(unittest.TestCase):
         self.assertEqual(self.errors({"skillOverrides": {"simplify": "user-invocable-only", "init": "off"}}), [])
         self.assertEqual(self.errors({"skillOverrides": {"start-task": "on", "workflow-authoring": "on"}}), [])
 
-    def test_a_project_skill_or_workflow_stays_listed(self) -> None:
-        for name in ("start-task", "issue-task"):
+    def test_a_project_skill_stays_listed(self) -> None:
+        for name in ("start-task", "director"):
             for value in ("name-only", "user-invocable-only", "off"):
                 with self.subTest(name=name, value=value):
                     errors = self.errors({"skillOverrides": {name: value}})
