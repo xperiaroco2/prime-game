@@ -5,10 +5,7 @@ again (the engineer, 2026-10-15, #1078). These are **research, not decisions**: 
 recommendation for the engineer, and only what he chose is a rule (in `docs/GDD.md`, an ADR or the issue named
 below). Never copy names, designs or plots from the games studied into the game.
 
-**The archive of 2026-10-15.** New rounds live in the design track's private repo, xperiaroco2/prime-game-design
-(checkout `..\prime-game-design`, beside this one, its `research/` and `research/README.md`), committed there with no checks (the
-engineer's decision, [#1095 comment 6200108169](https://github.com/xperiaroco2/prime-game/issues/1095#issuecomment-6200108169);
-#1124). The rounds below stay here as they are; what the engineer decides from any round still lands in this repo, in
+**The archive of 2026-10-15.** The rounds below stay here as they are; what the engineer decides from any round still lands in this repo, in
 `docs/GDD.md` and `docs/design/`.
 
 ## Round 1, 2026-10-15 (M8: aliens vs humans)

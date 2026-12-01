@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Owner** | The engineer, the project lead and the game designer (#1073). Agents change this file only on his word. |
-| **Read** | Whole, at the start of every design session (the `design-manager` skill) and before any brainstorm of a mechanic, a place or a joke. Approved: [#1095 comment 6199371817](https://github.com/xperiaroco2/prime-game/issues/1095#issuecomment-6199371817) (#1120). |
+| **Read** | Whole, at the start of every design session and before any brainstorm of a mechanic, a place or a joke. Approved: [#1095 comment 6199371817](https://github.com/xperiaroco2/prime-game/issues/1095#issuecomment-6199371817) (#1120). |
 
 The one lens every design idea passes through, so that each new session looks the same way. The rules themselves live
 in [GDD](../GDD.md) §1 (pillars), [m8-match.md](m8-match.md) (the M8 match) and the issues; this page is how to think.
@@ -89,12 +89,11 @@ added at any time (small moments, easter eggs) waits.
 4. **Check it:** holes, fairness, balance, the numbers as placeholders. The careful thinking belongs here, not in
    step 1, where it turns ideas cautious.
 5. **Record:** his words on the issue in English, marked as translated, idea or decided; a decision into the GDD or
-   `docs/design/` on his word; ideas into `ideas/` and research into `research/` of the private design repo
-   prime-game-design (`..\prime-game-design`, beside this checkout; #1124).
+   `docs/design/` on his word.
 
 ## 6. Where things are
 - Decided: [GDD](../GDD.md), [m8-match.md](m8-match.md); the M8 issues #1031 (story and roles), #1032 (respawn),
   #1033 (tasks), #1035 (the map), #1040 (points and weapons).
-- Ideas, research and references: the design repo prime-game-design (`..\prime-game-design`, beside this checkout); the rounds of
-  2026-10-15 stay here as the archive, [ideas/](ideas/README.md) and [research/](research/README.md).
-- The track's plan and handovers: #1095.
+- Ideas and research: the rounds of 2026-10-15 stay here as the archive, [ideas/](ideas/README.md) and
+  [research/](research/README.md).
+- The design plan: #1095.

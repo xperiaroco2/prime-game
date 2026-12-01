@@ -1,15 +1,3 @@
-# Code owners: docs/AGENT_WORKFLOW.md §9 and docs/decisions/2026-09-28-ownership-by-codeowners-and-convention.md.
-# Code-owner review is off in the ruleset. This file records ownership and suggests reviewers; the rules in the
-# CLAUDE.md files are what agents follow. The last matching pattern wins.
-
-# Engineer: engine, tooling, CI, agent setup, the content area (content/ levels/ docs/GDD.md docs/design/ and the
-# skills new-mechanic and new-level-piece, since #518: the designer is optional) and everything not listed below.
+# Code owners: docs/AGENT_WORKFLOW.md §9. The engineer is the only human and owns everything. Code-owner review is
+# off in the ruleset; the rules in the CLAUDE.md files are what agents follow.
 *                                   @xperiaroco2
-
-# Shared by both
-/docs/interventions/                @xperiaroco2 @SwiftySinister
-/docs/decisions/                    @xperiaroco2 @SwiftySinister
-/docs/credits/                      @xperiaroco2 @SwiftySinister
-/docs/history/                      @xperiaroco2 @SwiftySinister
-/CREDITS.md                         @xperiaroco2 @SwiftySinister
-/.claude/rules/                     @xperiaroco2 @SwiftySinister

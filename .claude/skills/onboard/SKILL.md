@@ -1,6 +1,6 @@
 ---
 name: onboard
-description: Set up a human's machine and Claude Code for prime-game - doctor, user settings after approval, git hooks and Git LFS, the save-first and guard-prompt rules, the human-only checklist and a one-page summary. Use when a human says "налаштуй мене", "set me up" or "onboard me", or opens the project on a new machine.
+description: Set up the engineer's machine and Claude Code for prime-game - doctor, user settings after approval, git hooks and Git LFS, the save-first and guard-prompt rules, the human-only checklist and a one-page summary. Use when the engineer says "налаштуй мене", "set me up" or "onboard me", or opens the project on a new machine.
 allowed-tools:
   - Bash(tools/run.sh *)
   - PowerShell(tools\run.cmd *)
@@ -10,9 +10,9 @@ allowed-tools:
   - PowerShell(gh auth status --active --json *)
 ---
 
-# Onboard a human (docs/AGENT_WORKFLOW.md §2 and §12)
+# Onboard a machine (docs/AGENT_WORKFLOW.md §2)
 
-Talk in the human's language, in plain words, one step at a time. Nothing is written to their machine without their
+Talk in his language, in plain words, one step at a time. Nothing is written to their machine without their
 approval of the exact content. Commands use `tools\run.cmd`; in Git Bash use `tools/run.sh`.
 
 1. **Explain** in three lines what will happen: a check of the machine, one settings file you will show before
@@ -20,9 +20,8 @@ approval of the exact content. Commands use `tools\run.cmd`; in Git Bash use `to
 2. **Doctor.** `tools\run.cmd doctor` (the full one; it also points git at the committed hooks, `core.hooksPath`).
    If it cannot start at all, Python is missing: that is the first checklist item (step 8). For each FAIL, say what
    it means; fix what the agent may fix (steps 3 to 5), and put the rest in the checklist.
-3. **Who is this?** `gh auth status --active --json hosts` gives the GitHub login. The repo owner is the engineer;
-   anyone else is the designer, an optional contributor whose PRs go to the engineer (root `CLAUDE.md`, Ownership).
-   Ask if unsure.
+3. **Who is this?** `gh auth status --active --json hosts` gives the GitHub login: the engineer's account
+   (`xperiaroco2`, the owner in `.github/CODEOWNERS`). Another login: say the gate refuses its PRs, and ask.
 4. **User settings** `~/.claude/settings.json` ([ADR](../../../docs/decisions/2026-09-28-machine-env-in-user-settings.md)):
    - Read the current file, if any, and keep every key it has.
    - `env`: `GODOT_BIN` (the Godot 4.7.2 `*_console.exe`), `GODOT_GUI_BIN` (the Godot 4.7.2 window exe), `PYTHON_BIN`
@@ -54,17 +53,12 @@ approval of the exact content. Commands use `tools\run.cmd`; in Git Bash use `to
    - GitHub: accept the repo invitation and the project invitation (project "prime-game"); `gh auth login`, then
      `gh auth refresh -s project`; gh 2.97 or newer (`winget upgrade --id GitHub.cli`);
    - Claude desktop app 2.1.281 or newer; trust the project folder when asked; check the Claude plan; usage credits
-     off or a spend cap (the only hard stop on money); a `claude` on PATH updated or removed;
-   - designer only: tell the engineer your GitHub handle for `.github/CODEOWNERS`.
+     off or a spend cap (the only hard stop on money); a `claude` on PATH updated or removed.
 9. **One-page summary** for their sign-off:
    - what was set up (settings keys, hooks, LFS) and what is left on the checklist;
    - how to talk to the agent: "start task 42", "нова механіка: …", "заверши задачу", "запам'ятай",
      "стоп", "поясни"; dictation is fine, the agent reads file names back;
-   - the rules that bind them: their paths (Ownership in root `CLAUDE.md`: the engineer owns the content area too, the
-     designer is optional), `engine-request` issues for missing engine parts (designer), the engineer's manager merges
-     into `main` through a gate after green CI and the engineer merges its exceptions and the designer's PRs (a stage's
-     manager merges task PRs the same way), the content area changes only on the engineer's word
-     (`docs/AGENT_WORKFLOW.md` §9), content and levels are judged through `shot` screenshots and playtests,
-     save-first, one-time guard answers; the designer never uses worktrees and works at medium effort;
-   - they may reopen any decision that binds them: say so, and the agent opens an issue for the engineer, who
-     decides (#1073).
+   - how the work runs: releases, epics and cards, one fresh session per card, his director session as the one
+     contact (`docs/AGENT_WORKFLOW.md` §7); the director merges through the gate on his word; the content area
+     changes only on his word (§9); content and levels are judged through `shot` screenshots and playtests;
+     save-first; one-time guard answers.

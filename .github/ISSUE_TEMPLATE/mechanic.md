@@ -1,6 +1,6 @@
 ---
 name: Mechanic
-about: A game mechanic (role, ability, item, sabotage, task, information tool) as the human who brings it sees it
+about: A game mechanic (role, ability, item, sabotage, task, information tool) as the engineer sees it
 title: ""
 labels: area:content
 ---
@@ -18,10 +18,10 @@ labels: area:content
 <!-- Dead players, meetings, two players at once, the host's own player, a disconnect. -->
 
 ## Engine parts
-<!-- Content-API parts it uses (docs/ARCHITECTURE.md §9). For each missing part, link its engine-request issue. -->
+<!-- Content-API parts it uses (docs/ARCHITECTURE.md §9). For each missing part, link its code card. -->
 
 ## Numbers to tune
-<!-- Cooldowns, ranges, counts: the starting values the human gave, if any. -->
+<!-- Cooldowns, ranges, counts: the starting values the engineer gave, if any. -->
 
 ## Acceptance criteria
 - [ ]

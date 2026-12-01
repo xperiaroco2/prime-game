@@ -291,7 +291,7 @@ the roof. Decision 10 adds a possible single-shot weapon that is very hard to ge
   ranges included). The greybox shows whether stations that are far apart on the plan are also apart to the ear.
 - **#523** (answered). How does this map relate to the environment team's house in #523 (the M6.2 slice's level)? Is
   House that level, or a later map? Players always play the House (the engineer's option (a) on #767, GDD §13);
-  #523 imports the art track's expanded House into `levels/house`.
+  #523 imports the expanded House into `levels/house`.
 - **Rooms in the level data** (answered). The room record (#306) gives each room its id and its name as a deck key
   (English and Ukrainian), on the room scene's root; no sign (the engineer on #306: no wall signs).
 - **Ideas from the sketch, not decided.** The sketch described these, but the engineer has not decided them; they stay
