@@ -12,7 +12,8 @@ extends Node3D
 ##   drawn in the neutral colour, so no colour is ever a guess.
 ## - Captions are copy deck keys (`pinball.best`, `pinball.score`, `pinball.balls`; the raw key
 ##   shows until the deck has them) with the number after them, never inside a `{placeholder}` a
-##   raw key would lose.
+##   raw key would lose. With no best yet (0: no game scored in this lobby) the top line is
+##   `pinball.no_best` alone, never "Best 0" (the engineer's (a) on #1752).
 ## - The lines fit the art cabinet's screen (SCREEN_M, #1721) and wear the game's UI font and
 ##   colours (the UI pack's, through the shared theme: BEST_LOOK, LINE_LOOK; the engineer's (a) on
 ##   #1721), light on the dark screen with no outline. Their sizes' ratio is provisional.
@@ -89,7 +90,7 @@ func show_state(model: ClientModel) -> void:
 	if now == _shown:
 		return
 	_shown = now
-	best.text = "%s %d" % [tr(&"pinball.best"), pinball.best]
+	best.text = best_text(pinball.best)
 	owner_name.text = pinball.best_name
 	owner_name.modulate = colour
 	game.visible = now[5] as bool
@@ -98,6 +99,14 @@ func show_state(model: ClientModel) -> void:
 		% [tr(&"pinball.score"), pinball.score, tr(&"pinball.balls"), pinball.balls_left]
 	)
 	_layout()
+
+
+## The top line for the best score `score`: the caption and the number, or `pinball.no_best` while
+## there is none (0).
+static func best_text(score: int) -> String:
+	if score <= 0:
+		return String(TranslationServer.translate(&"pinball.no_best"))
+	return "%s %d" % [String(TranslationServer.translate(&"pinball.best")), score]
 
 
 ## Line `index`'s row (0 best, 1 owner, 2 game): see _rows.

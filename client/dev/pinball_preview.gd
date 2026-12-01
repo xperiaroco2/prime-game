@@ -23,12 +23,17 @@ const OWNER_COLOUR := 3
 
 ## "close_up" or "table".
 @export_enum("close_up", "table") var stage := "close_up"
+## The lobby's best (0: none yet, #1752's "No record yet") and the language shown ("": as set).
+@export var best := 4800
+@export var locale := ""
 
 var _model: ClientModel
 var _views := PinballViews.new()
 
 
 func _ready() -> void:
+	if locale != "":
+		TranslationServer.set_locale(locale)
 	_light()
 	var level := (load(LOBBY) as PackedScene).instantiate()
 	add_child(level)
@@ -46,8 +51,8 @@ func _ready() -> void:
 		"in_play": true,
 		"score": 1250,
 		"balls_left": 2,
-		"best": 4800,
-		"best_name": OWNER_NAME,
+		"best": best,
+		"best_name": OWNER_NAME if best > 0 else "",
 	}
 	pinball.fold(&"PinballState", state)
 	_views.model = _model

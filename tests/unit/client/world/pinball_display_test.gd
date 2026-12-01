@@ -31,20 +31,60 @@ func test_the_best_and_its_owner_in_the_owner_s_colour() -> void:
 	assert_bool(_display.game.visible).is_false()
 
 
+## #1752 (the engineer's (a)): before any best the top line is the deck's "No record yet", never
+## "Best 0", and a first best replaces it with the caption and the number.
+func test_no_best_yet_reads_no_record_not_best_0() -> void:
+	_display.show_state(_model)
+	assert_str(_display.best.text).is_equal(tr(&"pinball.no_best"))
+	assert_str(_display.best.text).not_contains("0")
+	assert_str(_display.owner_name.text).is_empty()
+	_model.pinball.best = 50
+	_model.pinball.best_name = "Ana"
+	_display.show_state(_model)
+	assert_str(_display.best.text).is_equal("%s 50" % tr(&"pinball.best"))
+
+
+## The deck has the no-best line in both languages, as its own words (no raw key, no number).
+func test_the_no_best_line_has_deck_words_in_both_languages() -> void:
+	var texts: Array[String] = []
+	for locale: String in [Languages.ENGLISH, Languages.UKRAINIAN]:
+		TranslationServer.set_locale(locale)
+		# The display itself re-texts on the language (its shown state holds the locale).
+		_display.show_state(_model)
+		var text := _display.best.text
+		assert_str(text).is_equal(PinballDisplay.best_text(0))
+		assert_str(text).is_not_equal("pinball.no_best")
+		assert_str(text).is_not_empty()
+		assert_str(text).not_contains("0")
+		texts.append(text)
+	assert_str(texts[1]).is_not_equal(texts[0])
+
+
 ## #1721: every line lies on the art cabinet's screen (PinballDisplay.SCREEN_M, centred on the
 ## Display marker), nothing over the trim under it: the worst case, a seven-digit best, a long
 ## wide name and a long game line, each drawn within the screen's rect.
 func test_every_line_lies_inside_the_cabinet_s_screen() -> void:
 	add_child(_display)
 	_member(3, "WWWWWWWWWWWWWWWW", 2)
-	_model.pinball.best = 9999999
-	_model.pinball.best_name = "WWWWWWWWWWWWWWWW"
-	_model.pinball.player = 1
-	_model.pinball.in_play = true
-	_model.pinball.score = 9999999
-	_model.pinball.balls_left = 3
-	_display.show_state(_model)
-	await get_tree().process_frame
+	# The worst case, and (#1752) a fresh lobby's no-best line in both languages.
+	var cases: Array[Array] = [
+		[9999999, Languages.ENGLISH], [0, Languages.ENGLISH], [0, Languages.UKRAINIAN]
+	]
+	for each: Array in cases:
+		TranslationServer.set_locale(each[1] as String)
+		var best: int = each[0]
+		_model.pinball.best = best
+		_model.pinball.best_name = "WWWWWWWWWWWWWWWW" if best > 0 else ""
+		_model.pinball.player = 1
+		_model.pinball.in_play = true
+		_model.pinball.score = 9999999
+		_model.pinball.balls_left = 3
+		_display.show_state(_model)
+		await get_tree().process_frame
+		_check_fit(str(each))
+
+
+func _check_fit(case: String) -> void:
 	var inner := PinballDisplay.inner_screen()
 	# Inside the screen's margin: the trim stays clear.
 	var screen := Rect2(-PinballDisplay.SCREEN_M * 0.5, PinballDisplay.SCREEN_M)
@@ -53,27 +93,36 @@ func test_every_line_lies_inside_the_cabinet_s_screen() -> void:
 	for i in lines.size():
 		var line := lines[i]
 		var row := _display.row_of(i)
-		assert_bool(inner.grow(0.0001).encloses(row)).override_failure_message(line.name).is_true()
+		(
+			assert_bool(inner.grow(0.0001).encloses(row))
+			. override_failure_message("%s %s" % [case, line.name])
+			. is_true()
+		)
 		if i > 0:
 			# Top to bottom, no two rows overlapping.
 			assert_float(row.end.y).is_less_equal(_display.row_of(i - 1).position.y + 0.0001)
+		# No best: no owner's name, so its line draws nothing (#1752).
+		if line.text.is_empty():
+			continue
 		var box := line.transform * line.get_aabb()
 		var drawn := Rect2(box.position.x, box.position.y, box.size.x, box.size.y)
 		(
 			assert_float(drawn.size.x)
-			. override_failure_message("%s draws nothing" % line.name)
+			. override_failure_message("%s %s draws nothing" % [case, line.name])
 			. is_greater(0.0)
 		)
 		(
 			assert_bool(row.grow(0.001).encloses(drawn))
-			. override_failure_message("%s %s leaves its row %s" % [line.name, drawn, row])
+			. override_failure_message("%s %s %s leaves its row %s" % [case, line.name, drawn, row])
 			. is_true()
 		)
 		# Drawn smaller than the shared size only to fit its width: then it fills the row's width.
 		if line.pixel_size < _display.shared_pixel - 1e-7:
 			(
 				assert_float(drawn.size.x)
-				. override_failure_message("%s shrunk but does not fill its row" % line.name)
+				. override_failure_message(
+					"%s %s shrunk but does not fill its row" % [case, line.name]
+				)
 				. is_equal_approx(row.size.x, row.size.x * 0.03)
 			)
 
@@ -196,10 +245,11 @@ func test_a_seated_player_s_score_shows_before_the_launch_and_between_balls() ->
 
 
 func test_the_captions_are_deck_keys_shown_raw_until_the_deck_has_them() -> void:
+	# A best of 1 (0 reads pinball.no_best since #1752): the caption, then the number after it.
+	_model.pinball.best = 1
 	_display.show_state(_model)
-	# The deck lacks the keys yet (requested on #150): tr() gives the key back, the number after.
 	assert_str(_display.best.text).starts_with(tr(&"pinball.best"))
-	assert_str(_display.best.text).ends_with(" 0")
+	assert_str(_display.best.text).ends_with(" 1")
 	assert_bool(_display.best.auto_translate_mode == Node.AUTO_TRANSLATE_MODE_DISABLED).is_true()
 
 
