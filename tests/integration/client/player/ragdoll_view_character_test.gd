@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 ## on the downed layer with the world mask and never sleep; started standing it falls and its
 ## pelvis comes to rest over the host's point, within the snap distance every step; a jump of the
 ## point moves it there in one step; off a ledge it comes down to the point, and a point lifted
-## within the snap distance lifts it (the vertical term); a dead one is grey with
+## within the snap distance lifts it (the vertical term); a dead one keeps its colour (#1739) with
 ## every body on no layer; a ray's collider names its view; handed over to another parent (the
 ## death, BodyViews) it keeps simulating.
 
@@ -163,10 +163,9 @@ func test_knocked_down_on_a_step_whose_point_steps_down_it_does_not_snap_into_th
 	step.free()
 
 
-## #1737: a dressed character's living ragdoll wears the player's colour on its skin alone; the dead
-## body's grey stays on every surface, the clothes too, also for a body set up grey (BodyViews'
-## fresh body, whose make_dead repaints the same grey whole).
-func test_a_dressed_ragdoll_tints_its_skin_and_greys_whole_when_dead() -> void:
+## #1737, #1739: a dressed character's ragdoll wears the player's colour on its skin alone,
+## living or dead (no grey on a dead body, as on a limp one), its clothes in the art's colours.
+func test_a_dressed_ragdoll_tints_its_skin_alone_living_or_dead() -> void:
 	var dressed := CharacterSet.from_scene(
 		Fixture.scene(AvatarClips.all_clips(), Fixture.BONES, false, true), Fixture.ragdoll()
 	)
@@ -175,17 +174,14 @@ func test_a_dressed_ragdoll_tints_its_skin_and_greys_whole_when_dead() -> void:
 	add_child(living)
 	assert_that(_albedo(living, "Garment")).is_equal(Fixture.CLOTH)
 	assert_that(_albedo(living, "Body")).is_equal(Fixture.ALBEDO * BodyColours.of(3))
+	living.make_dead(Vector3.ZERO)
+	assert_that(_albedo(living, "Garment")).is_equal(Fixture.CLOTH)
+	assert_that(_albedo(living, "Body")).is_equal(Fixture.ALBEDO * BodyColours.of(3))
 	living.free()
-	var fresh := RagdollView.new()
-	fresh.setup(_rules, 9, LifeLooks.BODY_COLOUR, dressed)
-	add_child(fresh)
-	fresh.make_dead(Vector3.ZERO)
-	assert_that(_albedo(fresh, "Garment")).is_equal(Fixture.CLOTH * LifeLooks.BODY_COLOUR)
-	assert_that(_albedo(fresh, "Body")).is_equal(Fixture.ALBEDO * LifeLooks.BODY_COLOUR)
-	fresh.free()
 
 
-func test_a_dead_one_is_grey_with_every_body_on_no_layer() -> void:
+## #1739: a dead one keeps its colour (no grey), every body on no layer.
+func test_a_dead_one_keeps_its_colour_with_every_body_on_no_layer() -> void:
 	_ragdoll.start(Vector3.ZERO, 0.0, Vector3(2.0, 0.0, 0.0))
 	add_child(_ragdoll)
 	await get_tree().physics_frame
@@ -194,9 +190,10 @@ func test_a_dead_one_is_grey_with_every_body_on_no_layer() -> void:
 	assert_int(_ragdoll.collision_layer).is_equal(0)
 	for bone: PhysicalBone3D in _ragdoll.bones():
 		assert_int(bone.collision_layer).is_equal(0)
-	assert_object(_ragdoll.colour()).is_equal(LifeLooks.BODY_COLOUR)
+	assert_object(_ragdoll.colour()).is_equal(BodyColours.of(3))
+	# A dead body is not repainted.
 	_ragdoll.set_colour(BodyColours.of(5))
-	assert_object(_ragdoll.colour()).is_equal(LifeLooks.BODY_COLOUR)
+	assert_object(_ragdoll.colour()).is_equal(BodyColours.of(3))
 	for i: int in 120:
 		await get_tree().physics_frame
 	assert_vector(_pelvis()).is_equal_approx(_ragdoll.lying_centre(), Vector3.ONE * SETTLE_M)

@@ -2,6 +2,9 @@
 
 - **Status:** Accepted. Every E and D item took its recommendation: E18 to E31 (a), E32 (b), E33 (a), D4 to D9 (a),
   D10 (b) (the engineer's answers, recorded on PR #136)
+- **Amended 2026-12-01 (issue #1739):** D8 (a)'s body "in grey with a dark cross" is replaced: a dead body looks
+  like any limp player, in its colours and unmarked (the knockdown ADR's amendment of KD7 (a)). The D8 row below
+  keeps its text
 - **Amended 2026-10-02 (issue #155):** E24's "set to each `SelfStatus` as it arrives" holds off the network only. On
   the network the client predicts stamina claim by claim and follows each `SelfStatus` from the claim it names
   (`ARCHITECTURE.md` §4.7 and §7.1 Speed); the E24 row below keeps the original decision

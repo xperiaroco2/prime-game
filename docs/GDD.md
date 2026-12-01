@@ -225,7 +225,7 @@ His answers to the [knockdown ADR](decisions/2026-10-10-knockdown-reworked.md) (
   any slope, roof or stairs by itself. There is no separate slide rule (the ADR's KD10).
 - A body still flying or rolling cannot be raised.
 - A knocked-down player hears the living near its body, as before, and its camera stays above its body, following it.
-- A dead body stays a ragdoll, greyed, with the cross; a raised player gets up at once (crouched where only a
+- A dead body stays a ragdoll and looks like any limp player (no grey, no mark; #1739); a raised player gets up at once (crouched where only a
   crouching player fits, below).
 - A death in mid-flight ends the motion: the body and its items rest where it stopped.
 - **The launch plays on the House only.** On the flat greybox a knocked-down body lies still where it fell, as a

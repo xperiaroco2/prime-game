@@ -275,7 +275,8 @@ func test_a_raise_after_the_rest_stands_the_joiner_at_the_hosts_point() -> void:
 	await _pair.stop()
 
 
-func test_a_death_keeps_the_ragdoll_in_its_pose_greyed_with_the_cross() -> void:
+## #1739: unmarked, in its player's colour, as a limp one (no grey, no cross).
+func test_a_death_keeps_the_ragdoll_in_its_pose_unmarked_in_its_colour() -> void:
 	assert_bool(await _pair.start()).is_true()
 	assert_bool(await _pair.to_round()).is_true()
 	var joiner := _pair.peer_of(_pair.client)
@@ -286,6 +287,7 @@ func test_a_death_keeps_the_ragdoll_in_its_pose_greyed_with_the_cross() -> void:
 	await _pair.frames(FLIGHT_FRAMES)
 	var ragdoll := avatars.ragdoll_of(joiner)
 	var basis := ragdoll.global_basis
+	var colour := ragdoll.colour()
 	_pair.client.life().give_up()
 	assert_bool(await _until(func() -> bool: return bodies.view_of(joiner) != null)).is_true()
 	var view := bodies.view_of(joiner)
@@ -294,10 +296,12 @@ func test_a_death_keeps_the_ragdoll_in_its_pose_greyed_with_the_cross() -> void:
 	assert_bool(is_same(view.get_node(^"Ragdoll"), ragdoll)).is_true()
 	assert_object(avatars.ragdoll_of(joiner)).is_null()
 	assert_bool(ragdoll.is_dead()).is_true()
-	assert_object(ragdoll.colour()).is_equal(LifeLooks.BODY_COLOUR)
+	assert_object(ragdoll.colour()).is_equal(colour)
+	var roster := _pair.client.client().model.colour_of(joiner)
+	assert_object(colour).is_equal(BodyColours.of(roster))
 	assert_int(ragdoll.collision_layer).is_equal(0)
 	assert_float(ragdoll.global_basis.y.dot(basis.y)).is_greater(0.99)
-	assert_int(view.get_node(^"Cross").get_child_count()).is_equal(2)
+	assert_bool(view.has_node(^"Cross")).is_false()
 	await _pair.frames(10)
 	assert_bool(is_instance_valid(ragdoll) and ragdoll.is_inside_tree()).is_true()
 	await _pair.stop()

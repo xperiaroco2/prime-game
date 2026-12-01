@@ -24,8 +24,8 @@ extends Node3D
 ## lag, accepted (ARCHITECTURE §4.7.53). No root motion: the clips are in place, the tree
 ## has no root motion track, and the rig node never moves itself; the body's code moves the body.
 ## Its meshes take a tint multiplied into the surfaces' albedo: the player's body colour (#551) on
-## the skin alone when the character names its skin (#1737), grey for a dead body on every surface.
-## It has no PhysicalBoneSimulator3D: a living rig is no ray target.
+## the skin alone when the character names its skin (#1737), a dead body's as a living one's
+## (#1739). It has no PhysicalBoneSimulator3D: a living rig is no ray target.
 
 ## The base clips' cross-fade, the carry layer's fade and the one-shot's fades, in seconds:
 ## placeholders, "not a decision".
@@ -208,15 +208,13 @@ func socket(socket_name: StringName) -> Node3D:
 ## Tints the character by `colour` (white: the art's own look). A character that names its skin
 ## (a `*_static_skin` or `*_body_skin` surface, the alien's) takes the player's colour on the skin
 ## alone, its clothes keeping the art's colours (#1737, the engineer: "No, the skin only",
-## art#199); `whole` (the dead body's grey, LifeLooks.BODY_COLOUR) multiplies every surface, as
-## before. A character that names none (slice_m1) multiplies every surface. A character with a look
-## takes the colour as its skin through the look (AlienStatic.set_skin), the rest of its paint
+## art#199). A character that names none (slice_m1) multiplies every surface. A character with a
+## look takes the colour as its skin through the look (AlienStatic.set_skin), the rest of its paint
 ## following it as the art's does; white puts back the look's own skin.
-func set_tint(colour: Color, whole := false) -> void:
+func set_tint(colour: Color) -> void:
 	_tint = colour
-	var skin_only := _names_skin and not whole
 	for i: int in _materials.size():
-		var paint := colour if _is_skin[i] or not skin_only else Color.WHITE
+		var paint := colour if _is_skin[i] or not _names_skin else Color.WHITE
 		_materials[i].albedo_color = _albedo[i] * paint
 	if _skins.is_empty():
 		return

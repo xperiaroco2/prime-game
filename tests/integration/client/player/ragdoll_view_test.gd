@@ -3,7 +3,8 @@ extends GdUnitTestSuite
 ## the downed layer with the world mask only; started standing with no velocity it tips over and
 ## comes to rest lying over the host's point; its centre stays within the snap distance of the
 ## lying centre every step while the point moves, and moves there in one step when the point jumps
-## farther; the sight point is the host's, never the pose; a dead one is grey, on no layer, held.
+## farther; the sight point is the host's, never the pose; a dead one keeps its colour (#1739), on
+## no layer, held.
 
 const FRAME_S := 1.0 / 60.0
 
@@ -118,7 +119,8 @@ func test_lying_at_rest_lies_along_the_yaws_forward_axis() -> void:
 	)
 
 
-func test_a_dead_one_is_grey_on_no_layer_and_held_still_at_the_body() -> void:
+## #1739: a dead one keeps its player's colour, as a limp one does (no grey).
+func test_a_dead_one_keeps_its_colour_on_no_layer_and_held_still_at_the_body() -> void:
 	_ragdoll.start(Vector3.ZERO, 0.0, Vector3(2.0, 0.0, 0.0))
 	add_child(_ragdoll)
 	await get_tree().physics_frame
@@ -126,9 +128,10 @@ func test_a_dead_one_is_grey_on_no_layer_and_held_still_at_the_body() -> void:
 	assert_bool(_ragdoll.is_dead()).is_true()
 	assert_int(_ragdoll.collision_layer).is_equal(0)
 	assert_int(_ragdoll.collision_mask).is_equal(PhysicsLayers.WORLD)
-	assert_object(_ragdoll.colour()).is_equal(LifeLooks.BODY_COLOUR)
+	assert_object(_ragdoll.colour()).is_equal(BodyColours.of(3))
+	# A dead body is not repainted.
 	_ragdoll.set_colour(BodyColours.of(5))
-	assert_object(_ragdoll.colour()).is_equal(LifeLooks.BODY_COLOUR)
+	assert_object(_ragdoll.colour()).is_equal(BodyColours.of(3))
 	for i: int in 120:
 		await get_tree().physics_frame
 	assert_vector(_ragdoll.held_point()).is_equal(Vector3(0.5, 0.0, 0.0))

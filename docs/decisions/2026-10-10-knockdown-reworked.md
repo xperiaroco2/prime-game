@@ -46,6 +46,12 @@
 - **Amended 2026-10-13 (#925):** the engineer lifted "backlog for now" on 2026-10-11, "Implementation starts now"
   ([#676, comment 6109559003](https://github.com/xperiaroco2/prime-game/issues/676#issuecomment-6109559003)), so
   "nothing here is built" above is history. What is built is read from the issues, not from a list here: the plan issue #676 and the issues named in §10.
+- **Amended 2026-12-01 (#1739):** KD7 (a)'s look of a dead body, "greyed and with today's dark cross", is
+  replaced by the engineer's word: "Не треба нічого малювати, труп та впалий п'яний має виглядати однаково" (draw
+  nothing: a dead body and a fallen drunk look the same; [#1739, comment
+  7293146359](https://github.com/xperiaroco2/prime-game/issues/1739#issuecomment-7293146359)). The ragdoll keeps its pose
+  until the respawn removes it, in its player's colours, unmarked. The grey and the cross were the M4 greybox
+  placeholder (the M4 ADR's D8 (a)).
 - **Date:** 2026-10-10
 - **Deciders:** the engineer (the decided rules; his answers to KD1 to KD9, KE1 and KE5, and the House only, in PR
   #754's comment 6097876326; KD10 (A) and KE1 (b) in its comment 6100602989; KD11 in its comment 6108669765; KD12
