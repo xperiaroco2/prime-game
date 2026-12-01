@@ -84,7 +84,7 @@ func run(ctx: MatchContext) -> void:
 			continue
 		var launch := launch_of(attacker, ctx.state.players[peer], ahead)
 		var amount := damage_to(ctx, attacker, ctx.state.players[peer])
-		LifeRules.damage(ctx, peer, Ticks.thousandths(amount), launch)
+		LifeRules.damage(ctx, peer, Ticks.thousandths(amount), launch, true)
 
 
 ## The whole points `target` takes from this blow. The pair is `two_handed_damage` and

@@ -100,13 +100,17 @@ class KillQueue:
 	var peers: Array[int] = []
 
 
-## `peer` takes `amount` thousandths of damage. Damaged (the victim), in a phase with
-## PhaseSpec.public_hits a HitLanded (everyone) when it took any, its SelfStatus touched, and
+## `peer` takes `amount` thousandths of damage. Damaged (the victim); for a `struck` blow (a Strike)
+## in a phase with PhaseSpec.public_hits a HitLanded (everyone) when it took any, never for other
+## damage (the ship zap: whether it took any would tell the carrier's health, #1731); its SelfStatus
+## touched, and
 ## at 0 health knock_down(), or go_limp() in a phase with a PhaseSpec.hit_limp (#1439). A player who
 ## is not alive takes none: that is a rule error, logged.
 ## An invulnerable player takes none and gets no Damaged, with no error: invulnerability blocks
 ## every damage source, not only the strikes that Strike.targets already skips.
-static func damage(ctx: MatchContext, peer: int, amount: int, launch := Vector3.ZERO) -> void:
+static func damage(
+	ctx: MatchContext, peer: int, amount: int, launch := Vector3.ZERO, struck := false
+) -> void:
 	var victim := ctx.state.player(peer)
 	if victim == null or not victim.is_alive():
 		ctx.error("damage: player %d is not alive" % peer)
@@ -117,8 +121,8 @@ static func damage(ctx: MatchContext, peer: int, amount: int, launch := Vector3.
 	victim.health = maxi(0, victim.health - taken)
 	ctx.emit(DamagedEvent.new(peer, taken, victim.health))
 	var spec := ctx.phase_spec()
-	if taken > 0 and spec != null and spec.public_hits:
-		# The lobby's hit is everyone's to see (#1731): the victim alone, never the amount.
+	if struck and taken > 0 and spec != null and spec.public_hits:
+		# A public strike is everyone's to see (#1731): the victim alone, never the amount.
 		ctx.emit(HitLandedEvent.new(peer))
 	SelfStatusFeed.touch(ctx.state, peer)
 	# A hit stops what the victim was holding (a raise: vision revision 1, Revive), unless its effect

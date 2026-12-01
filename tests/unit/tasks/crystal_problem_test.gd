@@ -434,6 +434,28 @@ func test_the_zap_takes_only_what_lies_above_the_floor() -> void:
 	assert_bool(game.state.player(ALL).is_alive()).is_true()
 
 
+## #1731 (the netcode review): a zap is no hit. Even where hits are public (PhaseSpec.public_hits,
+## the base mode's Round), it sends no HitLanded, so nobody learns whether the carrier stood above
+## the health floor (a HitLanded) or at it (none): the public events are the same either way.
+func test_a_zap_where_hits_are_public_sends_no_hit_landed_above_the_floor_or_at_it() -> void:
+	var floor_health := Ticks.thousandths(CrystalProblem.ZAP_HEALTH_FLOOR)
+	for health: int in [floor_health + 250, floor_health]:
+		var game := _game()
+		game.mode.find_phase(game.phase_id()).public_hits = true
+		game.state.player(ALL).health = health
+		_carry_out(game)
+		# The zap did happen: one ShipZapped, and a Damaged only above the floor.
+		assert_int(FixtureEngineModes.dicts(game, ALL, &"ShipZapped").size()).is_equal(1)
+		var hurt := FixtureEngineModes.dicts(game, ALL, &"Damaged").size()
+		assert_int(hurt).is_equal(1 if health > floor_health else 0)
+		for peer: int in PEERS:
+			(
+				assert_array(FixtureEngineModes.dicts(game, peer, &"HitLanded"))
+				. override_failure_message("health %d, peer %d" % [health, peer])
+				. is_empty()
+			)
+
+
 func test_a_crystal_not_carried_over_the_edge_zaps_nobody() -> void:
 	var game := _game()
 	var health_before := game.state.player(ALL).health

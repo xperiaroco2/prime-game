@@ -1,9 +1,10 @@
 extends GdUnitTestSuite
 ## The public hit invariant of ScenarioInvariants (#1731; ARCHITECTURE §5, "invariants that do not
 ## trust the declarations"): a HitLanded only in a phase whose PhaseSpec.public_hits the mode sets,
-## and only right after a Damaged of some health to the peer it names, in the same tick. HitLanded
-## is declared to everyone, so view_of accepts it anywhere: a rule that sent it in the Round (a hit
-## confirmed to the attacker) would pass the bots without this check.
+## and only right after a Damaged of some health to the peer it names and a Swung, in the same
+## tick. HitLanded is declared to everyone, so view_of accepts it anywhere: a rule that sent it
+## where hits are not public, or for damage that is no strike (the ship zap, which would tell the
+## carrier's health), would pass the bots without this check.
 
 const P1 := FixtureLobbyHit.P1
 const P2 := FixtureLobbyHit.P2
@@ -22,8 +23,12 @@ func _emitted(event: MatchEvent, to: Array, tick := TICK) -> EmittedEvent:
 	return EmittedEvent.new(tick, event, PackedInt32Array(to), false)
 
 
-func _found(invariants: ScenarioInvariants, damaged: int, tick := TICK) -> String:
+func _found(invariants: ScenarioInvariants, damaged: int, tick := TICK, swung := true) -> String:
 	var found := PackedStringArray()
+	if swung:
+		found.append_array(
+			invariants.check_event(_emitted(SwungEvent.new(P1, Vector3.FORWARD), EVERYONE))
+		)
 	if damaged >= 0:
 		found.append_array(
 			invariants.check_event(_emitted(DamagedEvent.new(P2, damaged, 50000), [P2]))
@@ -48,3 +53,10 @@ func test_a_hit_landed_with_no_damage_of_its_peer_is_a_problem() -> void:
 	assert_str(_found(invariants, 0)).contains("with no Damaged")
 	# A Damaged of an earlier tick does not cover a later HitLanded.
 	assert_str(_found(invariants, 5000, TICK + 1)).contains("with no Damaged")
+
+
+## #1731: a hit is a strike's; a HitLanded after a Damaged with no Swung (the ship zap's damage)
+## is a problem: it would tell everyone whether the carrier stood above the health floor.
+func test_a_hit_landed_with_no_swing_is_a_problem() -> void:
+	var invariants := _invariants(FixtureLobbyHit.mode())
+	assert_str(_found(invariants, 5000, TICK, false)).contains("with no Swung")

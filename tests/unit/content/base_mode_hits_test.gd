@@ -99,7 +99,8 @@ func test_the_crystal_hits_20_to_the_front_and_40_to_the_back_in_the_round() -> 
 	assert_int(_lost_to(NORTH, &"crystal_charged")).is_equal(40)
 
 
-## A swing everyone sees; only the victim learns what it cost; the hand keeps the crystal.
+## A swing everyone sees, and the hit it lands (#1731); only the victim learns what it cost; the
+## hand keeps the crystal.
 func test_a_swing_is_public_and_its_damage_the_victim_s_alone() -> void:
 	var game := _round_of(load(BASE_MODE) as GameMode)
 	var crystal := _ready_to_hit(game, SOUTH, &"crystal_charged")
@@ -112,17 +113,20 @@ func test_a_swing_is_public_and_its_damage_the_victim_s_alone() -> void:
 	assert_array(FixtureCombatModes.received(game, 2, &"Damaged")).has_size(1)
 	for peer: int in [1, 3, 4]:
 		assert_array(FixtureCombatModes.received(game, peer, &"Damaged")).is_empty()
-	# The Round's hits are not public (#1731): nobody, the victim included, gets a HitLanded.
+	# The Round's hits are public too (#1731, the engineer's yes): everyone gets one HitLanded
+	# naming the victim alone (no attacker, no amount).
 	for peer: int in PEERS:
-		assert_array(FixtureCombatModes.received(game, peer, &"HitLanded")).is_empty()
+		var landed := FixtureCombatModes.received(game, peer, &"HitLanded")
+		assert_array(landed).override_failure_message(str(peer)).has_size(1)
+		assert_dict(landed[0].to_dict()).is_equal({"peer": 2})
 
 
-## #1731 (the engineer's (b)): a landed hit is everyone's to see in the lobby and the countdown,
-## one rule flag in the mode; in the Round it stays the victim's alone.
-func test_hits_are_public_in_the_lobby_and_the_countdown_only() -> void:
+## #1731: a landed hit is everyone's to see wherever hits land, one rule flag in the mode: the
+## lobby and the countdown (the engineer's (b)) and the round (his yes, issuecomment-7293304582).
+func test_hits_are_public_in_the_lobby_the_countdown_and_the_round() -> void:
 	var mode := load(BASE_MODE) as GameMode
 	for spec: PhaseSpec in mode.phases:
-		var public := spec.id in [&"lobby", &"countdown"]
+		var public := spec.id in [&"lobby", &"countdown", &"round"]
 		assert_bool(spec.public_hits).override_failure_message(spec.id).is_equal(public)
 
 
