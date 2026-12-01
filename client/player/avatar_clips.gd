@@ -56,8 +56,9 @@ const PUTDOWN_ONE := &"Putdown_One"
 const PICKUP_PACKAGE := &"Pickup_Package"
 const PUTDOWN_PACKAGE := &"Putdown_Package"
 ## The hit flinch (#1731, the engineer's (b)): a one-shot every client plays on a remote body the
-## host's HitLanded names (a hit in a phase with public hits: the lobby). The art lane makes it and
-## names it: this name is provisional. A character without it plays nothing (no clip, no-op).
+## host's HitLanded names (a hit in a phase with public hits: the base mode's lobby and round).
+## The art lane makes it and names it: this name is provisional. A character without it plays
+## nothing (no clip, no-op).
 const FLINCH := &"Flinch"
 ## The one-shots no character must have (the asset contract does not list them yet): the rig plays
 ## each only where the character has it.

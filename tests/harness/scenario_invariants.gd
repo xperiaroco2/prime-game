@@ -48,7 +48,8 @@ extends RefCounted
 ##   respawn or a revive: strikes skip it, M4-3).
 ## - A HitLanded (#1731, the hit everyone sees) only in a phase whose PhaseSpec.public_hits the
 ##   mode sets (read from the mode by the phase id, not through LifeRules), and only right after a
-##   Damaged of some health to the peer it names, in the same tick: never a Round hit confirmed.
+##   Damaged of some health to the peer it names and a Swung, in the same tick: a strike's alone,
+##   never other damage's (the ship zap: it would tell the carrier's health, #1731).
 ## - The scenario's `never` events reach nobody they name.
 ## - The record invariant (the photo ADR §8, #781): every row of a ShotTaken names a present peer
 ##   ALIVE or knocked down at the shot, once, at its accepted position now (the shot's own call),
@@ -122,6 +123,10 @@ var _keys := PackedStringArray()
 var _keys_for := -1
 ## The tick of each peer's last Damaged that took health (the HitLanded check).
 var _hurt_at: Dictionary[int, int] = {}
+## The tick of the last Swung (the HitLanded check: a hit is a strike's).
+var _swung_at := -1
+## The tick of each peer's last Damaged that came after a Swung of its tick (a strike's).
+var _struck_at: Dictionary[int, int] = {}
 
 
 ## `peers` is the runner's map from bot number to peer id (the `never` check); the core runner's by
@@ -235,8 +240,13 @@ func check_event(emitted: EmittedEvent) -> PackedStringArray:
 ## some health in the same tick (#1731); notes each such Damaged.
 func _check_public_hit(emitted: EmittedEvent) -> PackedStringArray:
 	var found := PackedStringArray()
+	if emitted.event is SwungEvent:
+		_swung_at = emitted.tick
 	if emitted.event is DamagedEvent and (emitted.event as DamagedEvent).amount > 0:
-		_hurt_at[(emitted.event as DamagedEvent).peer] = emitted.tick
+		var hurt := (emitted.event as DamagedEvent).peer
+		_hurt_at[hurt] = emitted.tick
+		# Struck: a Swung came before this Damaged in its tick (a Strike sends Swung first).
+		_struck_at[hurt] = emitted.tick if _swung_at == emitted.tick else -1
 	if not emitted.event is HitLandedEvent:
 		return found
 	var victim := (emitted.event as HitLandedEvent).peer
@@ -252,6 +262,9 @@ func _check_public_hit(emitted: EmittedEvent) -> PackedStringArray:
 		found.append(
 			"HitLanded of peer %d at tick %d with no Damaged of it" % [victim, emitted.tick]
 		)
+	if _struck_at.get(victim, -1) != emitted.tick:
+		# A hit is a strike's: other damage (the ship zap) sends none (#1731).
+		found.append("HitLanded of peer %d at tick %d with no Swung" % [victim, emitted.tick])
 	return found
 
 

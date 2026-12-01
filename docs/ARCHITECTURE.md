@@ -858,7 +858,7 @@ wire schemas of the events and the snapshot are §4.3.
 | `BoothReplay` | a photo booth session's frames for a joiner (#1474, §9.5.29): the joiner, the station, the session's strip number, the `FLASH` records in frame order and the print's strips that exist now (PRINTED's order); no strips: the session running at the join, which its later `FLASH` and `PRINTED` complete. The host keeps a print's records while any strip of it exists (the very `ItemState`: a vanished strip's reused id is a new item) and drops them when the last one vanished (`BoothSessions`' prune, each `BoothTicks` tick). A joiner-only row, not a `BoothStep` audience variant (an event class has one `AUDIENCE_KIND`, and a `BoothStep` variant would replay the sounds and slide-ins of its `FLASH` and `PRINTED`) and not `Welcome` rows (21 strips of 4 frames of 16 rows pass its 8192 bytes) | only the joiner: every frame was an everyone-event and every strip is in its `Welcome`; the others have it already | `JoinRules.hello` (`BoothSessions.replay_to`, Lobby and Countdown) |
 | `Swung` | peer, facing (the zone's horizontal direction, a unit vector or zero when it has none: of the `Use`'s facing, or the last accepted claim's when the `Use` had no finite, non-zero one) | everyone | a valid `Use` that runs a `Strike` (the knife's rule, or the base mode's fallback hit for an empty hand or a kind without its own rule, #1437), whether or not it touched anyone; before any `Damaged` |
 | `Damaged` | amount, your health (thousandths, §3.3); no attacker | the victim | a hit on them |
-| `HitLanded` | peer (the victim); no attacker, amount or health | everyone | a hit that took health, in a phase whose `PhaseSpec.public_hits` is on (#1731, the engineer's (b): the base mode's Lobby and Countdown), right after the victim's `Damaged`; every client plays the victim's flinch (`AvatarClips.FLINCH`, §4.7.53). None in the Round, where a hit stays the victim's alone (§7.1.10) |
+| `HitLanded` | peer (the victim); no attacker, amount or health | everyone | a strike that took health (never other damage: the ship zap's would tell whether the carrier stood at the health floor), in a phase whose `PhaseSpec.public_hits` is on (#1731: the base mode's Lobby and Countdown, the engineer's (b), and its Round, his yes of issuecomment-7293304582), right after the victim's `Damaged`; every client plays the victim's flinch (`AvatarClips.FLINCH`, §4.7.53). None in a phase without it, where a hit stays the victim's alone (§7.1.10) |
 | `SelfStatus` | health and stamina (thousandths, §3.3), whether sprint is available, how drunk the player is (#1390: the number the others see on its avatar, §7.1.20), whether the player is posed (#1383: the snapshot skips the own avatar, §7.1.19), its wheel pose (#1485: the same byte as its avatar's, §7.1.23), and the client tick of the last `MoveClaim` the host settled for that player in its epoch (-1: none since its placement; #155) | that player | on change of the numbers or a pose, at most once per tick: at the end of the tick, with its final numbers (`SelfStatusFeed`); a new claim tick alone sends none |
 | `KnockedDown` | peer, where it lies (the floor below its last accepted position; on a map `PlayerRules.motion_maps` lists, the last accepted position itself, where its body starts to move, §7.1.18) | everyone, the downed player included | health reaches 0 (`LifeRules.knock_down`, M4-2), except in a phase with a `PhaseSpec.hit_limp`, where that hit lays the victim limp instead and sends none (#1439, §7.1.21); no attacker or cause. From then on its own snapshot holds its own avatar until it stands or dies (KE5, §5). It tells the attacker its hit knocked down: an accepted exception to "no hit confirmation" (vision revision 1) |
 | `Died` | peer, body position | everyone, the dead player included | a downed player's knockdown time runs out (`LifeTicks`, M4-2) or it gives up (`GiveUp`, M4-4), or a living or downed player is killed at once (`LifeRules.kill`, #806: no `KnockedDown` before it); no event names a killer or a cause. The body stays until its player respawns or leaves |
@@ -6462,7 +6462,7 @@ this machine alone answers nobody; a Game not in the ship opens no socket). Prev
   `view_of` agrees with, §4.6.4.1);
   nothing reaches only the dead: every event a dead peer gets is for it alone or also reaches every living peer
   present then (`ScenarioInvariants` and `LeakCheck`, M4-2, each seen failing on a plant in `tests/scenarios/` and
-  the first on `bots`, §4.6.4.1); nobody gets another player's health, stamina or damage (the public `ItemPlaced` of cause `zapped`, the ship's zap's sound, lets a modified client work out that the player whose hand the crystal left just lost `zap_damage`, or stood at the floor: no event names the amount or the player, #1585, as with `EngineBlast`); every player receives the same
+  the first on `bots`, §4.6.4.1); nobody gets another player's health, stamina or damage (the public `ItemPlaced` of cause `zapped`, the ship's zap's sound, lets a modified client work out that the player whose hand the crystal left just lost `zap_damage`, or stood at the floor: no event names the amount or the player, #1585, as with `EngineBlast`; the zap sends no `HitLanded`, #1731); a strike that lands is public where `PhaseSpec.public_hits` is on (`HitLanded`, the victim alone, #1731: the base mode's Lobby, Countdown and Round), so a modified client can count the strikes each player took and, from the public damage numbers and the positions, their health: an accepted exception of the `KnockedDown` kind, the engineer's yes; every player receives the same
   task events; no message holds a seed.
 
 Rejected ways of expressing it (per field, per content part, filtering in `server/`): the ADR.
@@ -7808,9 +7808,10 @@ up by itself. Every number below is provisional, "not a decision" (the engineer 
   the drink) as the body's velocity in its `Correction` and `LaunchBody`, and `LimpState.refill` set. Its health
   stays 0 while it lies; it gets up at full health (Up). No `KnockedDown`, no deadline, so `LifeTicks` never kills
   it and nobody dies or respawns in the hall. A null `hit_limp` (every other phase) knocks down as before. Like `KnockedDown` (§4.2), the limp flag in the public snapshot tells every peer, the attacker included, that the hit took the victim to 0 health: an exception to "no hit confirmation" of the same kind, provisional until the engineer accepts it in the PR (#1439).
-  Since #1731 (the engineer's (b)) every hit there that takes health is public too: `PhaseSpec.public_hits` (§9.3)
-  makes `LifeRules.damage` send `HitLanded` (the victim alone, §4.2) to everyone, and every client plays the
-  victim's flinch. One rule flag in the mode: on in the Lobby and the Countdown, off in the Round (§7.1.10).
+  Since #1731 (the engineer's (b)) every strike there that takes health is public too: `PhaseSpec.public_hits` (§9.3)
+  makes `LifeRules.damage` send `HitLanded` (a `Strike`'s alone, never the ship zap's; the victim alone, §4.2) to everyone, and every client plays the
+  victim's flinch. One rule flag in the mode: on in the Lobby and the Countdown, and in the Round since the engineer's
+  yes (§7.1.10).
 - **The push** (`LimpTicks`, §9.4.5; provisional: by contact, no key). Each tick of a phase that lists it, for each
   limp player in peer order whose `cooldown_s` (0.25) has passed since its last push: every pusher (present, living,
   not limp, in peer order) whose last accepted point lies within `reach_m` (1.0) horizontally and `height_m` (1.8)
@@ -8318,8 +8319,8 @@ phase classes come in the task each row names.
   `StartClock` only sets `MatchState.clock_ticks_left`, and `EndMatch` sets `MatchState.winner`, which
   `ResetMatch` clears.
 - **Life** (`core/life/life_rules.gd`, 2g #63, reworked in M4-2 #138) is the one place that lowers health or changes
-  the life state in a round: `LifeRules.damage` (`Damaged` to the victim, in a phase with `PhaseSpec.public_hits` `HitLanded` to
-  everyone (#1731), its `SelfStatus` touched; at 0 health
+  the life state in a round: `LifeRules.damage` (`Damaged` to the victim, and for a strike (`struck`) in a phase with
+  `PhaseSpec.public_hits` `HitLanded` to everyone, #1731), its `SelfStatus` touched; at 0 health
   `knock_down`), `knock_down` (life downed on the floor below the last accepted position, with a new epoch and
   `life_deadline` the knockdown time later; then `KnockedDown` (everyone) and `Correction` (the downed player);
   nothing drops, no body, no fact), `die` (from downed: the body on the floor below into `MatchState.bodies`, life
@@ -8416,8 +8417,8 @@ phase classes come in the task each row names.
   whether the match clock runs; its voice rule; its level (the lobby or the map); whether snapshots are sent;
   `hit_limp` (#1439, §7.1.21): null, a hit to 0 health knocks down; a `GoLimp`, the victim goes limp for its
   `limp_s` instead and gets up at full health. Its check wants a `LimpTicks` in the phase's tick systems.
-  `public_hits` (#1731, default off): a hit that takes health sends `HitLanded` (the victim, everyone) beside the
-  victim's `Damaged`; the base mode's Lobby and Countdown set it, its Round does not.
+  `public_hits` (#1731, default off): a strike that takes health sends `HitLanded` (the victim, everyone) beside the
+  victim's `Damaged`; the base mode's Lobby, Countdown and Round set it.
 - **`Transition`**: from phase, outcome, to phase, and its actions (effects) in order, which see the outcome and its
   argument (`EndMatch` reads the side of `won`).
 - **`GameMode`**: players (minimum, maximum); its match settings; `PlayerRules` (health, stamina, speeds, capsule);
@@ -8841,7 +8842,8 @@ Produces: `ItemSpawned`, `ItemPickedUp`, `ItemPlaced`; on `Use`: `Swung`, `Damag
 stamina, the victim's health), and on a knockdown `KnockedDown` and the downed player's `Correction` (M4-2).
 Visible to: `Swung` and `KnockedDown` everyone; `Damaged` only the victim; the attacker gets no confirmation of a hit
 but the public knockdown (an accepted exception, vision revision 1), and in a phase with `PhaseSpec.public_hits`
-(the base mode's Lobby and Countdown, never its Round) the public `HitLanded` (#1731, the engineer's (b)); a
+(the base mode's Lobby, Countdown and Round) the public `HitLanded` (#1731): another accepted exception, of the
+knockdown's kind, the engineer's (b) for the lobby and his yes for the round (issuecomment-7293304582); a
 refusal (`too_soon`, `tired`) only the attacker. The public `Swung` reveals no role: the rule belongs to the item
 kind, which any living player may hold (§9.2).
 Code: the item kind (id, name, spawn tag) in `content/items/knife.tres`, spawned by `SpawnItems`, tested by

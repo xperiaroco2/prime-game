@@ -802,6 +802,7 @@ clock_runs = true
 voice_rule = SubResource("Voice_round")
 level = 2
 snapshots = true
+public_hits = true
 
 [sub_resource type="Resource" id="Accept_end_return"]
 script = ExtResource("6_accept")
