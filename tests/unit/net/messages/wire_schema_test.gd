@@ -83,10 +83,10 @@ func test_a_fixed_rows_cap_is_its_size_at_the_maxima() -> void:
 		elif each.name == &"Snapshot":
 			# The unreliable cap; 16 avatars take 789 bytes (49 each with two belt items, M4-5,
 			# #1218, the drunk byte, #1390, and the wheel pose byte, #1485): a knocked-down viewer's
-			# snapshot holds its own avatar (the knockdown rework's KE5); the pinball's ball block
-			# adds 13 (its flag and a vec3, #1399).
+			# snapshot holds its own avatar (the knockdown rework's KE5); the pinball's balls block
+			# adds 30 (its flag, a count and two balls of a u16 id and a vec3, #1399, #1753).
 			assert_int(each.cap).is_equal(NetKindTable.MAX_UNRELIABLE_PAYLOAD)
-			assert_int(each.max_size()).is_equal(802)
+			assert_int(each.max_size()).is_equal(819)
 		elif each.name == &"VoiceBatch":
 			# The unreliable cap bounds it first (M5-4b): 101 frames of one byte fit, of more do not.
 			assert_int(each.cap).is_equal(NetKindTable.MAX_UNRELIABLE_PAYLOAD)
@@ -314,6 +314,32 @@ func test_the_version_is_cores_protocol_version() -> void:
 func test_the_highest_item_id_is_the_wires() -> void:
 	var bounds: Array = WireField.INT_BOUNDS[WireField.Type.ITEM]
 	assert_int(MatchState.MAX_ITEM_ID).is_equal(bounds[1] as int)
+
+
+## An optional field of a full-width type (#1753: PinballState's `skill_lane`, a maybe<u8>) writes
+## none as all ones, reads it back as none, and takes values up to one below: the top as a value is
+## refused, never cut to another number on the wire.
+func test_an_optional_u8_writes_none_as_its_top_and_refuses_the_top_as_a_value() -> void:
+	var fields: Array[WireField] = [WireField.maybe("lane", WireField.Type.U8)]
+	for value: int in [-1, 0, 254]:
+		var writer := WireWriter.new()
+		var message := WireMessage.new(&"Probe", {})
+		assert_str(WireField.write_all(fields, {"lane": value}, writer, message)).is_empty()
+		assert_int(writer.bytes.size()).is_equal(1)
+		var read := {}
+		var reader := WireReader.new(writer.bytes)
+		WireField.read_all(fields, reader, read, message)
+		assert_bool(reader.failed).is_false()
+		assert_int(read["lane"] as int).override_failure_message(str(value)).is_equal(value)
+	var none := WireWriter.new()
+	WireField.write_all(fields, {"lane": -1}, none, WireMessage.new(&"Probe", {}))
+	assert_int(none.bytes[0]).is_equal(0xFF)
+	for wrong: int in [255, 256]:
+		var writer := WireWriter.new()
+		var problem := WireField.write_all(
+			fields, {"lane": wrong}, writer, WireMessage.new(&"Probe", {})
+		)
+		assert_str(problem).override_failure_message(str(wrong)).is_not_empty()
 
 
 ## Host text travels as ids plus arguments (#548): no row carries a sentence (TEXT or NOTE) that

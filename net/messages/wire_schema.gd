@@ -119,7 +119,11 @@ extends RefCounted
 ## runs out of time names no side, and an id is never empty on the wire.
 ## 59 since #1731 (a hit in the lobby shows): the event HitLanded (kind 101: peer), to everyone,
 ## in a phase whose PhaseSpec.public_hits is on.
-const VERSION := 59
+## 60 since #1753 (the pinball's goals and multiball): PinballState (kind 94) gains `lanes`,
+## `skill_lane` (none: 255), `drops`, `multiplier` and `bonus`, and the flags `dock_lit`, `saving`
+## and `multiball`; the Snapshot's ball block becomes `has_balls`, then `balls`, up to two records
+## of a ball's id (`ball`, u16) and its table-local place (`at`); both in WirePinballRows.
+const VERSION := 60
 
 ## MoveClaim's RELIABLE twin (§4.3, #429): the claims a client must not lose (an epoch's first, and
 ## its last claim again right before a player action) go on it; the host hands it to core/ as the
@@ -732,20 +736,7 @@ static func _events() -> Array[WireRow]:
 				WireField.maybe("since", _tick()),
 			]
 		),
-		_down(
-			94,
-			&"PinballState",
-			99,
-			[
-				_u32("game"),
-				WireField.maybe("player", WireField.Type.PEER),
-				WireField.bits(PackedStringArray(["left", "right", "in_play"])),
-				_u32("score"),
-				_of("balls_left", WireField.Type.U8),
-				_u32("best"),
-				_name("best_name"),
-			]
-		),
+		WirePinballRows.state(),
 		_down(
 			95,
 			&"CrystalChanged",
@@ -833,9 +824,9 @@ static func _state_and_voice() -> Array[WireRow]:
 		)
 	)
 	var avatars := WireField.map("avatars", _peer(""), avatar, MAX_AVATARS, false)
-	# The pinball's ball (#1399): its key is absent when no ball is on the table. The avatars stay the
-	# last field: SnapshotEncoder patches the map's count, the header's last byte.
-	var ball := WireField.when("has_ball", [_vec3("ball")])
+	# The pinball's balls (#1399, #1753), absent with none. The avatars stay the last field:
+	# SnapshotEncoder patches the map's count, the header's last byte.
+	var ball := WirePinballRows.balls()
 	var snapshot := _row(
 		104,
 		&"Snapshot",

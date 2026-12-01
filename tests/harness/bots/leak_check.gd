@@ -443,8 +443,9 @@ func check_tasks(views: Dictionary[String, DecodedView]) -> PackedStringArray:
 	return found
 
 
-## The pinball's ball is public (#1399, §5): every view (`views`, a label -> a decoded view) that
-## holds a snapshot of a tick decoded the same ball in it, or none in each (WireSamples.same). The
+## The pinball's balls are public (#1399, #1753, §5): every view (`views`, a label -> a decoded
+## view) that holds a snapshot of a tick decoded the same balls in it, or none in each
+## (WireSamples.same). The
 ## views are compared with each other alone, never with Snapshots.sent or view_of (which the
 ## per-bot check compares the ball with), so a ball made per viewer fails here even when what each
 ## bot decoded is its own view_of. A tick only one view holds (a LATEST dropped, a joiner, an
@@ -456,7 +457,7 @@ static func check_ball(views: Dictionary[String, DecodedView]) -> PackedStringAr
 	for label: String in views:
 		var snapshots := views[label].snapshots
 		for at_tick: int in snapshots:
-			var ball: Variant = snapshots[at_tick].get("ball")
+			var ball: Variant = snapshots[at_tick].get("balls")
 			if not first.has(at_tick):
 				first[at_tick] = label
 				ball_of[at_tick] = ball
@@ -479,7 +480,7 @@ static func shared_ball_ticks(views: Dictionary[String, DecodedView]) -> int:
 	for label: String in views:
 		var snapshots := views[label].snapshots
 		for at_tick: int in snapshots:
-			if snapshots[at_tick].has("ball"):
+			if snapshots[at_tick].has("balls"):
 				holders[at_tick] = holders.get(at_tick, 0) + 1
 	var shared := 0
 	for at_tick: int in holders:
@@ -761,9 +762,9 @@ func _check_snapshots(
 		var avatars: Dictionary = decoded.snapshots[at_tick]["avatars"]
 		if not WireSamples.same(avatars, view.snapshots[at_tick]["avatars"]):
 			found.append("the snapshot of tick %d differs from view_of's" % at_tick)
-		# The pinball's ball (#1399): absent on both sides, or the same place.
-		var ball: Variant = (decoded.snapshots[at_tick] as Dictionary).get("ball")
-		if not WireSamples.same(ball, (view.snapshots[at_tick] as Dictionary).get("ball")):
+		# The pinball's balls (#1399, #1753): absent on both sides, or the same ids and places.
+		var ball: Variant = (decoded.snapshots[at_tick] as Dictionary).get("balls")
+		if not WireSamples.same(ball, (view.snapshots[at_tick] as Dictionary).get("balls")):
 			found.append("the snapshot of tick %d has another ball than view_of's" % at_tick)
 		var downed: PackedInt32Array = _downed_at.get(at_tick, PackedInt32Array())
 		var limp: PackedInt32Array = _limp_at.get(at_tick, PackedInt32Array())

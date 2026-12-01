@@ -13,7 +13,7 @@ const OWN := 1
 const OWNER := 2
 ## The render tick the ball is drawn at, and the ball's table-local place then.
 const RENDER_TICK := 100
-const BALL := Vector3(0.08, 0.03, -0.35)
+const BALL := Vector3(0.08, 0.02, -0.35)
 ## A bystander's eye over the machine's spot (PlayerController's standing eye, about).
 const EYE_M := 1.6
 ## The roster: the own player and the best's owner (names and colour indices; preview only).
@@ -51,6 +51,14 @@ func _ready() -> void:
 		"in_play": true,
 		"score": 1250,
 		"balls_left": 2,
+		"lanes": 0b010,
+		"skill_lane": -1,
+		"drops": 0b001,
+		"dock_lit": false,
+		"multiplier": 2,
+		"saving": false,
+		"multiball": false,
+		"bonus": 0,
 		"best": best,
 		"best_name": OWNER_NAME if best > 0 else "",
 	}
@@ -59,7 +67,7 @@ func _ready() -> void:
 	_views.drawn_at = func() -> float: return float(RENDER_TICK)
 	add_child(_views)
 	_views.level = level
-	pinball.fold_snapshot({"tick": RENDER_TICK, "ball": BALL})
+	pinball.fold_snapshot({"tick": RENDER_TICK, "balls": [{"ball": 1, "at": BALL}]})
 	_views.on_snapshot(RENDER_TICK, {})
 	if stage == "close_up":
 		var lens := _views.close_up.camera

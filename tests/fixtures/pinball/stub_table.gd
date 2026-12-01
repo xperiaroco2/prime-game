@@ -2,13 +2,14 @@ class_name StubTable
 extends RefCounted
 ## The pinball table with no physics (#1398, the table interface of ARCHITECTURE §7.1.22): sends
 ## the reports server/'s table (#1399) sends, as commands server/ originates (peer 0), each naming
-## a game. play() runs a script against the live game, one report per tick: &"launch",
-## [&"hit", target id] and &"lost".
+## a game and (all but a hit) a ball. play() runs a script against the live game, one report per
+## tick: &"launch" (a ball one above the highest on the table), [&"hit", target id] and &"lost" (the
+## lowest ball on the table).
 
 
-## BallLaunched of game `serial`.
-static func launch(game: Match, serial: int) -> void:
-	_send(game, Intents.BALL_LAUNCHED, {"game": serial})
+## BallLaunched of ball `ball` in game `serial`.
+static func launch(game: Match, serial: int, ball := 1) -> void:
+	_send(game, Intents.BALL_LAUNCHED, {"game": serial, "ball": ball})
 
 
 ## TargetHit of `target` in game `serial`.
@@ -16,26 +17,30 @@ static func hit(game: Match, serial: int, target: StringName) -> void:
 	_send(game, Intents.TARGET_HIT, {"game": serial, "target": String(target)})
 
 
-## BallLost of game `serial`.
-static func lost(game: Match, serial: int) -> void:
-	_send(game, Intents.BALL_LOST, {"game": serial})
+## BallLost of ball `ball` in game `serial`.
+static func lost(game: Match, serial: int, ball := 1) -> void:
+	_send(game, Intents.BALL_LOST, {"game": serial, "ball": ball})
 
 
-## BallMoved of game `serial`: the ball at `position` (table-local, #1399).
-static func moved(game: Match, serial: int, position: Vector3) -> void:
-	_send(game, Intents.BALL_MOVED, {"game": serial, "position": position})
+## BallMoved of game `serial`: ball `ball` at `position` (table-local, #1399).
+static func moved(game: Match, serial: int, position: Vector3, ball := 1) -> void:
+	_send(game, Intents.BALL_MOVED, {"game": serial, "ball": ball, "position": position})
 
 
 ## Each step of `steps` against the game live when it is sent, then a tick.
 static func play(game: Match, steps: Array) -> void:
 	for step: Variant in steps:
-		var serial := Pinball.game(game.state).serial
+		var played := Pinball.game(game.state)
+		var serial := played.serial
+		var on: Array[int] = []
+		on.assign(played.balls.keys())
+		on.sort()
 		if step is Array:
 			hit(game, serial, (step as Array)[1] as StringName)
 		elif step == &"launch":
-			launch(game, serial)
+			launch(game, serial, (on[on.size() - 1] + 1) if not on.is_empty() else 1)
 		else:
-			lost(game, serial)
+			lost(game, serial, on[0] if not on.is_empty() else 1)
 		FixtureModes.run_ticks(game, 1)
 
 

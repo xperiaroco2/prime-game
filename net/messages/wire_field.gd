@@ -63,7 +63,9 @@ const S32_MIN := -0x80000000
 const S32_MAX := 0x7FFFFFFF
 ## How much of a refused value a refusal line shows.
 const WRONG_VALUE_MAX := 64
-## The integer types and their bounds; one above the top is none (-1) where a field is optional.
+## The integer types and their bounds; one above the top is none (-1) where a field is optional
+## (none_value(): for a type whose top is its wire's all ones, U8 to S64, the top itself is none
+## and the highest value an optional field takes is one below it, #1753).
 const INT_BOUNDS := {
 	Type.U8: [0, 0xFF],
 	Type.U16: [0, U16_MAX],
@@ -74,6 +76,18 @@ const INT_BOUNDS := {
 	Type.ITEM: [0, U16_MAX - 1],
 	Type.STATION: [0, U16_MAX - 1],
 	Type.TICK: [0, U32_MAX - 1],
+}
+## The largest value each integer type's wire width holds.
+const WIRE_TOPS := {
+	Type.U8: 0xFF,
+	Type.U16: U16_MAX,
+	Type.U32: U32_MAX,
+	Type.S32: S32_MAX,
+	Type.S64: 0x7FFFFFFFFFFFFFFF,
+	Type.PEER: U32_MAX,
+	Type.ITEM: U16_MAX,
+	Type.STATION: U16_MAX,
+	Type.TICK: U32_MAX,
 }
 const NUMBERS := [
 	Type.U8, Type.U16, Type.U32, Type.S32, Type.S64, Type.PEER, Type.ITEM, Type.STATION, Type.TICK
@@ -470,6 +484,14 @@ func _is_plain(value: Variant) -> bool:
 	return value is PackedByteArray and _is_opus_size((value as PackedByteArray).size())
 
 
+## What an optional integer field writes for none (-1): one above its type's top where the wire
+## holds it (PEER, ITEM, STATION, TICK), else the top, all ones (U8 to S64), which an optional field
+## then never takes as a value.
+func none_value() -> int:
+	var top: int = INT_BOUNDS[type][1]
+	return top if WIRE_TOPS.get(type, top) == top else top + 1
+
+
 ## Every integer type; -1 is none (all ones on the wire) where the field is optional.
 func _write_number(value: Variant, writer: WireWriter) -> String:
 	if not value is int:
@@ -477,8 +499,8 @@ func _write_number(value: Variant, writer: WireWriter) -> String:
 	var number: int = value
 	var bounds: Array = INT_BOUNDS[type]
 	if number == -1 and optional:
-		number = bounds[1] + 1
-	elif number < bounds[0] or number > bounds[1]:
+		number = none_value()
+	elif number < bounds[0] or number > bounds[1] or (optional and number == none_value()):
 		return _wrong(value)
 	match type:
 		Type.U8:
@@ -595,7 +617,7 @@ func _read_number(reader: WireReader) -> int:
 		_:
 			value = reader.s64()
 	var bounds: Array = INT_BOUNDS[type]
-	if optional and value == bounds[1] + 1:
+	if optional and value == none_value():
 		return -1
 	if value < bounds[0] or value > bounds[1]:
 		reader.fail("%s: %d is not %s" % [name, value, _a_type_name()])

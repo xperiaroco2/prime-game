@@ -1,10 +1,10 @@
 class_name PinballBallTrack
 extends RefCounted
 ## The pinball's ball between snapshots (#1400; ARCHITECTURE §4.7.63): the host reports the ball's
-## table-local place in each snapshot (ClientPinball.ball, §7.1.22), and every window near the
-## machine draws it at the same render tick as the remote bodies (AvatarViews.drawn_at, §4.7.6),
-## so the bystanders and the seated player see one game. Pure: PinballViews adds each newly folded
-## snapshot's ball and asks where to draw it.
+## table-local place in each snapshot (ClientPinball.balls, one track per ball, §7.1.22), and every
+## window near the machine draws it at the same render tick as the remote bodies
+## (AvatarViews.drawn_at, §4.7.6), so the bystanders and the seated player see one game. Pure:
+## PinballViews adds each newly folded snapshot's ball and asks where to draw it.
 ##
 ## - Between two samples that both show the ball, the place is linear in the tick; past the newest
 ##   it holds there (no extrapolation: a ball never runs through a wall the host stopped it at).
@@ -62,6 +62,15 @@ func at(render_tick: float) -> Variant:
 	var start := float(_samples[before][0] as int)
 	var weight := (render_tick - start) / (float(next[0] as int) - start)
 	return from.lerp(to, clampf(weight, 0.0, 1.0))
+
+
+## The newest tick whose sample shows the ball, or -1 for none (PinballViews drops a track whose
+## ball is long gone).
+func last_shown() -> int:
+	for i in range(_samples.size() - 1, -1, -1):
+		if _samples[i][1] as bool:
+			return _samples[i][0] as int
+	return -1
 
 
 ## Forgets every sample (a new game, the match cleared, the session gone).

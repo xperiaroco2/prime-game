@@ -26,6 +26,12 @@ const CLOSE_UP_GROUP := &"pinball_closeup"
 const DISPLAY_GROUP := &"pinball_display"
 
 var model: ClientModel
+## The client's own copy of the mode: the drop bank's target ids (its UsePinball's PinballRules),
+## which PinballState's `drops` bits name.
+var mode: GameMode:
+	set(value):
+		mode = value
+		_drop_ids = drop_ids(value)
 ## The render tick of the remote bodies this frame: () -> float (AvatarViews.drawn_at).
 var drawn_at := Callable()
 ## The level the markers are in; setting it places the views (ItemWorld.set_level).
@@ -38,12 +44,15 @@ var table := PinballTableView.new()
 var display := PinballDisplay.new()
 var close_up := PinballCloseUp.new()
 var keys := PinballKeys.new()
-var track := PinballBallTrack.new()
+## One track per ball the snapshots showed (the table's ball id), up to the multiball's two on the
+## table at once; a track whose ball has been gone KEEP_TICKS is dropped.
+var tracks: Dictionary[int, PinballBallTrack] = {}
 ## When the table sounds (#1674): its cues go out through `sound_due` (ItemWorld hands them to
 ## WorldSounds).
 var sounds := PinballSounds.new()
 
 var _game := 0
+var _drop_ids: Array[StringName] = []
 ## The level's display marker, or null: the display shows only with one.
 var _display_at: Node3D
 
@@ -63,8 +72,22 @@ func _physics_process(delta: float) -> void:
 	table.left = model.pinball.left
 	table.right = model.pinball.right
 	table.step(delta)
+	var down: Array[StringName] = []
+	for i in _drop_ids.size():
+		if model.pinball.drops & (1 << i):
+			down.append(_drop_ids[i])
+	table.show_drops(down)
 	var render := drawn_at.call() as float if drawn_at.is_valid() else -1.0
-	table.show_ball(track.at(render) if render >= 0.0 else null)
+	var places: Array = []
+	if render >= 0.0:
+		var ids: Array[int] = []
+		ids.assign(tracks.keys())
+		ids.sort()
+		for id: int in ids:
+			var place: Variant = tracks[id].at(render)
+			if place != null:
+				places.append(place)
+	table.show_balls(places)
 	for cue: Dictionary in sounds.due(model.pinball, table.global_position):
 		sound_due.emit(SoundChooser.CUE, cue)
 
@@ -75,14 +98,40 @@ func _process(_delta: float) -> void:
 
 
 ## Every snapshot (ClientSession.snapshot_received, emitted after the model folded it, also for
-## one it skipped): the newest folded ball joins the track; a new game starts it afresh.
+## one it skipped): each newest folded ball joins its track (a new ball gets one, a ball missing is
+## a hidden sample); a new game starts them afresh.
 func on_snapshot(_tick: int, _avatars: Dictionary) -> void:
 	if model == null:
 		return
-	if model.pinball.game_serial() != _game:
-		_game = model.pinball.game_serial()
-		track.clear()
-	track.add(model.pinball.ball_tick, model.pinball.ball_shown, model.pinball.ball)
+	var pinball := model.pinball
+	if pinball.game_serial() != _game:
+		_game = pinball.game_serial()
+		tracks.clear()
+	for id: int in pinball.balls:
+		if not tracks.has(id):
+			tracks[id] = PinballBallTrack.new()
+	for id: int in tracks.keys():
+		var shown := pinball.balls.has(id)
+		var place: Vector3 = pinball.balls.get(id, Vector3.ZERO)
+		tracks[id].add(pinball.ball_tick, shown, place)
+		if not shown and tracks[id].last_shown() < pinball.ball_tick - PinballBallTrack.KEEP_TICKS:
+			tracks.erase(id)
+
+
+## The drop bank's target ids in `game_mode` (the first UsePinball with PinballRules), in their
+## order: PinballState's `drops` has a bit per id. Empty for none.
+static func drop_ids(game_mode: GameMode) -> Array[StringName]:
+	var found: Array[StringName] = []
+	if game_mode == null:
+		return found
+	for kind: StationKind in Stations.kinds_in(game_mode):
+		for rule: Rule in kind.actions:
+			for effect: RuleEffect in rule.effects:
+				var use := effect as UsePinball
+				if use != null and use.rules != null:
+					found.assign(use.rules.drops)
+					return found
+	return found
 
 
 ## The session's events (ItemWorld): a LoadMatch clears the match, so the close-up snaps back.
@@ -90,7 +139,7 @@ func on_event(event_name: StringName, _fields: Dictionary) -> void:
 	if event_name == &"LoadMatch":
 		close_up.snap()
 		sounds.clear()
-		track.clear()
+		tracks.clear()
 		keys.clear()
 
 
@@ -100,7 +149,7 @@ func clear() -> void:
 	keys.clear()
 	keys.model = null
 	keys.send = Callable()
-	track.clear()
+	tracks.clear()
 	table.rest()
 	sounds.clear()
 	display.show_state(null)

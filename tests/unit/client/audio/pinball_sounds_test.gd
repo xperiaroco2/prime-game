@@ -72,16 +72,8 @@ func _due() -> Array[StringName]:
 
 
 func _state(changed: Dictionary) -> void:
-	var fields := {
-		"game": 1,
-		"player": 2,
-		"left": false,
-		"right": false,
-		"in_play": false,
-		"score": 0,
-		"balls_left": 3,
-		"best": 0,
-		"best_name": "",
-	}
+	# The whole state as the wire decodes it (PinballStateEvent's fields, #1753's goals at rest).
+	var fields := PinballStateEvent.new().to_dict()
+	fields.merge({"game": 1, "player": 2, "balls_left": 3}, true)
 	fields.merge(changed, true)
 	_pinball.fold(&"PinballState", fields)

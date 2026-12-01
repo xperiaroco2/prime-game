@@ -209,21 +209,24 @@ func test_a_second_belt_item_round_trips_beside_the_first() -> void:
 	assert_int(_errors.count()).is_equal(0)
 
 
-## The pinball's ball (#1399) sits in the header: two viewers with the ball, a tick whose ball
-## moved between viewers, and no ball after one, each the codec's bytes; the ball decodes back.
+## The pinball's balls (#1399, #1753) sit in the header: two viewers with a ball, a tick whose balls
+## changed between viewers (a second ball), and no ball after one, each the codec's bytes; the balls
+## decode back.
 func test_the_balls_payloads_are_the_codecs() -> void:
 	var encoder := SnapshotEncoder.new(_schema)
 	var moved := _avatar()
 	moved["position"] = Vector3(4, 0, 4)
-	var place := Vector3(0.25, 0, -0.5)
-	var other := Vector3(0.5, 0, -0.75)
+	var place: Array[Dictionary] = [{"ball": 1, "at": Vector3(0.25, 0, -0.5)}]
+	var other: Array[Dictionary] = [
+		{"ball": 1, "at": Vector3(0.5, 0, -0.75)}, {"ball": 2, "at": Vector3(-0.3, 0.02, 0.4)}
+	]
 	encoder.start(41)
 	for snapshot: Dictionary in [
-		{"avatars": {2: _avatar(), 5: moved}, "ball": place},
-		{"avatars": {2: _avatar()}, "ball": place},
-		{"avatars": {2: _avatar(), 5: moved}, "ball": other},
+		{"avatars": {2: _avatar(), 5: moved}, "balls": place},
+		{"avatars": {2: _avatar()}, "balls": place},
+		{"avatars": {2: _avatar(), 5: moved}, "balls": other},
 		{"avatars": {5: moved}},
-		{"avatars": {}, "ball": place},
+		{"avatars": {}, "balls": place},
 		{"avatars": {2: _avatar(), 5: moved}},
 	]:
 		var payload := encoder.payload(snapshot)
@@ -231,21 +234,24 @@ func test_the_balls_payloads_are_the_codecs() -> void:
 		assert_bool(payload == _schema.encode(built)).is_true()
 		assert_bool(payload.is_empty()).is_false()
 		var decoded := _schema.decode(_schema.kind_of(&"Snapshot"), payload)
-		assert_bool(decoded.fields.has("ball")).is_equal(snapshot.has("ball"))
-		assert_that(decoded.fields.get("ball")).is_equal(snapshot.get("ball"))
+		assert_bool(decoded.fields.has("balls")).is_equal(snapshot.has("balls"))
+		assert_bool(Samples.same(decoded.fields.get("balls"), snapshot.get("balls"))).is_true()
 		assert_bool(Samples.same(decoded.fields["avatars"], snapshot["avatars"])).is_true()
 	assert_int(_errors.count()).is_equal(0)
 
 
-## The wire's worst case (every avatar at the wire's most) with the ball fits the row's cap, and the
-## fallback past the most avatars keeps the ball.
+## The wire's worst case (every avatar at the wire's most) with both balls fits the row's cap, and
+## the fallback past the most avatars keeps the balls.
 func test_the_worst_case_with_the_ball_fits_the_cap() -> void:
 	var avatars := {}
 	for peer in range(1, WireSchema.MAX_AVATARS + 1):
 		avatars[peer] = _avatar()
 	var encoder := SnapshotEncoder.new(_schema)
 	encoder.start(0xFFFFFFFE)
-	var snapshot := {"avatars": avatars, "ball": Vector3(1, 2, 3)}
+	var both: Array[Dictionary] = [
+		{"ball": 0xFFFF, "at": Vector3(1, 2, 3)}, {"ball": 0xFFFE, "at": Vector3(3, 2, 1)}
+	]
+	var snapshot := {"avatars": avatars, "balls": both}
 	var payload := encoder.payload(snapshot)
 	assert_bool(payload.is_empty()).is_false()
 	assert_int(payload.size()).is_less_equal(encoder.cap)
@@ -253,7 +259,7 @@ func test_the_worst_case_with_the_ball_fits_the_cap() -> void:
 	assert_bool(payload == _schema.encode(built)).is_true()
 	var too_many := avatars.duplicate()
 	too_many[WireSchema.MAX_AVATARS + 1] = _avatar()
-	assert_bool(encoder.payload({"avatars": too_many, "ball": Vector3.ONE}).is_empty()).is_true()
+	assert_bool(encoder.payload({"avatars": too_many, "balls": both}).is_empty()).is_true()
 	assert_int(_errors.count()).is_equal(1)
 
 

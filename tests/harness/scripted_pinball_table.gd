@@ -1,20 +1,20 @@
 class_name ScriptedPinballTable
 extends PinballTable
-## The pinball table with no physics (#1510; ARCHITECTURE §4.5, §7.1.22): the reports server/'s
-## table sends, scripted against the live game, for a host whose frames are not engine physics
-## frames. The bots runner and the core runner play every frame in one synchronous loop, so a real
-## PinballTable (its World3D steps only on the engine's physics frames) would never move a ball;
-## BotsRunner (and so the chaos run), BotsEnet and ScenarioRunner step this one instead
-## (for_scenarios), and host_session_pinball_test scripts it by hand. The real table:
-## pinball_table_test.gd.
+## The pinball table with no physics (#1510, #1753; ARCHITECTURE §4.5, §7.1.22): the reports
+## server/'s table sends, scripted against the live game. The bots and the scenarios want hits on
+## cue, not a ball the physics plays (the real table's own 2D physics runs in step() and would need
+## a player's timing to score), and it costs nothing; BotsRunner (and so the chaos run), BotsEnet
+## and ScenarioRunner step this one instead (for_scenarios), and host_session_pinball_test scripts
+## it by hand. The real table: pinball_table_test.gd.
 ##
-## While a game runs with no ball in play and balls left, it launches a ball (`launches` of them;
-## UNLIMITED never runs out) and places it each batch (a BallMoved, moving along x within a bounded
-## stretch), so every snapshot shows it. `lose` loses the ball at the next step. With
-## `hit_on_left`, each press of the left flipper (held now, not at the last step) hits a target;
-## with `lose_on_right`, each press of the right flipper loses the ball. The target is the first of
-## the live game's targets by id (Pinball.Machine.points, the mode's UsePinball), so no content id
-## or number is written here. It never reads a scene: errors stays empty and was_read() false.
+## While a game runs with no ball in play and balls left, it launches a ball (BALL, the one ball it
+## plays; `launches` of them, UNLIMITED never runs out) and places it each batch (a BallMoved,
+## moving along x within a bounded stretch), so every snapshot shows it. `lose` loses the ball at
+## the next step. With `hit_on_left`, each press of the left flipper (held now, not at the last
+## step) hits a target; with `lose_on_right`, each press of the right flipper loses the ball. The
+## targets are the live game's by id, in turn (Pinball.Machine.points, the mode's UsePinball), so no
+## content id or number is written here. It never reads a scene: errors stays
+## empty and was_read() false.
 
 ## `launches` that never runs out.
 const UNLIMITED := -1
@@ -23,6 +23,8 @@ const UNLIMITED := -1
 const FIRST_AT := Vector3(0.25, 0.0, -0.5)
 const STEP_BY := Vector3(0.125, 0.0, 0.0)
 const LAST_X := 1.0
+## The ball's id in its reports (one ball at a time: the multiball is the real table's).
+const BALL := 1
 
 ## The balls it still launches (UNLIMITED: always).
 var launches := 1
@@ -75,19 +77,23 @@ func step(played: Pinball.Machine, _delta: float) -> void:
 			if launches > 0:
 				launches -= 1
 			_ball_game = played.serial
-			_scripted.append(_scripted_report(Intents.BALL_LAUNCHED, {"game": played.serial}))
+			var launched := {"game": played.serial, "ball": BALL}
+			_scripted.append(_scripted_report(Intents.BALL_LAUNCHED, launched))
 		return
 	if lose or (lose_on_right and pressed_right and played.in_play):
 		lose = false
-		_scripted.append(_scripted_report(Intents.BALL_LOST, {"game": _ball_game}))
+		_scripted.append(_scripted_report(Intents.BALL_LOST, {"game": _ball_game, "ball": BALL}))
 		_ball_game = 0
 		return
 	if hit_on_left and pressed_left and played.in_play and not played.points.is_empty():
 		var ids: Array[StringName] = []
 		ids.assign(played.points.keys())
 		ids.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
-		hits.append(ids[0])
-		var args := {"game": _ball_game, "target": String(ids[0])}
+		# The targets in turn by id (the first press the first target), so the bots see the goals'
+		# lights change too (#1753).
+		var target := ids[hits.size() % ids.size()]
+		hits.append(target)
+		var args := {"game": _ball_game, "target": String(target)}
 		_scripted.append(_scripted_report(Intents.TARGET_HIT, args))
 
 
@@ -98,7 +104,8 @@ func reports() -> Array[MatchCommand]:
 		at += STEP_BY
 		if at.x > LAST_X:
 			at.x = FIRST_AT.x
-		found.append(_scripted_report(Intents.BALL_MOVED, {"game": _ball_game, "position": at}))
+		var moved := {"game": _ball_game, "ball": BALL, "position": at}
+		found.append(_scripted_report(Intents.BALL_MOVED, moved))
 	return found
 
 

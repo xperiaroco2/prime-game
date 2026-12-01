@@ -2,7 +2,8 @@ class_name ClientPinball
 extends RefCounted
 ## The lobby's pinball as the own client knows it (#1398; ARCHITECTURE §9.5.28), folded from its
 ## public PinballState alone: ClientModel.fold hands it every event and it keeps the machine's. The
-## game (who sits, the flippers, the ball, the score, the balls left) is a match fact that
+## game (who sits, the flippers, the balls, the score, the balls left, the goals' lights) is a match
+## fact that
 ## clear_match forgets; the best score and its owner's name are the lobby's, kept until the client
 ## leaves it (the host keeps them in MatchState.session_part_state and tells them again after
 ## ResetMatch). Nothing is predicted: a view (#1400) draws these.
@@ -16,14 +17,24 @@ var right := false
 var in_play := false
 var score := 0
 var balls_left := 0
+## The goals (#1753, PinballRules on the host): a bit per top lane lit and per drop down (the
+## rules' order), the skill shot's blinking lane or -1, the dock lit, the bonus multiplier, the ball
+## save on, the multiball on, the last ball's end-of-ball bonus.
+var lanes := 0
+var skill_lane := -1
+var drops := 0
+var dock_lit := false
+var multiplier := 1
+var saving := false
+var multiball := false
+var bonus := 0
 ## The lobby's best score and its owner's name ("" while nobody has played).
 var best := 0
 var best_name := ""
-## The ball on the table as the newest snapshot shows it (#1399): whether one is there, its
-## table-local place (Intents.BALL_MOVED on the host) and the host tick of that snapshot. A snapshot
-## without a ball takes it away. #1400 draws it, interpolated.
-var ball_shown := false
-var ball := Vector3.ZERO
+## The balls on the table as the newest snapshot shows them (#1399, #1753): the table's ball id ->
+## its table-local place (Intents.BALL_MOVED on the host), and the host tick of that snapshot. A
+## snapshot without a ball takes them away. #1400 draws them, interpolated.
+var balls: Dictionary[int, Vector3] = {}
 var ball_tick := 0
 
 
@@ -38,16 +49,27 @@ func fold(event_name: StringName, fields: Dictionary) -> void:
 	in_play = fields["in_play"]
 	score = fields["score"]
 	balls_left = fields["balls_left"]
+	lanes = fields["lanes"]
+	skill_lane = fields["skill_lane"]
+	drops = fields["drops"]
+	dock_lit = fields["dock_lit"]
+	multiplier = fields["multiplier"]
+	saving = fields["saving"]
+	multiball = fields["multiball"]
+	bonus = fields["bonus"]
 	best = fields["best"]
 	best_name = fields["best_name"]
 
 
-## Folds the ball of one snapshot newer than the last folded (ClientModel.fold_snapshot checks the
-## tick): its `ball`, or none when the key is absent.
+## Folds the balls of one snapshot newer than the last folded (ClientModel.fold_snapshot checks the
+## tick): its `balls`, or none when the key is absent.
 func fold_snapshot(fields: Dictionary) -> void:
 	ball_tick = fields["tick"]
-	ball_shown = fields.has("ball")
-	ball = fields["ball"] if ball_shown else Vector3.ZERO
+	balls.clear()
+	for entry: Variant in fields.get("balls", []):
+		var ball := entry as Dictionary
+		if ball != null and ball.get("at") is Vector3 and ball.get("ball") is int:
+			balls[ball["ball"] as int] = ball["at"]
 
 
 ## The game's serial (`game`) for a client/ reader: the boundary guard (client_boundary_test, E18)
@@ -56,7 +78,7 @@ func game_serial() -> int:
 	return game
 
 
-## Forgets the game and the ball, not the best (ClientModel.clear_match: LoadMatch, entering the
+## Forgets the game and the balls, not the best (ClientModel.clear_match: LoadMatch, entering the
 ## lobby).
 func clear_match() -> void:
 	game = 0
@@ -66,6 +88,13 @@ func clear_match() -> void:
 	in_play = false
 	score = 0
 	balls_left = 0
-	ball_shown = false
-	ball = Vector3.ZERO
+	lanes = 0
+	skill_lane = -1
+	drops = 0
+	dock_lit = false
+	multiplier = 1
+	saving = false
+	multiball = false
+	bonus = 0
+	balls.clear()
 	ball_tick = 0

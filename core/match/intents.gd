@@ -145,16 +145,18 @@ const PEER_LEFT := &"PeerLeft"
 const BODY_MOVED := &"BodyMoved"
 ## The pinball table's reports (#1398, #1399; ARCHITECTURE §7.1.22): the host's table physics
 ## (server/) reports a ball put on the table, a target hit (`target`, a PinballTarget's id) and a
-## ball lost, each naming the game it belongs to (`game`, PinballState's serial). Queued like
+## ball lost, each naming the game it belongs to (`game`, PinballState's serial), a launch and a
+## loss and (from the table, #1753) a hit also the ball (`ball`, the table's id per game, up to two
+## at once; a hit's may be absent: it counts for the game). Queued like
 ## BodyMoved, taken in every phase (Pinball.report) and kept in the command log, so a replay counts
 ## the same score with no physics. No message type carries one: no peer sends one.
 const BALL_LAUNCHED := &"BallLaunched"
 const TARGET_HIT := &"TargetHit"
 const BALL_LOST := &"BallLost"
-## The ball's place while it is on the table (#1399), {"game", "position"}: table-local metres, the
-## origin at the table scene's root (the view puts the table on the machine). One per step-4 batch
-## while a ball lives, after the table's other reports; it changes no PinballState: Pinball keeps it
-## for the snapshot's ball (§5), public.
+## A ball's place while it is on the table (#1399, #1753), {"game", "ball", "position"}:
+## table-local metres, the origin at the table scene's root (the view puts the table on the
+## machine). One per ball per step-4 batch while it lives, after the table's other reports; it
+## changes no PinballState: Pinball keeps it for the snapshot's balls (§5), public.
 const BALL_MOVED := &"BallMoved"
 const TABLE_REPORTS: Array[StringName] = [BALL_LAUNCHED, TARGET_HIT, BALL_LOST, BALL_MOVED]
 ## Forces a role on `peer` for the deals that follow, {"role": id}; an empty id clears it. server/
@@ -220,8 +222,8 @@ const FIELDS: Dictionary[StringName, Dictionary] = {
 	BODY_MOVED: {"epoch": TYPE_INT, "position": TYPE_VECTOR3, "velocity": TYPE_VECTOR3},
 	FLIPPERS: {"left": TYPE_BOOL, "right": TYPE_BOOL},
 	WHEEL_POSE: {"legs": TYPE_INT, "arms": TYPE_INT},
-	BALL_LAUNCHED: {"game": TYPE_INT},
-	TARGET_HIT: {"game": TYPE_INT, "target": TYPE_STRING},
-	BALL_LOST: {"game": TYPE_INT},
-	BALL_MOVED: {"game": TYPE_INT, "position": TYPE_VECTOR3},
+	BALL_LAUNCHED: {"game": TYPE_INT, "ball": TYPE_INT},
+	TARGET_HIT: {"game": TYPE_INT, "target": TYPE_STRING, "ball": TYPE_INT},
+	BALL_LOST: {"game": TYPE_INT, "ball": TYPE_INT},
+	BALL_MOVED: {"game": TYPE_INT, "ball": TYPE_INT, "position": TYPE_VECTOR3},
 }
