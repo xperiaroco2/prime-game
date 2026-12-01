@@ -2850,7 +2850,7 @@ with `SnapshotBuffer`'s poses. What the build pinned:
   Any life change clears a pending jump. `RemotePlayerBody` hides its meshes and turns its shape off while its player
   is downed (its ragdoll stands in), wears a pulsing white shell while its avatar has the `invulnerable` flag, hides
   its meshes while watched from its eyes (`set_watched`), and knows its `peer`. `LifeLooks` holds D8's greybox
-  looks (the capsule, a body's dark cross, the shell).
+  looks (the capsule, the shell; a body is no longer marked, #1739).
 - `client/world/`: `BodyViews` (`Bodies` under `World`, -70) draws a body per `ClientModel.bodies` entry, the own
   one included. `SnapshotBuffer` keeps a unit facing for a huge but finite relayed one (scaled by its largest
   component before normalising; `unit_or()`), which `look_angles` shares.
@@ -2917,8 +2917,9 @@ with `SnapshotBuffer`'s poses. What the build pinned:
   higher than that eye height above the floor below (none found: no clamp) nor than `CEILING_MARGIN_M` under the
   ceiling, for the own camera and a spectator's over a knocked-down target. The raise hint's ray maps a hit ragdoll to
   its peer and measures the reach to `held_point()`. At a death `BodyViews` takes the ragdoll (`release_ragdoll`, the
-  same step), greys it, puts it on no layer (no ray stops at a body) and draws `LifeLooks.cross` over the body's
-  point; a body this client never saw knocked down gets a fresh ragdoll lying at rest along -Z. A revive drops the
+  same step) and puts it on no layer (no ray stops at a body); nothing is drawn on it, no grey and no cross: it
+  looks as a limp player does (#1739, KD7 (a) amended); a body this client never saw knocked down gets a fresh
+  ragdoll lying at rest along -Z, in its player's roster colour. A revive drops the
   ragdoll and the controller stands at the host's point. With the character (#522, §4.7.53) the same view holds the
   skeleton's `PhysicalBone3D`s instead of the capsule.
   Tests: `tests/integration/client/player/ragdoll_view_test.gd`, `tests/integration/client/world/avatar_views_test.gd`,
@@ -4961,7 +4962,7 @@ the engineer's choice on PR #745 until the UI track's player-colour list (asked 
 array, `BodyColours.HEXES`. `AvatarViews` paints each remote body every physics frame through
 `RemotePlayerBody.set_colour`, which only recolours the capsule's own material on a change (no mesh per frame; a
 colour set before the body is ready waits for its rules). Each ragdoll, the own one included, wears its player's colour (`RagdollView.set_colour`, 728d); a dead
-body's is `LifeLooks.BODY_COLOUR`, grey. No picker
+body keeps it (#1739: no grey), a fresh one taking it from the roster. No picker
 in the Esc menu (GDD §3: the look is not in the Esc suit menu). The mirror's colour menu (#1394, §7.1.24) sends
 `SetProfile`: `MirrorMenu` (`client/ui/mirror_menu.gd`), the plainest placeholder (provisional, #1395: the colour is
 M8's only choice, so no tabs), a `ToyPanelMenu` at the right with one `ToyRosterDot` swatch per `BodyColours` index and no text (the
@@ -5120,7 +5121,7 @@ pick of 2026-11-23, confirmed 2026-11-24); `assets/characters/slice_m1/` before 
   jog plays about 2.4 times the table's rate, nothing slides; the footsteps time its contacts by the same factor
   (`WorldSounds._cycle_of`). Its look
   (the client's port `alien_look/alien_dress.gd`: the static skin's `ShaderMaterial`s, its own per rig) takes the body colour through the
-  look (`AlienStatic.set_skin`; white puts back its own skin; a dead body grey). The first-person hands are not the
+  look (`AlienStatic.set_skin`; white puts back its own skin; a dead body keeps it, #1739). The first-person hands are not the
   character (§4.7.69). Not built: the cast (heads, hair, faces, art#42) and which parts take the
 body colour (a follow-up of #522), and a mirror or shadow of the own living player.
 - `client/player/AvatarClips` (pure, `RefCounted`): the drawn state in, the clip out. The state is what the client may
@@ -5192,9 +5193,8 @@ body colour (a follow-up of #522), and a mirror or shadow of the own living play
   A `shot` close-up: `client/dev/sockets_preview.tscn` (needs the LFS art). A tint multiplies each surface's own (a look's skin through the look)
   albedo: the body colour of #551 (§4.7.50) stays on the character. A character that names its skin (a material
   ending in `_static_skin` or `_body_skin`, the art's names) takes the player's colour on the skin alone, its clothes
-  keeping the art's colours (#1737, the engineer's "No, the skin only", art#199); `set_tint(colour, whole)` with
-  `whole` (the dead body's grey) still multiplies every surface, the clothes too. One that names none (slice_m1)
-  multiplies every surface.
+  keeping the art's colours (#1737, the engineer's "No, the skin only", art#199), a dead body's as a living one's
+  (#1739). One that names none (slice_m1) multiplies every surface.
 - `client/player/character/HeadLook` (#1334): a `SkeletonModifier3D` on the living rig's skeleton (`make(set,
   true)`, only with the `Neck` and `Head` bones; a ragdoll's and a picture's rig have none) that turns `Neck` and
   `Head` (the Neck half the aim, a placeholder; the Head, which inherits it, the rest of the whole turn, so yaw and
@@ -5247,8 +5247,7 @@ body colour (a follow-up of #522), and a mirror or shadow of the own living play
   joints; past `SNAP_M` from where the pelvis belongs (the lying centre raised by the standing pelvis height as much
   as it stands, so a standing pose is never snapped into the floor) every bone moves by one offset. The bones take
   the capsule's low `FRICTION`, not the data's, so the floor does not hold a body off the point. `lie_at_rest` lays the rig on its back along the yaw's
-  axis with its pelvis on the lying centre; `make_dead` greys the tint on every surface (`whole`, repainted even
-  when set up grey: `BodyViews`' fresh body) and puts every bone on no layer; the handover
+  axis with its pelvis on the lying centre; `make_dead` keeps its colours (#1739) and puts every bone on no layer; the handover
   to `BodyViews` keeps it simulating, and `BodyViews.character` (set by `Game` with `AvatarViews.character`) dresses
   a fresh body. The living rig has no physical bones. The export ships the data and the look's JSON
   (`include_filter="*.ragdoll.json, *_look.json"`, #1693; `character_set_test` checks every profile's files
@@ -5278,7 +5277,7 @@ body colour (a follow-up of #522), and a mirror or shadow of the own living play
   player's ragdoll is the skeleton), `tests/integration/client/player/ragdoll_view_character_test.gd` (the anchor, the
   bones' layers, the fall to rest over the point, the snap, lying at rest, off a ledge, a lifted point: the vertical
   term seen failing with a horizontal-only pull; dead on no layer; `of_collider`; the handover),
-  `tests/integration/client/world/body_views_test.gd` (a fresh body's grey skeleton) and
+  `tests/integration/client/world/body_views_test.gd` (a fresh body's skeleton in its player's colour, unmarked, #1739) and
   `tests/integration/client/life/life_raise_ragdoll_network_test.gd` (a hit bone names its peer: seen failing on the
   old collider cast).
 
@@ -7634,8 +7633,8 @@ no `core/` change; the stand-in test now measures no sink and no `Correction`.
   world layer only, and never read by the raise hint's reach, the camera, the ears or `SightHider`. `DownedCamera`'s
   pivot, for the own player and for a spectator of a knocked-down target, stays above the body as today and follows
   it (KD6), rises no higher than the standing eye height above the floor below the body and stops below a ceiling
-  right above it (KE8). A dead body keeps the ragdoll's pose, greyed, with the cross, and a raised player gets up at
-  once (KD7), crouched until the standing capsule fits (KD11; the crouch's controller, §7.1.17, KE6).
+  right above it (KE8). A dead body keeps the ragdoll's pose and looks like any limp player (no grey, no mark:
+  #1739, the engineer's word amending KD7 (a)), and a raised player gets up at once (KD7), crouched until the standing capsule fits (KD11; the crouch's controller, §7.1.17, KE6).
 - **Numbers.** The launch speeds, the rest speed and time and the longest motion are placeholders the agents set,
   marked "not a decision" (KD9 (b)), each with bounds in its data; the gravity, mass, friction and bounce are the
   physics engine's. The base mode's: 0.1 m/s for 0.5 s, 8 s at the longest; the knife's launch 4 m/s away and

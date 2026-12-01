@@ -26,8 +26,8 @@ extends Node3D
 ## physics space until the end of the physics frame (4.7.2), and the local player's push search runs
 ## later in that frame (#242). A ragdoll goes the same way once its player is no longer knocked down
 ## (a revive stands the avatar up at once, KD7 (a)), except at a death with a body: it is parked for
-## BodyViews (-70) to take in the same physics frame (release_ragdoll()), which greys it where it
-## lies; one not taken by the next frame goes.
+## BodyViews (-70) to take in the same physics frame (release_ragdoll()), which keeps it where it
+## lies, unmarked (#1739); one not taken by the next frame goes.
 ##
 ## With a `character` (#522, §4.7.53) every body wears the animated rig: each physics frame it plays
 ## AvatarClips' plan of what is drawn (the drawn move since the last frame, a placement's jump

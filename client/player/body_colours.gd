@@ -4,8 +4,8 @@ extends RefCounted
 ## standing or lying downed. The ten are the delivery circles' ten colours (the palette of the
 ## circle StationKind in content/tasks/colour_delivery.tres, in its order; a test pins them), the
 ## engineer's choice for now (PR #745, comment 6098097836). The UI track is asked for a
-## player-colour list on #150 (comment 6098103407); its ten replace HEXES later. A dead body stays
-## LifeLooks.BODY_COLOUR, grey.
+## player-colour list on #150 (comment 6098103407); its ten replace HEXES later. A dead body keeps
+## its player's colour (#1739).
 
 ## Each index's colour as a hex string: red, orange, yellow, green, cyan, blue, purple, pink,
 ## brown, white.

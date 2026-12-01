@@ -1,7 +1,7 @@
 extends Node3D
 ## A preview of the life looks for `tools\run.cmd shot` (the M4 ADR's §6 and D8): from the left, a
 ## living player, a knocked-down one as its ragdoll at rest in its colour (RagdollView, KE7), a body
-## (that ragdoll greyed, with a dark cross, KD7 (a)) and an invulnerable player in its white shell,
+## (that ragdoll dead, unmarked in its colour, #1739) and an invulnerable player in its white shell,
 ## on a floor; the LifeScreen (#497) of a downed player
 ## being raised over them, or (`raised` off, life_give_up_preview.tscn) of a downed player holding
 ## the give-up key, named by the key bound now (#211). Dev only: nothing here reaches the game.
@@ -21,11 +21,8 @@ func _ready() -> void:
 	var standing := _add_player(rules, Vector3(-3.0, 0.0, 0.0))
 	standing.set_downed(false)
 	_add_ragdoll(rules, Vector3(-1.0, 0.0, 0.0), LifeLooks.PLAYER_COLOUR)
-	var body := _add_ragdoll(rules, Vector3(1.0, 0.0, 0.0), LifeLooks.BODY_COLOUR)
+	var body := _add_ragdoll(rules, Vector3(1.0, 0.0, 0.0), BodyColours.of(4))
 	body.make_dead(Vector3(1.0, 0.0, 0.0))
-	var cross := LifeLooks.cross(rules)
-	cross.position = Vector3(1.0, 0.0, 0.0)
-	add_child(cross)
 	var shielded := _add_player(rules, Vector3(3.0, 0.0, 0.0))
 	shielded.set_invulnerable(true)
 	shielded.set_process(false)

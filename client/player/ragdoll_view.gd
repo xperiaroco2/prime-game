@@ -205,18 +205,16 @@ func sight_point() -> Vector3:
 	return lying_centre()
 
 
-## Paints the capsule `tint` (the player's body colour, BodyColours); a dead one stays grey.
+## Paints the capsule `tint` (the player's body colour, BodyColours); a dead one keeps its own.
 func set_colour(tint: Color) -> void:
 	if _dead:
 		return
 	_paint(tint)
 
 
-## The death (KD7 (a)): it keeps its pose, greyed, held still at the body's `point`, on no layer, so
-## no ray (the raise, the items) stops at a body; BodyViews draws the cross over it.
+## The death (KD7 (a)): it keeps its pose and its colours (#1739: no grey), held still at the
+## body's `point`, on no layer, so no ray (the raise, the items) stops at a body.
 func make_dead(point: Vector3) -> void:
-	# The grey on every surface, the clothes too, as before (#1737 left the dead body's look).
-	_paint(LifeLooks.BODY_COLOUR, true)
 	_dead = true
 	collision_layer = 0
 	for bone: PhysicalBone3D in _bones:
@@ -405,10 +403,10 @@ func _pull_rig(delta: float) -> void:
 	global_transform = pelvis_state.transform
 
 
-func _paint(tint: Color, whole := false) -> void:
+func _paint(tint: Color) -> void:
 	if _rig != null:
-		if _rig.tint() != tint or whole:
-			_rig.set_tint(tint, whole)
+		if _rig.tint() != tint:
+			_rig.set_tint(tint)
 		return
 	var material := (_mesh.mesh as CapsuleMesh).material as StandardMaterial3D
 	if material.albedo_color != tint:
