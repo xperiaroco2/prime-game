@@ -33,6 +33,9 @@ Commands use the PowerShell form `tools\run.cmd`; in Git Bash `tools/run.sh`.
    - "uncommitted changes": ask whether they belong to this card (`--include`) or go into a WIP commit on their
      branch; never discard, never `git stash`.
    - "no area label": ask which area and rerun with `--area <x>`.
+   - "checked out in the worktree <path>": the card was started before; enter that worktree (EnterWorktree).
+   - "another Claude session is working on this checkout": say which, and ask the engineer or the director to
+     finish or close it; `--here` only when told it is idle.
    - Unsure: `start <n> --dry-run` only fetches and says what it would do.
 5. **The path** (§7.1): research → concepts scored by a fresh-context critic → blueprint → build → finish, with a
    video or shots. A pure code card skips the concepts. Say which steps this card takes.

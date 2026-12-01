@@ -54,7 +54,7 @@ EXTERNAL_RE = re.compile(r"^(?:[A-Za-z][A-Za-z0-9+.-]*:|#)")
 BODY_PATH_RE = re.compile(r"`((?:docs|\.claude)/[^`<>*\s]+)`")
 FALSE = ("false", "no", "off", "0")
 TRUE = ("true", "yes", "on", "1")
-SKIP = {".git", ".godot", "addons", "tools/out", "docs/history", ".claude/worktrees"}
+SKIP = {".git", ".godot", "addons", "tools/out", ".claude/worktrees"}
 OVER_BUDGET_FIX = (
     "Scope a rule to paths:, move it into a skill, or retire it; the intervention entry says which "
     "(docs/AGENT_WORKFLOW.md §3)."
@@ -288,9 +288,8 @@ def skill_override_problems(root: Path, report: Report) -> list[str]:
     overrides = settings.get("skillOverrides", {})
     if not isinstance(overrides, dict):
         return [*problems, f"{where}: skillOverrides must be an object of skill name to value"]
-    skills_dir, workflows_dir = root / ".claude" / "skills", root / ".claude" / "workflows"
+    skills_dir = root / ".claude" / "skills"
     ours = {p.name for p in skills_dir.iterdir() if p.is_dir()} if skills_dir.is_dir() else set()
-    ours |= {p.stem for p in workflows_dir.glob("*.js")} if workflows_dir.is_dir() else set()
     hidden = 0
     for name, value in sorted(overrides.items()):
         if value not in SKILL_OVERRIDE_VALUES:

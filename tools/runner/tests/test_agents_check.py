@@ -432,15 +432,5 @@ class NoListJudgeTest(unittest.TestCase):
         self.assertEqual(judge({"claude-opus-5-5"}, agent_type="workflow-subagent"), "FAIL")
 
 
-def git(where: Path, *args: str) -> str:
-    res = subprocess.run(
-        ["git", *args], cwd=where, capture_output=True, text=True, encoding="utf-8", timeout=120,
-        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-    )  # fmt: skip
-    if res.returncode != 0:
-        raise AssertionError(f"git {' '.join(args)} failed: {res.stderr}")
-    return res.stdout.strip()
-
-
 if __name__ == "__main__":
     unittest.main()

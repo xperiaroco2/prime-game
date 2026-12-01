@@ -58,7 +58,7 @@ second row of the docs' table applies. The `anthropic-skills` plugin comes from 
    below).
 2. Our nine skills, our two workflows and two bundled skills our instructions send the model to stay listed:
    `workflow-authoring` (a manager loads it to write a workflow script; since #557 a task agent reads
-   `docs/workflow-scripts.md` instead) and `code-review` (finish-task step 2 and AGENT_WORKFLOW §4.2 route a
+   notes in the repo instead, retired with the workflows on 2026-12-01) and `code-review` (finish-task step 2 and AGENT_WORKFLOW §4.2 route a
    docs-only or content-data diff to it; the PR's review kept it). `disableBundledSkills` stays unset. The
    instruction lint (`lint`, so `verify`) fails an entry that hides one of them, a value outside the four, and
    `disableBundledSkills: true`.

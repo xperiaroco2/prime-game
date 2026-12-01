@@ -1637,7 +1637,7 @@ def _verify(run_lane: RunLane, full: bool, fail_fast: bool, watch: Watch, part: 
         )
     if slept is not None:
         block.append(f"  stopped early: {suspend.message(slept)} while verify ran; {len(not_run)} steps not run; "
-                     "keep the machine awake and run verify again")  # fmt: skip
+                     "keep the machine awake (docs/AGENT_WORKFLOW.md §7.2) and run verify again")  # fmt: skip
     if walls:
         workers = f", selftest on {selftest_workers()} worker processes" if full else ""
         block.append("  lanes: " + ", ".join(f"{lane} {walls[lane]:.1f}s" for lane in lanes if lane in walls)

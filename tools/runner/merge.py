@@ -39,9 +39,9 @@ check (its base is gone from origin).
 removes the worktree. For what no symbol match sees (behaviour, test expectations).
 
 `merge <pr> --base main [--dry-run]` (#300, docs/AGENT_WORKFLOW.md §10):
-the engineer's manager merges a PR into `main` through GitHub when a deterministic gate passes. The gate collects
+the director merges a PR into `main`, on the engineer's word, through GitHub when a deterministic gate passes. The gate collects
 every refusal (a dry run prints them all): not open into `main`; a draft; not authored by the engineer's account, or
-gh not running as it (the designer's PRs go to the engineer); CI not green on its head; GitHub's `mergeable`
+gh not running as it; CI not green on its head; GitHub's `mergeable`
 CONFLICTING; `origin/<head>` not at the PR's head; `origin/main` not in the head (behind: CI did not test the tree that
 lands) unless no path it changes since its fork is one `main` changed since then and GitHub reports it MERGEABLE (#632:
 it merges and CI runs on `main` after the merge; else the overlapping paths are named); the exceptions in the paths
@@ -58,7 +58,7 @@ Then `origin/main` is read again (`git ls-remote`; moved: refused), `gh pr merge
 <oid>` runs as the runner's subprocess (a typed `gh pr merge` stays denied), and one `wave:` line names the merge
 commit. A real merge refuses a task checkout; `--dry-run` merges nothing and runs anywhere.
 
-`merge <pr> --base release/<x>`: a milestone manager's merge of a task PR into its release branch
+`merge <pr> --base release/<x>`: a merge of a PR into a release branch
 (the stage branches of the retired process; no local verify since #622, as #605's answer: tests run on
 CI only). It refuses any other base and a task checkout (a `.claude/worktrees/<n>` worktree or a task branch, here or
 in the current folder); fetches only when a human already merged the PR; requires a ready, open PR into that base with
@@ -1153,7 +1153,7 @@ def check_group(base: str, prs: list[PullRequest], sides: Sides | None = None) -
 
 # --- across bases (#207) ----------------------------------------------------------------------------------------------
 
-# The files every track may change (AGENT_WORKFLOW §7.1 "Parallel tracks"): a milestone takes `main` in at its next
+# The files every line of work may change (shared tooling and docs): a milestone takes `main` in at its next
 # wave boundary (`merge --sync-main`), so a PR into `main` and one into `release/m<k>` that both change shared files
 # (the same one, or one that uses what the other changes: #231) meet there although merge-check never paired them
 # within one base.
@@ -1841,7 +1841,7 @@ def gate_notes(pr: PullRequest) -> list[str]:
             if row.conflicts or row.overlaps:
                 notes.append(
                     f"merge-check: {row.check}: {'; '.join(c for c in row.cells() if c != 'clean')}: after this "
-                    f"merge {other.label} is behind main and needs pr-rebase (a plain publish would stay red)"
+                    f"merge {other.label} is behind main and needs a rebase with its conflict resolved (a plain publish would stay red)"
                 )
         for a, b in cross_pairs([pr], present):
             other = b if a.number == pr.number else a
@@ -1851,7 +1851,7 @@ def gate_notes(pr: PullRequest) -> list[str]:
                 if row.conflicts or row.overlaps:
                     notes.append(
                         f"merge-check across bases: {row.check}: {'; '.join(c for c in row.cells() if c != 'clean')}:"
-                        f" after this merge, merge --sync-main --base {root_base(other, by_head)}, then pr-rebase "
+                        f" after this merge, merge --sync-main --base {root_base(other, by_head)}, then rebase "
                         f"{other.label} before it merges"
                     )
     except Failure as exc:
@@ -1899,7 +1899,7 @@ def behind_reason(pr: PullRequest, base: str, tip: str, mergeable: str) -> str:
         return ""
     return (
         f"behind {base} ({REMOTE}/{base} {tip[:10]} is not in its head, so CI did not test the tree that would land)"
-        f" and {why}: rebase it with publish (pr-rebase for a semantic conflict) and wait for its CI"
+        f" and {why}: rebase it with publish (a semantic conflict: resolve it in the rebase) and wait for its CI"
     )
 
 

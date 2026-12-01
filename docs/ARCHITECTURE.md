@@ -5802,8 +5802,8 @@ bound to this machine answers nobody, a Game not in the ship opens no socket). P
 - **Per entity for snapshots.** Every tick `core/` builds each peer's snapshot from visibility rules per entity. A living
   or downed player's avatar reaches every player of the match, the dead outside a hall included, whose spectate camera is
   built from it (§4.7): position, velocity, facing, the flags `downed`, `invulnerable`, `crouched` (any phase, §7.1.17),
-  `sneaking`, `posed` (§7.1.19: only a living player) and `limp` (§7.1.21: only a living player lying limp), the last
-  two only for a living player and never together (§9.5.24); the number `drunk` (§7.1.20: public body state, the same for
+  `sneaking` (only a living player that is not crouched, §9.5.24), `posed` (§7.1.19: only a living player) and `limp`
+  (§7.1.21: only a living player lying limp); the number `drunk` (§7.1.20: public body state, the same for
   every peer; the own client reads its own in `SelfStatus`); the byte `wheel_pose` (§7.1.23: the pose wheel's pose, only
   a living player that is not limp); hand and belt items. A dead player has no avatar for anyone outside the dead's hall,
   so no snapshot outside it holds one, and a dead viewer in the hall gets the avatars of the others in the hall and

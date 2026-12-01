@@ -438,7 +438,7 @@ def build_parser() -> argparse.ArgumentParser:
         "merge",
         help="merge a PR into release/<x> or main through GitHub when its gate passes (CI green on an up-to-date head), "
         "or main into release/<x> (--sync-main, push by hash); no local verify",
-        description="A manager's merge (docs/AGENT_WORKFLOW.md §7.1). --base release/<x>: the PR merged "
+        description="The director's merge, on the engineer's word (docs/AGENT_WORKFLOW.md §10). --base release/<x>: the PR merged "
         "through GitHub when CI is green on a head that contains the branch; with --sync-main, origin/main merged "
         "into it and pushed by hash. --base main: the PR merged through GitHub when its gate passes. No local verify: "
         "CI tests the merged tree (it runs on pushes to release/**).",

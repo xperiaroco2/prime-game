@@ -63,7 +63,7 @@ Known shell failures on this machine (root `CLAUDE.md`, Shell, keeps the rules t
   the rest. `test_cli_help.py` fails a name missing on either side.
 - **Docs by section:** `tools\run.cmd section <doc>` prints the outline (§, title, lines, tokens), `section <doc> <§>...`
   those sections; `section <file.py|.gd|.js> [symbol]` outlines code. § numbers are stable: a section is never
-  renumbered or moved, since code and issues cite them. `lint` fails a duplicate §, an unnumbered heading under a
+  renumbered or moved, since code and issues cite them; a deleted section's number may later hold new content. `lint` fails a duplicate §, an unnumbered heading under a
   numbered one in ARCHITECTURE or AGENT_WORKFLOW, and a § reference to those two that resolves to nothing
   (`tools/runner/refs.py`). Read an ADR by section too, and each section once per context.
 - **Memory:** auto memory is personal and never holds shared rules or task state (`docs/HUMAN_SESSIONS.md`, Memory).
@@ -82,7 +82,9 @@ Known shell failures on this machine (root `CLAUDE.md`, Shell, keeps the rules t
    discards. Stacked on an open PR: `--base <parent>` (recorded in `branch.<task>.primeBase`, where `publish` finds
    it). `--dry-run` only fetches. After the merge, `tools\run.cmd worktree-done 42` from `<main>` removes the worktree
    and its `user://` folder (§11.18) once no live session sits in it (`--pushed` for a never-merged spike).
-5. Restate the goal, acceptance criteria, plan, verification and risks. Non-trivial work: plan mode first.
+5. Restate the goal, acceptance criteria, plan, verification and risks. In a card session the approved card and its
+   blueprint (§7.1 step 4) stand for a plan approval; a session the engineer opens himself uses plan mode first for
+   non-trivial work.
 
 ### 4.2 Finish: "finish" / `/finish-task` (the definition of done)
 1. `tools\run.cmd verify --changed` in the background with `wait <log>` (§11.17); paste the tail; red → stop and
@@ -216,6 +218,9 @@ taste.
 - **Every reply** ends with "Працює зараз:" (each session, what it does, a link) and "Чекає на вас:" (numbered,
   concrete), or "Зараз нічого не працює" and what restarts it. Every status comes from a page or note it has just
   read; what it has not checked it calls unknown.
+- **Night work:** before the engineer leaves the PC working, the director calls `request_keep_awake` (until the
+  session is idle) and asks him to keep the laptop on mains power with the lid open and sleep set to never; a
+  verify that saw the machine sleep says so and is run again.
 - **Context:** at about 60% of its window, or at the end of his day, it posts "Handover to a fresh director" on #507
   (the sessions, the next cards, his list, the choices taken by recommendation) and clears itself; after the clear it
   reads that comment first.
@@ -251,9 +256,10 @@ this project's transcripts through the rules and the guard of both trees.
   the guard by where they act (§8.2).
 - **Deny:** force pushes; any push to `main` (a bare `git push`, `git push [-u] origin` with no branch, any push naming
   `HEAD`: always push an explicit branch); `--no-verify`, remote deletes, `--prune`, `--mirror`, `--all`; `git config`
-  on `hooksPath`; `gh pr merge` and `mcp__ccd_pr__set_auto_merge`; `gh repo delete`; token-printing `gh auth`. A deny
+  on `hooksPath` or `--unset`, `--upload-pack`, `--output`; `gh pr merge` and `mcp__ccd_pr__set_auto_merge`; `gh repo delete`; token-printing `gh auth`. A deny
   matches reads too: read the hooks path with `git rev-parse --git-path hooks`, the merge help with `gh help pr
-  merge`; a commit message containing `push` goes in a file (`-F`).
+  merge`; each `git push` deny has `git -C * push` and `git -c * push` twins, so a commit message containing `push` goes in a
+  file (`-F`).
 - Godot, Python and gdtoolkit run without a prompt only through the runner. `GH_PROMPT_DISABLED=1` is set.
 
 ### 8.2 The thin guard
@@ -585,7 +591,7 @@ Not needed: the bots and `playcheck` cover it ([ADR](decisions/2026-09-29-no-god
 from `check`, the API dump `doctor` writes to `tools/out/godot-api/4.7.2/`, and `docs.godotengine.org/en/4.7/`.
 
 ### 11.23 `inbox [--since T] [--repo OWNER/NAME ...]`
-The director's GitHub digest, read-only (default: the last 72 hours of the game, UI and art repos): open PRs'
+The director's GitHub digest, read-only (default: the last 72 hours of the game repo and its siblings): open PRs'
 "Needs the engineer" items without "Answered:", the gate's exceptions of each ready PR into `main`, and the "For you:"
 blocks of each thread's latest comment. A source that fails prints "Unavailable: <error>" and exits 1.
 
