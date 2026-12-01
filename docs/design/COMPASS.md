@@ -94,6 +94,6 @@ added at any time (small moments, easter eggs) waits.
 ## 6. Where things are
 - Decided: [GDD](../GDD.md), [m8-match.md](m8-match.md); the M8 issues #1031 (story and roles), #1032 (respawn),
   #1033 (tasks), #1035 (the map), #1040 (points and weapons).
-- Ideas and research: the rounds of 2026-10-15 stay here as the archive, [ideas/](ideas/README.md) and
-  [research/](research/README.md).
+- Ideas and research: done inside each card's session (`docs/AGENT_WORKFLOW.md` §7.1); the rounds of 2026-10-15 are
+  in git history (deleted 2026-12-01, #1755).
 - The design plan: #1095.

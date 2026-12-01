@@ -655,7 +655,7 @@ the expert knows every fix by heart.
   one's out!" when it is the front right).
 
 ### The Wi-Fi (2026-10-20)
-The engineer's library cipher of 2026-10-15 (`design/ideas/2026-10-15-brainstorm-2.md`), made the party's Wi-Fi
+The engineer's library cipher of 2026-10-15, made the party's Wi-Fi
 ([#1033 c6289149236](https://github.com/xperiaroco2/prime-game/issues/1033#issuecomment-6289149236) to
 [c6289345766](https://github.com/xperiaroco2/prime-game/issues/1033#issuecomment-6289345766)).
 - The guests demand Wi-Fi. The lord's router is paranoid: it writes passwords only in alien glyphs and changes the
