@@ -5316,7 +5316,8 @@ the lobby's spawn, not an Esc menu page (the Esc menu has no Lobby entry, §4.7.
   `ConsoleScreen` stand-in hidden) over the greybox box collider (1.2 x 1.6 x 0.3 m), with a `Screen` Marker3D in
   `match_console_screen` (the screen's centre, facing +Z) at the art screen's face (z 0.162). It stands in `lobby.tscn`
   4.5 m in front of the spawn row's first markers, facing them (the first players, the host and the player alone in the
-  own ship, start there); every spawn keeps 4 m clear (`lobby_view_test.gd`).
+  own ship, start there); every spawn keeps 4 m clear (`lobby_view_test.gd`; not of the invisible `ShipBlock`,
+  whose stern stands 2 m before the middle spawns, #1751).
 - **The screen** (`ConsoleScreen`, `client/ui/console_screen.gd`): `Console` (ToyPanelDialog, 960 x 540) > `V` >
   `Top` (`Title` ToyTitleMachine `console.title`; the host's `HostNote` `esc.lobby.you_host`, 420 px; others'
   `HostOnly`: the lock and `esc.lobby.host_only` with the host's name, 378 px), `Rows` (ToyColumnFour: a 72 px

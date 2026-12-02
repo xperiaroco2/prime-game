@@ -65,8 +65,18 @@ func test_the_lobby_the_client_loads_is_lit() -> void:
 
 ## From each lobby spawn at the standing eye, in each heading, the host's world (the colliders
 ## the player walks among) is clear for OPEN_M: no wall or block right in front of the camera.
+## Not the invisible `ShipBlock` (#1751, the engineer's yes:
+## https://github.com/xperiaroco2/prime-game/issues/1751#issuecomment-7352390827): it ends the hall
+## at the docked ship's outline, whose stern has stood 2 m before the middle spawns all along; the
+## rays run in the host's world read without it.
 func test_each_lobby_spawn_looks_into_open_hall_in_every_heading() -> void:
-	var world := LevelWorld.build(LOBBY)
+	assert_array(LevelWorld.build(LOBBY).errors).is_empty()
+	var block := _root.get_node_or_null(^"ShipBlock")
+	assert_object(block).is_not_null()
+	if block != null:
+		_root.remove_child(block)
+		block.free()
+	var world := LevelWorld.from_scene(_root, LOBBY)
 	assert_array(world.errors).is_empty()
 	var eye := _mode.player_rules.eye_height_of(false)
 	var spawns := 0
