@@ -665,3 +665,22 @@ func _show_item(hand: HudSlot, item_name: String) -> void:
 	hand.show_slot(slot)
 	await get_tree().process_frame
 	await get_tree().process_frame
+
+
+## #1749 (the engineer's (a)): the suit menu over the round hides the bottom-left group (SUIT, the
+## mic) and keeps the top bar; a refresh under it keeps it hidden, and it comes back after.
+func test_the_suit_menu_hides_the_bottom_left_group() -> void:
+	var hud := await _hud()
+	var shown := HudText.Shown.new()
+	shown.vitals = true
+	shown.bars = true
+	shown.time = "3:00"
+	hud.show_hud(shown)
+	assert_bool(hud.vitals.visible).is_true()
+	hud.set_menu_over(true)
+	assert_bool(hud.vitals.visible).is_false()
+	hud.show_hud(shown)
+	assert_bool(hud.vitals.visible).is_false()
+	assert_bool(hud.timer.visible).is_true()
+	hud.set_menu_over(false)
+	assert_bool(hud.vitals.visible).is_true()

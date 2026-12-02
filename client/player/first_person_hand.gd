@@ -30,6 +30,10 @@ var _shown_id := -1
 var _shown_parts := PackedStringArray()
 var _picture: Texture2D
 var _view: ItemView
+## Whether the suit menu is open over the view (#1749): the item in the hand hides with the
+## first-person hands (set_under_menu); the root's `visible` stays the viewfinder's and the
+## pinball close-up's.
+var _under_menu := false
 var _two_handed := false
 var _close := false
 var _slide_left := 0.0
@@ -81,7 +85,15 @@ func show_item(
 		_view.crystal().set_light_share(FpHands.LIGHT_SHARE)
 	_hold()
 	PhotoLayers.assign(_view, PhotoLayers.LIVE_AVATAR)
+	_view.visible = not _under_menu
 	add_child(_view)
+
+
+## Hides the item in the hand while the suit menu is open (#1749), shows it again after.
+func set_under_menu(on: bool) -> void:
+	_under_menu = on
+	if _view != null:
+		_view.visible = not on
 
 
 ## The kind shown, or empty.

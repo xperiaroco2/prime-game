@@ -581,3 +581,18 @@ func test_the_level_lights_that_reach_the_ground_light_the_hands_too() -> void:
 	# A light the live view never draws stays as it was.
 	assert_int(puppets_only.layers).is_equal(PhotoLayers.PHOTO)
 	assert_int(puppets_only.light_cull_mask).is_equal(PhotoLayers.PHOTO)
+
+
+## #1749 (the engineer's (a)): under the suit menu the hands' own camera draws nothing, the own
+## player living or not; after, it draws again.
+func test_the_suit_menu_hides_the_hands() -> void:
+	var hands := _hands()
+	hands.view = auto_free(FpView.new())
+	hands.update(0.0, true)
+	assert_bool(hands.view.shown).is_true()
+	hands.under_menu = true
+	hands.update(0.0, true)
+	assert_bool(hands.view.shown).is_false()
+	hands.under_menu = false
+	hands.update(0.0, true)
+	assert_bool(hands.view.shown).is_true()

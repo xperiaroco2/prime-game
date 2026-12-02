@@ -98,6 +98,14 @@ var grip: Node3D
 ## The held mug's look, null with none held.
 var mug: ItemView
 
+## Whether the suit menu is open over the view (#1749, the engineer's (a)): the hands are not drawn
+## under it; the game sets it every frame (GamePlayer.apply_flags).
+var under_menu := false:
+	set(value):
+		under_menu = value
+		# At once, not at the next update(): the controller's physics may be off (a frozen screen).
+		if value and view != null:
+			view.shown = false
 var _scene: PackedScene
 var _materials: Array[BaseMaterial3D] = []
 var _albedo: Array[Color] = []
@@ -210,7 +218,7 @@ func attach(holder: Node, camera: Camera3D, hand: FirstPersonHand) -> void:
 func update(speed: float, shown := true) -> void:
 	_speed = speed
 	if view != null:
-		view.shown = shown
+		view.shown = shown and not under_menu
 	_follow_state()
 
 

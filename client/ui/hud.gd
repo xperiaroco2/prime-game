@@ -113,6 +113,9 @@ var role_hidden := false:
 
 ## The last state shown.
 var _shown := HudText.Shown.new()
+## Whether the suit menu is open over it (#1749, the engineer's (a)): the bottom-left group (SUIT,
+## mic) hides under it; the top bar (the timer, the roster, the role) stays.
+var _menu_over := false
 
 
 func _init() -> void:
@@ -130,6 +133,12 @@ func _init() -> void:
 	theme_changed.connect(_tint, CONNECT_DEFERRED)
 	theme_changed.connect(_fit_timer, CONNECT_DEFERRED)
 	show_hud(_shown)
+
+
+## Hides the bottom-left group while the suit menu is open over the round (#1749).
+func set_menu_over(on: bool) -> void:
+	_menu_over = on
+	vitals.visible = _shown.vitals and not on
 
 
 ## Shows `shown`.
@@ -150,7 +159,7 @@ func show_hud(shown: HudText.Shown) -> void:
 	role.theme_type_variation = &"ToyStickerAlert" if shown.role_alert else &"ToySticker"
 	role_label.text = shown.role
 	_show_roster()
-	vitals.visible = shown.vitals
+	vitals.visible = shown.vitals and not _menu_over
 	suit.visible = shown.bars
 	suit.show_bars(shown.health, shown.stamina)
 	mic_icon.texture = ToyIcons.texture(&"mic" if shown.mic else &"mic-off")

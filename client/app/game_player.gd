@@ -26,6 +26,12 @@ static func apply_flags(game: Game, now: GameFlow.Screen) -> void:
 	# (the designer's answer on #253): the controller only stops looking and recapturing. So
 	# does the tutorial's invite (#492), under which no key counts.
 	player.mouse_free = game.ui.frees_mouse()
+	# Under the suit menu the first-person hands and the item in them are not drawn (#1749, the
+	# engineer's (a)): they stuck out under the menu's panel.
+	player.fp_hands().under_menu = game.ui.esc_open()
+	player.hand_view().set_under_menu(game.ui.esc_open())
+	# ...and the spectate camera's hand, the watched player's item as on its own screen (#168).
+	game.life().spectate_hand().set_under_menu(game.ui.esc_open())
 	life.reads_device_input = game.device_input
 	life.listening = listening and now == GameFlow.Screen.ROUND
 	items.interactions.reads_device_input = game.device_input
