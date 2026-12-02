@@ -6,7 +6,7 @@
 
 ## Context
 KICKOFF §8 asked whether a Godot MCP server adds enough over the CLI. Research in
-`docs/history/2026-09-28-phase-a/research/godot_mcp.md`: MCP tools cannot run in CI; the headless servers drive one
+the Phase A archive (git history): MCP tools cannot run in CI; the headless servers drive one
 Godot process at a time (the bot harness needs a host and several clients) and some use a bare `-d`, which hangs on
 the first runtime error; editor-plugin servers add an addon, a localhost port and usually an eval tool, and the best
 featured ones are paid and closed.
@@ -23,11 +23,11 @@ runtime MCP scoped to one subagent.
 - A headless MCP now: one process at a time.
 
 ## Consequences
-The GDScript LSP bridge and Context7 stay off too (AGENT_WORKFLOW §14).
+The GDScript LSP bridge and Context7 stay off too.
 
 ## Amendment 2026-10-22 (#1258)
 The engineer answered the M4 revisit in advance
 ([#1258](https://github.com/xperiaroco2/prime-game/issues/1258#issuecomment-6337218172)): a Godot MCP server is not
-needed, the bots and `playcheck` cover it. The revisit at M4 is dropped and AGENT_WORKFLOW §14 no longer lists the
+needed, the bots and `playcheck` cover it. The revisit at M4 is dropped and the open questions no longer list the
 question; the decision reads as "No Godot MCP server" until the engineer says otherwise. The LSP bridge and Context7
 stay off.

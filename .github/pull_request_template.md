@@ -6,15 +6,13 @@ Closes #
 ## Verification
 <!-- The commands you ran and their output: at least the tail of `tools\run.cmd verify`. -->
 
-## Screenshots
-<!-- `shot` output for visual changes; otherwise "none". -->
+## What changed on screen
+<!-- `shot` PNGs, a playcheck run or a video for anything a player sees or hears; otherwise "none". -->
 
 ## Docs updated
 <!-- yes (which) / no (why not needed). -->
 
-## Cross-area
-<!-- If this touches the other owner's paths (.github/CODEOWNERS), request them as reviewer and say why.
-     A change in the content area (content/ levels/ docs/GDD.md docs/design/, the skills new-mechanic and
-     new-level-piece): say on whose word it was made (the engineer's, with its link); content/ and levels/ files are provisional for his approval (docs/AGENT_WORKFLOW.md
-     section 9). Into main, the gate merges it once the body has "Approved by the engineer: <GitHub link>", added
-     when that approval is recorded on GitHub. -->
+## Needs the engineer
+<!-- Taste items for him, each with options and a recommendation, or "None". The gate refuses an item without
+     "Answered: <GitHub link>". The content area (content/ levels/ docs/GDD.md docs/design/) or an ADR changed: add
+     "Approved by the engineer: <GitHub link>" once his word is recorded on GitHub (docs/AGENT_WORKFLOW.md §10). -->

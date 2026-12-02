@@ -25,7 +25,7 @@ runner needs Godot to start before it can report that Godot is missing or the wr
 
 ## Consequences
 Deviates from KICKOFF §4's `.ps1` example. Root `CLAUDE.md` names the exact spellings: `tools\run.cmd <command>` in
-PowerShell, `tools/run.sh <command>` in Bash. Research: `docs/history/2026-09-28-phase-a/AGENT_WORKFLOW-proposal.md`
+PowerShell, `tools/run.sh <command>` in Bash. Research: the Phase A archive (git history)
 §8.2.
 
 Since #55, `tools\run.cmd` without `PYTHON_BIN` in its environment first asks PowerShell for the `PYTHON_BIN` in the

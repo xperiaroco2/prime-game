@@ -70,7 +70,7 @@ OLD_ROWS = {
         "through GitHub when its gate passes",
         "--sync-main",
         "--dry-run",
-        "§7.1",
+        "§10",
     ],
     "merge-check": [
         "open PRs onto their base and pairwise",

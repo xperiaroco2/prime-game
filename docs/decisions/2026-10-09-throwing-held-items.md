@@ -2,7 +2,7 @@
 
 - **Status:** Accepted on 2026-10-09: the engineer took every recommendation (see the update below); every part, 37a
   to 37f, built; the throw numbers approved on 2026-10-16 (see the last update). The TD items were his
-  (game rules and taste: the [trust ADR](2026-10-04-trust-based-autonomy-gated-merge-into-main.md)'s tier
+  (game rules and taste: the trust ADR's tier
   (c), "ask and wait"), and no task is opened on a TD item before his answer; the TE items are technical, and each
   recommendation stands until he says otherwise. TE1 is his too, because it revises what two accepted ADRs sketched
   for #37. Where a technical choice also decides what players see (bounces, a running throw, where an item with no
@@ -228,8 +228,8 @@ nothing in it is hidden; the refusal shapes (unit and chaos) include the two fac
 
 ### Proposed issues
 The manager opens them after the engineer's answers; the last column is each one's `Size:` line. Each is cut to what an
-implementer finishes in about 150 tool calls ([the pipeline v2
-ADR](2026-10-02-ai-productivity-baseline-and-pipeline-v2.md)'s task size).
+implementer finishes in about 150 tool calls (the pipeline v2
+ADR's task size).
 
 | Issue | What | Depends on | Size |
 |---|---|---|---|

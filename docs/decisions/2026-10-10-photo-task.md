@@ -20,7 +20,7 @@
   a two-handed item goes onto the belt, a full belt's item dropping at the taker's feet, the two-handed item staying
   in the hands, while what is not a take keeps the busy-hands refusal; the film's, the photo's and the box's takes
   follow it (§2, §5). The PD items are game rules and taste (the
-  [trust ADR](2026-10-04-trust-based-autonomy-gated-merge-into-main.md)'s tier (c)), all answered. The PE items are
+  trust ADR's tier (c)), all answered. The PE items are
   technical, the game-design manager session's to decide and report (tier (a)): decided here, each revertible in its
   issue.
 - **Amended 2026-10-13 (#925):** the engineer lifted "backlog for now" on 2026-10-11, "Implementation starts now"
@@ -49,7 +49,7 @@
   station or lay one there with the cause `on_station` (CE5; C2), `Items.vanish`, `ItemVanished` and an item's rest
   tick (C10), `TaskType.use_reasons()` (CE11; C11), the take `Cooldown` (CE17), what stands in for the bots (CE22),
   and the wire test's harness taking a map (C9)),
-  [MVP content built by the engineer](2026-09-29-mvp-content-built-by-the-engineer.md) (content and levels are
+  MVP content built by the engineer (content and levels are
   provisional, approved in their PRs), [the House map](../design/house-map.md) (§2 decision 7, the stations of §6),
   [tests on CI](2026-10-09-tests-on-ci-local-lint-and-check.md) (#605: what "green" means in §8). Decided since, not
   yet designed: the knockdown reworked (#728: no downed state beyond the knockdown, no movement or speech, a ragdoll)

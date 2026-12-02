@@ -1410,9 +1410,9 @@ class MainGateTest(MergeCase):
         self.assertEqual(rc, 0, text)
         self.assertIn("gate: note: #155 is stacked on it: GitHub retargets it to main", text)
         self.assertIn("gate: note: merge-check: #153 + #154: overlap: `ghost_speed_factor`: after this merge #154 is "
-                      "behind main and needs pr-rebase", text)  # fmt: skip
+                      "behind main and needs a rebase", text)  # fmt: skip
         self.assertIn("gate: note: merge-check across bases: #153 (main) + #161 (release/m1): overlap: `main`: after "
-                      "this merge, merge --sync-main --base release/m1, then pr-rebase #161 before it merges", text)
+                      "this merge, merge --sync-main --base release/m1, then rebase #161 before it merges", text)
         self.assertIn("gate: #153 would merge into main", text)
 
 

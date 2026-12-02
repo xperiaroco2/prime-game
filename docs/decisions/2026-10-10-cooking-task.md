@@ -17,7 +17,7 @@
   total everywhere (#738), which §1.2 and §3 follow; his read-back answer on its GD7
   ([comment 6096108206](https://github.com/xperiaroco2/prime-game/pull/695#issuecomment-6096108206)) keeps every
   House chain off the flat greybox, so Cooking plays on House alone (CD15) and no bot plays it now (§7). The CD
-  items are game rules and taste (the [trust ADR](2026-10-04-trust-based-autonomy-gated-merge-into-main.md)'s tier
+  items are game rules and taste (the trust ADR's tier
   (c)), all answered. The CE items are technical, the game-design manager session's to decide and report (tier (a)):
   decided here, each revertible in its issue.
 - **Amended 2026-10-13 (#925):** the engineer lifted "backlog for now" on 2026-10-11, "Implementation starts now"
@@ -46,7 +46,7 @@
   2026-09-30, #79), [vision revision 1](2026-10-01-vision-revision-1.md) (V4's "living", two hands and the belt),
   [the zone task ADR](2026-10-09-m7-zone-task.md) (#36, on `release/m7`: `StationState.contains`, the pattern of
   `ZoneProgress`), [level piece conventions](2026-10-09-level-piece-conventions.md) (station scenes in
-  `levels/stations/`), [MVP content built by the engineer](2026-09-29-mvp-content-built-by-the-engineer.md) (content
+  `levels/stations/`), MVP content built by the engineer (content
   and levels are provisional, approved in their PRs), [the House map](../design/house-map.md) (§2 decision 6, the
   stations of §6, the routes of §7), [tests on CI](2026-10-09-tests-on-ci-local-lint-and-check.md) (#605)
 - **Amends:** [vision revision 1](2026-10-01-vision-revision-1.md)'s "Picking up" (CE21: beside a two-handed hand

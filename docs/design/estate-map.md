@@ -4,7 +4,7 @@
 |---|---|
 | **Owner** | The engineer (the content area, #518). Agents change this file only on his word. |
 | **Status** | Approved by the engineer on 2026-10-20 as the MVP's map ([#1035 comment 6297325577](https://github.com/xperiaroco2/prime-game/issues/1035#issuecomment-6297325577)): the decisions in §1 are his. Every position, size and time below is a **working draft for a box greybox**, to be tuned by walking it. |
-| **Source** | The design track's concept art rounds and a first-person walk-through prototype (prime-game-design, `ideas/2026-10-20-*.md`, #1035). The House ([house-map.md](house-map.md)) stays as M7's map and record. |
+| **Source** | Concept art rounds and a first-person walk-through prototype (#1035). The House ([house-map.md](house-map.md)) stays as M7's map and record. |
 | **Numbers used** | Walk 4.5 m/s, sprint 7 m/s and voice 8 m from `content/modes/base_mode.tres`, as in `house-map.md`. Paths count 1.3 times their straight line; a change of level counts 6 m. |
 
 ## 1. Decisions (the engineer, 2026-10-20)
@@ -61,7 +61,7 @@ garage's driveway at y 11. North and west: forest.
 **The creek:** (0, 48) → (22.5, 49.5) → (45, 60) → (67.5, 63) → (90, 55.5) → (112.5, 54) → (135, 57), about 3 m wide,
 not crossable except at the crossings: the log bridge (30, 51.8), the stepping stones (57, 62.3), the drainage pipe
 (94.5, 54.8), and a plank footbridge (118, 54.9) on the gazebo → ship spoke, which otherwise crosses the creek with no way
-over (found by the design track's walk-through, 2026-10-21; a working fix for him to confirm).
+over (found by the walk-through, 2026-10-21; a working fix for him to confirm).
 
 ## 4. Paths
 
@@ -76,8 +76,8 @@ over (found by the design track's walk-through, 2026-10-21; a working fix for hi
 The aliens' ship is a **wide metal manta** (#1035 comment 6299338851): broad flat wings, two eye-like cockpit bubbles,
 a mouth-shaped front ramp; wider than it is long. Its interior is one deck, built for the ship's engine (GDD §8),
 approved on #1035 comment 6300127535 and revised on 2026-10-22 with the approved 2D (#1095 comments 6326838901 to
-6327093164; prime-game-design `ideas/ship-components/2d/`, which keeps the look) and **mirrored** the same day (#1033
-comments 6336844073 and 6336988967; the plan to scale: prime-game-design `ideas/ship-components/layout/`); at the
+6327093164) and **mirrored** the same day (#1033
+comments 6336844073 and 6336988967); at the
 hull's shape gate the tip rooms moved into the rear corners and lost their windows (prime-game-art#263 comments
 6340304651 and 6340589162); the throat's option A (prime-game-art#263 comment 6341553197); then the hull was rebuilt round the inside as the
 lens-diamond hull P and the tip rooms became lens rooms with windows; the numbers below are **as built**:
@@ -115,7 +115,7 @@ lens-diamond hull P and the tip rooms became lens rooms with windows; the number
   against its aft wall. A spent cartridge goes to the charger on its own side, about 8.5 m from a back socket and 9 m
   from a front one in a straight line; with both sockets of a side spent, the second runs across the hall to the
   other charger or waits.
-- **The silhouette** (the art track's hull P, a lens-diamond, approved 2026-10-23, prime-game-art#263 comment
+- **The silhouette** (hull P, a lens-diamond, approved 2026-10-23, prime-game-art#263 comment
   6359082930): 26.1 × 22.1 m with the engine pods, 4.82 m high before the raise, now 0.6 m higher; the ridge over the corridors 3.13 m deep, the fin
   edges about 0.4 m, the lens rims about 3.26 m; at least 0.17 m of skin round every room.
 - Positions inside, as built (prime-game-art#263 comment 6346859072, `layouts/ship/ship.toml`), from the ship's centre
@@ -154,8 +154,7 @@ lens-diamond hull P and the tip rooms became lens rooms with windows; the number
 ## 5b. Passages (the engineer, 2026-10-21)
 
 The network approved on [#1035 c6316439474](https://github.com/xperiaroco2/prime-game/issues/1035#issuecomment-6316439474) (from his word on the secret passages, the vents and the sewer,
-[c6315895910](https://github.com/xperiaroco2/prime-game/issues/1035#issuecomment-6315895910)); the design track's draft:
-prime-game-design `ideas/2026-10-21-estate-passages.md`. **Everything underground meets in the house's basement.**
+[c6315895910](https://github.com/xperiaroco2/prime-game/issues/1035#issuecomment-6315895910)). **Everything underground meets in the house's basement.**
 Underground players walk at 4.5 m/s without sprinting; the ducts are gone through crouched (GDD §3, 2.0 m/s). Lengths
 and times are placeholders.
 
@@ -181,7 +180,7 @@ and times are placeholders.
 
 ## 5c. The house inside (the engineer, 2026-10-21)
 
-Approved on [#1035 c6317165077](https://github.com/xperiaroco2/prime-game/issues/1035#issuecomment-6317165077); the design track's draft: prime-game-design `ideas/2026-10-21-house-inside.md`. Local metres
+Approved on [#1035 c6317165077](https://github.com/xperiaroco2/prime-game/issues/1035#issuecomment-6317165077). Local metres
 from the house's centre (68.4, 11): x east, z south; placeholders.
 
 | Level | Rooms and what stands there | Ways out |
@@ -202,8 +201,7 @@ from the house's centre (68.4, 11): x east, z south; placeholders.
 
 ## 5d. The outbuildings inside (the engineer, 2026-10-21)
 
-Approved on [#1035 c6318742185](https://github.com/xperiaroco2/prime-game/issues/1035#issuecomment-6318742185); the
-design track's draft: prime-game-design `ideas/2026-10-21-outbuildings-inside.md`. Local metres from each module's
+Approved on [#1035 c6318742185](https://github.com/xperiaroco2/prime-game/issues/1035#issuecomment-6318742185). Local metres from each module's
 centre (§3): x east, z south; placeholders. The gazebo and the well stay open, one thing each.
 
 | Building | What stands where | Ways out |

@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | §1 to §8: designed in #552 and built by T1 to T4 and #492 (M6.2); ARCHITECTURE §4.7.44, §4.7.46, §9.5.17 and §9.6 record what was built and on which answers. §9, **the rework without tasks** (#825, [ADR](../decisions/2026-10-12-tutorial-without-tasks.md)): answered by the engineer on [PR #894](https://github.com/xperiaroco2/prime-game/pull/894#issuecomment-6122434286) (LD1 to LD10 as recommended); 825a (#900) built it and rewrote §1 to §5 to its eight lessons; 825b (#901) added the throw lesson as lesson 4, so §1 to §5 count nine lessons again and number them as §6 to §8 were decided (825c (#902) is built too). The D items (§7) are the engineer's; the E items (§6) are the M6.2 manager's and stand as recommended unless reported otherwise, but E64 (a new kind in §1's `content/` row) and E65 (a wire row) go to the engineer too. The decisions, the batched questions and the rejected alternatives: [ADR](../decisions/2026-10-08-tutorial-offline-solo-session.md) |
+| **Status** | §1 to §8: designed in #552 and built by T1 to T4 and #492 (M6.2); ARCHITECTURE §4.7.44, §4.7.46, §9.5.17 and §9.6 record what was built and on which answers. §9, **the rework without tasks** (#825, [ADR](../decisions/2026-10-12-tutorial-without-tasks.md)): answered by the engineer on [PR #894](https://github.com/xperiaroco2/prime-game/pull/894#issuecomment-6122434286) (LD1 to LD10 as recommended); 825a (#900) built it and rewrote §1 to §5 to its eight lessons; 825b (#901) added the throw lesson as lesson 4, so §1 to §5 count nine lessons again and number them as §6 to §8 were decided (825c (#902) is built too). The D items (§7) are the engineer's; the E items (§6) are technical and stand as recommended, but E64 (a new kind in §1's `content/` row) and E65 (a wire row) go to the engineer too. The decisions, the batched questions and the rejected alternatives: [ADR](../decisions/2026-10-08-tutorial-offline-solo-session.md) |
 | **Owner** | The engineer (the content area, #518). He asked for this design on #516 ([scope option A](https://github.com/xperiaroco2/prime-game/issues/516#issuecomment-6055436108), item 2) |
-| **His answer it builds on** | The tutorial is **offline, in a room of its own**: a solo session with no network, a small room with its own stations (chat with the M6.2 manager, 2026-10-08, recorded in #552's body) |
+| **His answer it builds on** | The tutorial is **offline, in a room of its own**: a solo session with no network, a small room with its own stations (2026-10-08, recorded in #552's body) |
 | **Screens** | prime-game-ui `docs/handoff/s01-tutorial.md` at `ui-0.4.0` (built by #492), with s2 (the main menu's Tutorial), s5 (the Esc menu's `tutorial-game`), s8 (the map's «?» and its how-to card) and s9 (spectating). This page decides how the feature behind them runs, never how they look |
 | **Numbers** | Every number below is a placeholder, "not a decision", unless it names its source |
 
@@ -92,8 +92,7 @@ Two stand-ins (D26): one to raise in lesson 6, and a second so that lesson 7's "
 player to switch to (with one living player `spectate_next` keeps the same target).
 
 ### 2.3 The tutorial mode (E68)
-`content/modes/tutorial_mode.tres`, provisional under the [MVP content
-ADR](../decisions/2026-09-29-mvp-content-built-by-the-engineer.md), built from existing parts plus §2.5's. Players:
+`content/modes/tutorial_mode.tres`, provisional, built from existing parts plus §2.5's. Players:
 1 + the stand-ins, minimum and maximum alike (3), so `all_ready` waits for everyone. `PlayerRules`: the base mode's,
 but `respawn_s` 10 (a placeholder, "not a decision": lesson 7 is a short wait, not 30 s). No settings the player
 changes, no win conditions, no Pregame (#213) and no End: the tutorial has no roles to reveal and no winner, and it
@@ -206,7 +205,7 @@ Greybox first, as `levels/CLAUDE.md` asks: one room, `levels/tutorial/rooms/tuto
 `levels/tutorial/tutorial.tscn` (proposed here as `levels/tutorial/tutorial_room.tscn`; built under the
 [level piece conventions](../decisions/2026-10-09-level-piece-conventions.md)), with `StaticBody3D` colliders on
 layer 1 for the floor and walls and CSG for looks. One room of about 12 × 10 m (a placeholder) with its stations along the
-walls, in lesson order; the environment track dresses it later and keeps every marker where it is, since the mode
+walls, in lesson order; it is dressed later and keeps every marker where it is, since the mode
 checks the markers, not the looks.
 
 | Station | Markers (`spawn_<tag>`) | Lesson |
@@ -238,7 +237,7 @@ Tests, the runner's `host`, `join`, `playcheck` and `shot` windows, and any laun
 tutorial by themselves (E70): each starts with an empty `user://` (#210), so a first-launch check alone would drop
 every one of them into the tutorial.
 
-## 6. E items (technical; the M6.2 manager decides and reports)
+## 6. E items (technical)
 | # | Choice | Options | The failure it prevents | Recommendation |
 |---|---|---|---|---|
 | E62 | The solo session's transport | (a) a `LoopbackTransport` hosting on a private `LoopbackHub`; (b) ENet bound to 127.0.0.1 (`--host --local`); (c) the client runs a `Match` itself, no host | (b) opens a UDP port: a second game window or another program on that port stops the tutorial, and an offline feature runs a network listener; (c) the client reads `core/` state, against invariant 2 and E18, and every screen needs a second source | (a) |
@@ -256,12 +255,12 @@ every one of them into the tutorial.
 ## 7. D items (the engineer's)
 | # | Question | Options | The failure each one leaves | Recommendation |
 |---|---|---|---|---|
-| D25 | Lessons that need another player (6 to 8) | (a) stand-ins: real players of the session, staged by the host (§2.2, §2.4); (b) puppets drawn by the client, the raise and the spectate faked locally; (c) shortened lessons that need nobody (new texts from the UI track) | (a) two figures stand in the room from the start; (b) the client would show what the host never sent (the client rule), and the raise taught is not the real one; (c) teaches less than the screens drew | (a) |
+| D25 | Lessons that need another player (6 to 8) | (a) stand-ins: real players of the session, staged by the host (§2.2, §2.4); (b) puppets drawn by the client, the raise and the spectate faked locally; (c) shortened lessons that need nobody (new texts from prime-game-ui) | (a) two figures stand in the room from the start; (b) the client would show what the host never sent (the client rule), and the raise taught is not the real one; (c) teaches less than the screens drew | (a) |
 | D26 | How many stand-ins | (a) 2; (b) 1 | (a) one more figure; (b) lesson 7's "watch another player" has no other player to switch to | (a) |
 | D27 | How the stand-in goes down in lesson 6 | (a) the host knocks it down as the lesson starts, with no visible cause; (b) the second stand-in strikes it with a knife in view | (a) it falls for no reason the player sees; (b) a scripted attacker that walks, aims and swings (E67 (b)), and violence between two crew stand-ins teaches a wrong idea of who strikes | (a) |
 | D28 | How the player dies in lesson 7 | (a) knocked down and dead at once as the lesson starts; (b) knocked down, then dead when the tutorial's knockdown runs out or the player gives up (F); (c) a stand-in strikes the player | (a) a death with no cause, explained only by the plate; (b) a longer lesson, and the downed state without a plate of its own; (c) a scripted attacker is no faster than the player, who can run from it, so the lesson may never start | (a) |
-| D29 | Lesson 3's one-handed item (the package takes both hands) | (a) the knife on a table, the plate as drawn ("Press X"); (b) (a), plus a first instruction to pick up the knife, drawn by the UI track; (c) leave lesson 3 out until another one-handed item exists | (a) a player who presses X with empty hands gets a refusal and no hint; (b) a request to the UI track; (c) eight lessons, not the nine drawn | (b), and (a) until the UI track draws it |
-| D30 | Lesson 4's text and Delivery today | (a) wait for Delivery v2 (#255, out of M6.2), which the text describes ("Find the room with the sign that's on the package"); (b) a Delivery v1 how text from the UI track (the circle of the package's colour); (c) the v2 text over v1's coloured circle | (a) no tutorial in M6.2; (b) a request to the UI track and a second text change at v2; (c) a text that misleads | (b) |
+| D29 | Lesson 3's one-handed item (the package takes both hands) | (a) the knife on a table, the plate as drawn ("Press X"); (b) (a), plus a first instruction to pick up the knife, drawn in prime-game-ui; (c) leave lesson 3 out until another one-handed item exists | (a) a player who presses X with empty hands gets a refusal and no hint; (b) a request to prime-game-ui; (c) eight lessons, not the nine drawn | (b), and (a) until prime-game-ui draws it |
+| D30 | Lesson 4's text and Delivery today | (a) wait for Delivery v2 (#255, out of M6.2), which the text describes ("Find the room with the sign that's on the package"); (b) a Delivery v1 how text from prime-game-ui (the circle of the package's colour); (c) the v2 text over v1's coloured circle | (a) no tutorial in M6.2; (b) a request to prime-game-ui and a second text change at v2; (c) a text that misleads | (b) |
 | D31 | Lesson 8 when no microphone is open (voice unavailable, Off, or push-to-talk not held) | (a) it completes on the first voice frame sent within the radius, and with no open microphone after 3 s within the radius; (b) only on a voice frame (Leave is the way out); (c) left out when no microphone is open | (a) a player with a microphone who stays silent still waits; (b) a player with no microphone cannot finish; (c) a lesson that silently disappears | (a) |
 | D32 | When the game returns to the main menu after lesson 9 | (a) at once, when the Esc menu opens; (b) when the Esc menu closes after it opened (Resume, Esc or Leave); (c) after a short pause with every lesson checked | (a) the menu the lesson taught flashes and is gone; (b) Resume leads to the main menu, not back to the room; (c) a pause with nothing to do | (b) |
 | D33 | The tutorial's numbers | the placeholders above: 2 stand-ins, 1 package, 1 knife, `respawn_s` 10, 1 s of walking for lesson 1, 3 s for D31, a room of about 12 × 10 m; everything else the base mode's | none until a playtest: they are placeholders, "not a decision" | the placeholders, tuned in the engineer's playtest |
@@ -279,7 +278,7 @@ Sizes as in M5 and M6: S up to about 400 changed lines, M up to about 900. Effor
 | T3 client | the solo session in the game | `Game.start_tutorial`, the stand-ins (§2.2) with their source test and a `Hello` with #550's "no name", the per-session mode, `GameFlow`'s no-level rule, the first-launch rule and `--tutorial` (E70), the own Ready, no replay, leaving to the main menu with the stand-ins freed and no reason shown; a headless integration test to both stages; a networked session after a tutorial uses the base mode; `tools/runner/playcheck.py` gains a `tutorial` header (one window with `--tutorial`, no bots) with its runner test | `client/app/`, `client/tutorial/`, `tests/integration/client/`, `tests/unit/client/`, `tools/runner/`, `docs/ARCHITECTURE.md` §4.7 | T1, T2, #550; D35 | no | high | M |
 | T4 client and content | the lesson runner and the nine lessons | §3's classes, `content/tutorial/tutorial.tres` (provisional), `LessonRunner` with every trigger and condition unit-tested, the client signals wired in `Game`: `map_opened` from `GameUi.map_opened` (#253); lesson 5's second step (`howto_opened`) only once #254's card exists, so the data never holds a step nothing can complete; §1's `content/` row gains the lessons (E64) | `core/content/tutorial/`, `content/tutorial/`, `client/tutorial/`, `client/app/`, `tests/`, `docs/ARCHITECTURE.md` §1, §4.7, §9.3 | T3 (the integration; the runner itself in parallel); D29 to D32, D36; E64 (the §1 boundary row) | no | high | M |
 | #492 | the screens (exists) | as written, reading the runner's current lesson; plus a `playcheck` scenario through the nine lessons | as written | T4 and its own | no | high | L |
-| UI track | texts for D29 (b) and D30 (b) | lesson 3's first instruction and lesson 4's v1 how text in prime-game-ui `copy/strings.csv` and s01's handoff | prime-game-ui | D29, D30 | no | — | S |
+| prime-game-ui | texts for D29 (b) and D30 (b) | lesson 3's first instruction and lesson 4's v1 how text in prime-game-ui `copy/strings.csv` and s01's handoff | prime-game-ui | D29, D30 | no | — | S |
 
 No T issue opens before the engineer has answered the ADR's "Needs the engineer" batch (the D items, E64, E65 and
 the split itself): the answers decide what T1 to T4 build, and a T issue started on the recommendations alone would
@@ -298,8 +297,8 @@ teaches only movement and the basic mechanics (DD10 of the
 [PR #713](https://github.com/xperiaroco2/prime-game/pull/713#issuecomment-6108665402), 2026-10-11), the tasks leaving
 with this rework, not as a change of their own
 ([#825](https://github.com/xperiaroco2/prime-game/issues/825#issuecomment-6109457789)). Which mechanics, the order
-and the words are his call: the **LD** items (§9.4). The **LE** items (§9.5) are the M7 manager session's and stand
-as recommended unless it reports otherwise. His answers came on PR #894; the build issues are #900, #901 and #902.
+and the words are his call: the **LD** items (§9.4). The **LE** items (§9.5) are technical and stand
+as recommended. His answers came on PR #894; the build issues are #900, #901 and #902.
 
 ### 9.1 What today's tutorial teaches
 The lessons of `content/tutorial/tutorial.tres` (§1's table), by their list names (`tutorial.list.*`):
@@ -331,7 +330,7 @@ What stays fixed whatever he answers:
 - **The stages.** `lessons → raise_stage → death_stage`, staged by the host on `NextStage` (§2.4): lessons 6 and 7
   keep their places, and an item lesson stays in `lessons`, since the death of lesson 7 drops both slots at the body.
 - **The deck.** `client/i18n/strings.csv` is copied byte for byte from prime-game-ui (ARCHITECTURE §4.7.26): no
-  #825 issue types a key into it; a key added or dropped is a UI track release taken by `ui-copy`. The Guide's basics
+  #825 issue types a key into it; a key added or dropped is a prime-game-ui release taken by `ui-copy`. The Guide's basics
   cards (`content/howto/basics/`) reuse the tutorial's step keys, so those stay in the deck whatever the tutorial
   drops.
 - **Lesson 3's knife** (D29) and its open UI request (D29 (b), the first instruction to pick it up).
@@ -363,36 +362,36 @@ and their tests (`tests/unit/content/tutorial/tutorial_parts_test.gd`,
 
 What the player sees change: eight lessons ("Step n of 8"); the package carries no circle's colour and is drawn white
 (`client/net/client_model.gd`); the loading screen shows no task card (`HowtoCards.deal_of` finds no `DealTasks`);
-lesson 5's map opens with its Tasks panel (`map.tasks`) empty. How the map looks with no task is the UI track's
+lesson 5's map opens with its Tasks panel (`map.tasks`) empty. How the map looks with no task is prime-game-ui's
 (a request, §9.7).
 
 ### 9.3 The order and the words, as recommended
-Only keys the deck has (LD8 (a)); a new lesson's words go to the UI track as drafts, never typed into the deck here.
+Only keys the deck has (LD8 (a)); a new lesson's words go to prime-game-ui as drafts, never typed into the deck here.
 
 | # | List key | Step: title, how, `{key}` | Done when | Note |
 |---|---|---|---|---|
 | 1 | `move` | as today | as today | 825c adds the crouch key to the row (LD4 (b)) |
 | 2 | `pick_up` | as today | as today | the package, spawned by `SpawnItems` (LD1 (a)) |
 | 3 | `hand_belt` | as today | as today | |
-| (new) | from the UI track | title and list name: drafts, not decisions, "Throw an item" and "Throwing"; how `press` with `throw` | an `ItemThrown` naming the own peer | built in #901 (825b) as lesson 4, the words from the deck (`tutorial.list.throw`, `tutorial.step.throw.*`) |
+| (new) | from prime-game-ui | title and list name: drafts, not decisions, "Throw an item" and "Throwing"; how `press` with `throw` | an `ItemThrown` naming the own peer | built in #901 (825b) as lesson 4, the words from the deck (`tutorial.list.throw`, `tutorial.step.throw.*`) |
 | 4 | `map` | (a) only: `map.title`, `press`, `map` | the map screen opens | the list name stays "Map and tasks ({key})", the screen's own name (`control.map`) |
 | 5 to 8 | `downed`, `death`, `voice`, `menu` | as today | as today | today's 6 to 9 |
 
 ### 9.4 LD items (the engineer's)
 | Item | Question | Options | The failure each prevents or brings | Recommended |
 |---|---|---|---|---|
-| LD1 | Lesson 2's item with no Delivery | (a) the package as a plain item, spawned on the shelf's marker by `SpawnItems`; (b) the knife for lesson 2 as for lesson 3, no package; (c) a House item of Delivery by meaning, once D2 builds it | (a) the words of lesson 2 and the Guide's basics cards, which name a package, stay true, with no wait; but after D2 the package plays only on the greybox test bench, so the tutorial names an item a House player never meets; (b) one item fewer, but lesson 2's words need new keys from the UI track; (c) waits on D2, which comes after #825, and on new words | (a); (c) as a later change once D2 has built its items |
+| LD1 | Lesson 2's item with no Delivery | (a) the package as a plain item, spawned on the shelf's marker by `SpawnItems`; (b) the knife for lesson 2 as for lesson 3, no package; (c) a House item of Delivery by meaning, once D2 builds it | (a) the words of lesson 2 and the Guide's basics cards, which name a package, stay true, with no wait; but after D2 the package plays only on the greybox test bench, so the tutorial names an item a House player never meets; (b) one item fewer, but lesson 2's words need new keys from prime-game-ui; (c) waits on D2, which comes after #825, and on new words | (a); (c) as a later change once D2 has built its items |
 | LD2 | Lesson 5 with no task to open a card for | (a) the map step only; (b) lesson 5 goes; (c) the «?» step becomes "open the Guide" | (a) the map is taught with no new words; its list name says "tasks" in a tutorial with none, as the Controls row does; (b) the player first opens the map in a match; (c) a new client signal (the Guide opened) and new words for what lesson 9's Esc menu already shows | (a) |
-| LD3 | Teach the throw | (a) a lesson after Hand and belt (825b); (b) not taught | (a) a player who first throws in a match learns it by accident otherwise; placed after the item lessons, an item thrown out of reach blocks no later lesson; it needs the `Throw` rule in `lessons`, the throw's checks on the tutorial room (as #746 for the base mode's maps: walls of 3 m, no roof), an item in the hand (a belt item is never thrown, so after lesson 3 the step must say to take one) and two keys from the UI track; and `FlightTicks` in `lessons`, `raise_stage` and `death_stage`, since a phase without it pauses every flight (`core/items/flight_ticks.gd`) and a knife thrown just before the map lesson's `NextStage` would hang `FLYING`, hidden by the client until an `ItemPlaced` that never comes, through lessons 6 to 8; (b) a built mechanic left untaught | (a), as its own issue after 825a |
+| LD3 | Teach the throw | (a) a lesson after Hand and belt (825b); (b) not taught | (a) a player who first throws in a match learns it by accident otherwise; placed after the item lessons, an item thrown out of reach blocks no later lesson; it needs the `Throw` rule in `lessons`, the throw's checks on the tutorial room (as #746 for the base mode's maps: walls of 3 m, no roof), an item in the hand (a belt item is never thrown, so after lesson 3 the step must say to take one) and two keys from prime-game-ui; and `FlightTicks` in `lessons`, `raise_stage` and `death_stage`, since a phase without it pauses every flight (`core/items/flight_ticks.gd`) and a knife thrown just before the map lesson's `NextStage` would hang `FLYING`, hidden by the client until an `ItemPlaced` that never comes, through lessons 6 to 8; (b) a built mechanic left untaught | (a), as its own issue after 825a |
 | LD4 | Teach the crouch | (a) a lesson of its own with a low prop to crouch under; (b) the crouch key in lesson 1's key row (825c); (c) not taught | (a) a new trigger, a prop and new words for one key; (b) the row shows the key, but lesson 1 completes on walking alone, so nobody has to press it; (c) the player first meets the crouch under a House table. Whatever he picks, the crouch plays in the room once #790 and #791 land (since #991 everywhere, with no list): the tutorial mode's `crouch_maps` lists the room explicitly (#790, the engineer's answer (c); an empty list is every map under the [crouch ADR](../decisions/2026-10-10-crouch.md)'s KE10), and the mode check refuses a listed path that is not one of the mode's maps, so the tutorial cannot list the House. (c) therefore means "plays, untaught"; keeping the crouch out of the room would reopen KE10 (a no-map value, its rejected (d)), an engine-request issue, not data | (b), after #790 and #791 |
 | LD5 | Teach the knife's strike | (a) not taught, `Use` refused as today; (b) a swing at nobody, `Use` accepted in `lessons` | (a) the strike is first met in a match; (b) it teaches a key and not what a strike does, and a strike among the crew teaches a wrong idea of who strikes (D27's reason); "at nobody" needs a rule that hits no one: the base mode's strike rule, reused, accepts a knife `Use` that can down one of the two stand-ins in `lessons`, which lists no `LifeTicks`, so the stand-in stays down, the `lessons, next` transition's `KnockDown` (pick 1) may pick a player already down and the staged raise lesson (D27) breaks | (a) |
 | LD6 | Teach giving up | (a) not taught: D28 (a) stands; (b) lesson 7 knocks the own player down first (`KnockDown` without `then_die`), `GiveUp` accepted from the downed in `death_stage`, the step done at the own death | (a) giving up is read from the downed plate in a match ("Hold {key} to give up", #497); (b) a longer lesson 7 and a knocked-down step with new words; D28's other failure (no downed plate) went with #497 | (a) |
-| LD7 | The order | (a) today's with the removed left out and a new lesson in place (§9.3); (b) the map just before the menu | (a) keeps the order the UI track drew (s01); (b) puts the two screens together, but changes the drawn order for no gain the player sees | (a) |
-| LD8 | The words | (a) 825a uses only the deck's keys; the new lessons' words come from the UI track as drafts at his word; the deck drops the unused keys at a later release; (b) the UI track redraws every step (s01) before any build | (a) the handoff draws nine lessons until the UI track updates it; (b) the build waits on a UI release | (a) |
+| LD7 | The order | (a) today's with the removed left out and a new lesson in place (§9.3); (b) the map just before the menu | (a) keeps the order drawn in prime-game-ui (s01); (b) puts the two screens together, but changes the drawn order for no gain the player sees | (a) |
+| LD8 | The words | (a) 825a uses only the deck's keys; the new lessons' words come from prime-game-ui as drafts at his word; the deck drops the unused keys at a later release; (b) prime-game-ui redraws every step (s01) before any build | (a) the handoff draws nine lessons until prime-game-ui updates it; (b) the build waits on a UI release | (a) |
 | LD9 | The split | (a) §9.7; (b) with his changes | (a) one logical change per issue, none waiting on another's blocker | (a) |
-| LD10 | The tests and assertions 825a drops: no test is deleted without his explicit yes (CLAUDE.md's hard rule) | (a) yes to this list: `tutorial_map_test.gd`'s `test_the_drop_off_is_across_the_room_from_the_shelf` deleted; the assertions on what goes dropped (the circle in the marker counts and in the match's layout, `TaskTicks`, `DealTasks`, the `tasks` setting, lesson 4's rows and its title-only plate, the tasks done and Delivery's «?» card in the lessons test); every other test of §9.2 rewritten to the eight lessons; (b) the list with his changes | (a) and (b): 825a deletes no test on the manager's word alone (LE5 is the manager's), and each dropped assertion is listed again in its PR | (a) |
+| LD10 | The tests and assertions 825a drops: no test is deleted without his explicit yes (CLAUDE.md's hard rule) | (a) yes to this list: `tutorial_map_test.gd`'s `test_the_drop_off_is_across_the_room_from_the_shelf` deleted; the assertions on what goes dropped (the circle in the marker counts and in the match's layout, `TaskTicks`, `DealTasks`, the `tasks` setting, lesson 4's rows and its title-only plate, the tasks done and Delivery's «?» card in the lessons test); every other test of §9.2 rewritten to the eight lessons; (b) the list with his changes | (a) and (b): 825a deletes no test on LE5 alone, and each dropped assertion is listed again in its PR | (a) |
 
-### 9.5 LE items (the M7 manager's)
+### 9.5 LE items (technical)
 | Item | Question | Options | The failure each prevents | Recommended |
 |---|---|---|---|---|
 | LE1 | How the mode deals no task | (a) drop `DealTasks`, the task types, the `tasks` and `banned_task_types` settings and every `TaskTicks`; (b) keep `DealTasks` with `tasks` 0 | (b): the loading screen's `HowtoCards.deal_of` still finds Delivery dealable and shows its card, and `DealTasks`' check (`tasks` at most the pool's size) keeps a task type the mode never deals | (a) |
@@ -412,8 +411,7 @@ Scenes are single-owner: a scene has one open PR at a time, and the later PR sta
 | `client/i18n/strings.csv`, `client/i18n/strings.lock.json` | #715, #718, #306 (their keys); #791 (`control.crouch`, the crouch key's Controls name) | through `ui-copy` only: 825b takes a UI tag with its keys; 825a and 825c take none (825c's row names the crouch by #791's `control.crouch`) | whoever takes a tag first; the next one rebases onto it |
 
 ### 9.7 The split
-Sizes as in §8. Each issue's content files are provisional under the
-[MVP content ADR](../decisions/2026-09-29-mvp-content-built-by-the-engineer.md); its PR names them and ends
+Sizes as in §8. Each issue's content files are provisional; its PR names them and ends
 "Approved by the engineer: <link>".
 
 | Issue | Goal | Acceptance | Files | Depends on | Size |
@@ -421,4 +419,4 @@ Sizes as in §8. Each issue's content files are provisional under the
 | 825a content | the tutorial without tasks | §9.2 done: the mode deals no task and spawns the package, both checks pass; the eight lessons of §9.3; no `DropOff`; §9.2's tests rewritten, each changed assertion listed in the PR; `tutorial_stages` green in the core and the bots runners; `shot` of lesson 5's map and of the loading screen; ARCHITECTURE, this page and GDD §15 updated | §9.2's | his answers (LD1, LD2, LD7 to LD10); before D2 and before #715 edits the room | M |
 | 825b content | the throw lesson | `Throw` accepted in `lessons` with the base mode's rule; `FlightTicks` in `lessons`, `raise_stage` and `death_stage` (a flight outlives `NextStage`); the lesson after Hand and belt, done on an own `ItemThrown`, its words from a UI tag; a thrown item cannot leave the room; tests in the three tutorial test files; ARCHITECTURE §4.7.46, §9.5.17 | `content/modes/tutorial_mode.tres`, `content/tutorial/tutorial.tres`, the room if needed, `client/i18n/` through `ui-copy`, tests | 825a; LD3 (a); a UI tag with its keys | S |
 | 825c content | the crouch key in lesson 1 | lesson 1's row shows the `crouch` action, named by #791's `control.crouch`; the crouch plays in the room (everywhere since #991; before, the tutorial mode's `crouch_maps` listed the room, #790); tests of the row; ARCHITECTURE §4.7.46, §9.5.17 | `content/tutorial/tutorial.tres`, tests | 825a, #790, #791; LD4 (b) | S |
-| UI track | the words | a request on #150: the drafts for 825b; D29 (b) still open; D30 (b) withdrawn; the unused keys (`tutorial.step.deliver.*`, `tutorial.list.deliver`, `tutorial.step.howto.*`) dropped at a later release; s01 redrawn with eight lessons (nine with 825b); the map with no task | prime-game-ui | his LD8 answer | — |
+| prime-game-ui | the words | a request on #150: the drafts for 825b; D29 (b) still open; D30 (b) withdrawn; the unused keys (`tutorial.step.deliver.*`, `tutorial.list.deliver`, `tutorial.step.howto.*`) dropped at a later release; s01 redrawn with eight lessons (nine with 825b); the map with no task | prime-game-ui | his LD8 answer | — |

@@ -1,6 +1,6 @@
 """`section`: a doc's outline, or exactly the sections asked for (#338).
 
-The instruction-diet ADR's N1 (a) (docs/decisions/2026-10-04-instruction-diet.md): agents read ARCHITECTURE and
+docs/AGENT_WORKFLOW.md §3, "Docs by section": agents read ARCHITECTURE and
 AGENT_WORKFLOW by section. A section runs from its heading up to the next heading of the same or a higher level, so
 `section docs/ARCHITECTURE.md 4.5` returns all of §4.5 (its subsections included) and nothing of §4.6. Headings in
 fenced code blocks are text, not headings. A heading's § is its leading number (`### 4.5 The host session`,

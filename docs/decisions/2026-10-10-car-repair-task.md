@@ -13,7 +13,7 @@
   (a), height alone ([comment 6097878738](https://github.com/xperiaroco2/prime-game/pull/709#issuecomment-6097878738));
   RD3's draw (g), never the same kind twice in a row; RD17 (a) and (c), with cooking's belt rule for every take; the
   drafted words and RD2's placeholders approved as proposed (comment 6100556321). Nothing is open (§9). The RD items
-  are game rules and taste (the [trust ADR](2026-10-04-trust-based-autonomy-gated-merge-into-main.md)'s tier (c)).
+  are game rules and taste (the trust ADR's tier (c)).
   The RE items are technical, the game-design manager session's to decide and report (tier (a)): decided here, each
   revertible in its issue. Option labels are letters, continued across the sub-questions of one row.
 - **Amended 2026-10-13 (#925):** the engineer lifted "backlog for now" on 2026-10-11, "Implementation starts now"
@@ -45,8 +45,8 @@
   crouched player may hold the lift, so RE15's test runs over the band of eye heights its Consequences name, and
   whichever of R8 and 727a lands second widens it), [the zone task ADR](2026-10-09-m7-zone-task.md)
   (`StationState.contains`, ZE3's mode checks, ZE10's claim age),
-  [level piece conventions](2026-10-09-level-piece-conventions.md), [MVP content built by the
-  engineer](2026-09-29-mvp-content-built-by-the-engineer.md), [the House map](../design/house-map.md) (§2 decisions 5,
+  [level piece conventions](2026-10-09-level-piece-conventions.md), MVP content built by the
+  engineer, [the House map](../design/house-map.md) (§2 decisions 5,
   9 and 10; the stations of §6), [tests on CI](2026-10-09-tests-on-ci-local-lint-and-check.md) (#605), #767 (the engineer: the flat greybox
   becomes a test bench only, and players always play the House), the engineer's
   DD4 on Delivery by meaning (#683;

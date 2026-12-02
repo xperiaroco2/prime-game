@@ -4,7 +4,7 @@
   on #346](https://github.com/xperiaroco2/prime-game/issues/346#issuecomment-5981040104)): D16 (a); D17 (b), or (a) if
   Cloudflare asks for a payment card and the engineer declines; D18 (a); D19 (a); D20 (a); D21 (a) if M6-1 confirms
   playit.gg's free tier carries the game, else (b); D22 (a); D23 (a); D24 (a); the split (§8) (a). The E items are the
-  M6 manager session's to decide and report (the [trust ADR](2026-10-04-trust-based-autonomy-gated-merge-into-main.md)'s
+  M6 manager session's to decide and report (the trust ADR's
   tier (a)), each recommendation standing until it reports otherwise. The tables below keep each item's options and
   recommendation.
 - **Date:** 2026-10-04
@@ -20,11 +20,11 @@
   server, own messages over `MultiplayerPeer`, "internet play without a VPN stays the M6 ADR"),
   [wire format and the host session](2026-09-30-wire-format-and-host-session.md) (E1, E7, E11, E17),
   [the M5 voice design](2026-10-02-m5-voice-integrated-with-the-rules.md) (E44, M5-4b, its shape),
-  [the trust ADR](2026-10-04-trust-based-autonomy-gated-merge-into-main.md), [a release branch per
-  milestone](2026-10-01-release-branch-per-milestone.md), [Git LFS](2026-09-29-git-lfs-for-binary-assets.md),
+  the trust ADR, a release branch per
+  milestone, [Git LFS](2026-09-29-git-lfs-for-binary-assets.md),
   [toolchain pins](2026-09-28-toolchain-pins.md)
 - **Numbering:** the choices continue the M5 design's: **E48 to E61** and **D16 to D24** (the Phase A drafts in
-  `docs/history/` used D16 to D24 for review findings; those are not these). The issues are **M6-1 to M6-12** (§8).
+  the Phase A archive (git history) used D16 to D24 for review findings; those are not these). The issues are **M6-1 to M6-12** (§8).
 
 ## Context
 M6's goal (`docs/ROADMAP.md`): playable with friends over the internet. Today a client joins the host over ENet by

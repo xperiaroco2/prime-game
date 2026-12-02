@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Owner** | The engineer, the project lead and game designer (the content area, #518, #1073). Agents change this file only on his word. |
-| **Status** | Decided by the engineer on 2026-10-15 in the design session's chat, each rule with its source issue; everything under "Open" is not decided. Every number is a **placeholder** to tune by a balance model (#1089) and playtests, unless the text says it is decided. |
+| **Status** | Decided by the engineer on 2026-10-15, each rule with its source issue; everything under "Open" is not decided. Every number is a **placeholder** to tune by a balance model (#1089) and playtests, unless the text says it is decided. |
 | **Milestones** | M8 (the story, the roles, the capsules, the tasks and gadgets in the story), M8.2 (the House as a level), M8.3 (points and mutations, meta-progression, faces): plan #1039. |
-| **Research** | [`research/`](research/README.md), rounds 1 and 2 (2026-10-15). Research informs; only what is written here as decided is a rule. |
+| **Research** | Rounds 1 and 2 (2026-10-15), in git history since 2026-12-01 (#1755). Research informs; only what is written here as decided is a rule. |
 
 ## 1. The story
 
@@ -145,9 +145,8 @@ Designed in the chat from research round 2 and the engineer's idea of calling th
 
 - **The counts scale with the players by default, and the host may change them** (the engineer, 2026-10-21,
   [#1095 c6315676554](https://github.com/xperiaroco2/prime-game/issues/1095#issuecomment-6315676554); every task type has its own count, #256).
-- **The defaults** come from the design track's balance model of the night of 2026-10-21 (prime-game-design
-  `ideas/2026-10-21-mvp-balance.md`): placeholders until a playtest. The humans column is the model's assumption (§2
-  keeps that open).
+- **The defaults** come from the balance model of the night of 2026-10-21: placeholders until a playtest. The humans column
+  is the model's assumption (§2 keeps that open).
 
 | Players | Humans | Car parts | Burgers | Engine stages | Passwords | Photos |
 |---:|---:|---:|---:|---:|---:|---:|

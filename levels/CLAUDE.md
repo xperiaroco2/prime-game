@@ -1,7 +1,6 @@
 # levels/: maps from reusable pieces (the content area)
 
-This folder belongs to the **engineer** (#518, root `CLAUDE.md` Ownership); the optional designer may contribute,
-and his PRs go to the engineer. Maps are assembled from small, reusable sub-scenes: rooms, props, interactables and
+The content area: it changes only on the engineer's word (root `CLAUDE.md`, Ownership). Maps are assembled from small, reusable sub-scenes: rooms, props, interactables and
 task stations. Read `docs/GDD.md` and `docs/ARCHITECTURE.md`'s content API (its interactables, stations) first.
 
 ## Pieces, not big scenes
@@ -77,13 +76,12 @@ task stations. Read `docs/GDD.md` and `docs/ARCHITECTURE.md`'s content API (its 
   a spot players walk to: the pick-up's 2 m, or the raise's (`TargetInReach`, `TargetInSight` from the crouched eye);
   no rule in `core/`. House's guards (ARCHITECTURE): `house_roof_throw_test.gd` (no throw rests on the roof; a perch
   near it gets columns in `house_throws.gd`) and `house_body_reach_test.gd` (every launch's rest within a raise of a
-  spot walked to from the spawn; a new piece goes in its `WALKABLE` or `LOCKED`). Out of reach: the humans' to fix.
+  spot walked to from the spawn; a new piece goes in its `WALKABLE` or `LOCKED`). Out of reach: the engineer's to fix.
 - The MVP's lobby and map: `lobby/lobby.tscn` (the art hall), `greybox/greybox.tscn` (the base mode's paths).
 
-## The designer's agent never edits engine code
-- Interactables and task stations come from the engine. A level that needs a missing one opens an `engine-request`
-  issue with a precise spec (`content/CLAUDE.md` says what it holds) and goes on with the rest of the level.
-- The designer's agent edits only the content area and the shared logs, as listed in `content/CLAUDE.md`.
+## Engine parts
+- Interactables and task stations come from the engine. A level that needs a missing one gets a code card with a
+  precise spec (`content/CLAUDE.md` says what it holds) and goes on with the rest of the level.
 
 ## Assets
 - Binary assets (models, textures, audio, fonts) go through Git LFS automatically (`.gitattributes`). They land

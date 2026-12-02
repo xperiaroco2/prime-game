@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Owner** | The engineer, the project lead and the game designer (#518, #1073; the designer is optional and may contribute through PRs to the engineer). Agents never fill in or change design content here without the engineer's word. |
-| **Status** | Decided rules beside open questions (2026-10-13, #925). Decided: §1's pillars, §3's base mode, what [vision revision 1](decisions/2026-10-01-vision-revision-1.md) settled in §9, §10, §11 and §14, and each rule whose section cites the engineer's word (§3's knockdown and crouch, §8's task types, §13's House, §15's tutorial). The rest are open questions; examples inside a question are prompts for the engineer, not proposals. (Was, at M0: "Skeleton (M0): sections and open questions only.") |
+| **Owner** | The engineer, the project lead and the game designer. Agents change this file only on his word and never invent content. |
+| **Status** | Decided rules beside open questions. Decided: §1's pillars, §3's base mode, what [vision revision 1](decisions/2026-10-01-vision-revision-1.md) settled in §9, §10, §11 and §14, and each rule whose section cites the engineer's word (§3's knockdown and crouch, §8's task types, §13's House, §15's tutorial). The rest are open questions; examples inside a question are prompts for the engineer, not proposals. |
 | **How it grows** | "нова механіка: …" → skill `new-mechanic` adds a section with its open questions and a `mechanic` issue. When this file gets long, systems move to `docs/design/<system>.md` and this file links to them. |
 | **Constraints** | What the engine can express is the content API in `docs/ARCHITECTURE.md` §9. |
 
@@ -21,8 +21,7 @@ where deduction is not central: the engineer reworded it with the pitch.
 their party hide among them, and it all turns into chaos.* Working title: **My Alien Prime Friends**.
 
 ### Pillars
-Decided in [vision revision 1](decisions/2026-10-01-vision-revision-1.md) (#126), from the meeting with the designer
-on 2026-09-30, with the engineer's answers V1 to V13 to its review (agreed with the designer):
+Decided in [vision revision 1](decisions/2026-10-01-vision-revision-1.md) (#126), with the engineer's answers V1 to V13:
 - **Fun from the first second.** The lobby, customization, gestures and proximity voice are fun before any match.
 - **Deduction is not central.** Each side plays to its own goal. Roles are dealt privately, but the game does not
   rely on keeping them secret: knowing who a dissident is helps, it does not win, and a dissident may even say so
@@ -85,22 +84,22 @@ them ([ADR](decisions/2026-09-29-game-modes-define-the-phases.md), `docs/ARCHITE
 phases without engine changes to the loop.
 
 ### Base mode (the MVP)
-Lobby → Countdown → Loading → Pregame → Round → End → Lobby. Adopted by the designer in #38 from the provisional
+Lobby → Countdown → Loading → Pregame → Round → End → Lobby. Adopted in #38 from the provisional
 [MVP rules](decisions/2026-09-29-mvp-rules.md), with their numbers as starting values to tune after the first playtest.
 - **Lobby:** players join, walk and talk by proximity; the host changes the match settings; each player presses
   Ready.
-  - **The place** (the engineer, 2026-10-28, #1095, research rounds 12 and 13 in prime-game-design): one hall of a
+  - **The place** (the engineer, 2026-10-28, #1095): one hall of a
     big space station, the one room for now; more rooms open later when there is something to put in them (sealed
     doors show where). The skat stands closed in the middle: nobody walks into it, and ready stays the press above.
     Earth fills a big window.
   - **The hall** (2026-10-30, the concept [#1095 c6521122958](https://github.com/xperiaroco2/prime-game/issues/1095#issuecomment-6521122958),
-    the drawing [c6521599255](https://github.com/xperiaroco2/prime-game/issues/1095#issuecomment-6521599255), in
-    prime-game-design `ideas/lobby-station/hall/`): it should feel like a big station of which only this room is
+    the drawing [c6521599255](https://github.com/xperiaroco2/prime-game/issues/1095#issuecomment-6521599255)):
+    it should feel like a big station of which only this room is
     open. One floor, no gallery: 40 × 40 m between the straight walls, walls 12 m high under a ribbed vault up to
     15 m. The whole south wall is the panoramic window, bowed out 6 m in an arc, with the night Earth behind it. The
     closed skat stands in the middle, its nose to the entrance: an arch 6 × 6 m in the north wall with a short lit
     corridor closed at its end. Four sealed doors (3 × 4.5 m, hazard stripes, a red lamp) lead to rooms for later:
-    one on each side wall near the window, two beside the arch. The art track builds it from the drawing.
+    one on each side wall near the window, two beside the arch. Built from the drawing.
   - **In the hall:** a bar with beer (a drink makes you drunk for a while; too many and you fall off your feet); a
     photo booth to take photos; one light game, a pinball machine (a metal ball, two flippers); a mirror where you
     change your alien's look: walk up, press interact, a customisation menu opens, and the others watch your alien
@@ -178,10 +177,9 @@ add anything for now." M8 plays this slice; everything else of M8 waits.
 - **The roles** stay the base mode's: the host sets the number of humans, the humans know each other, Pregame shows
   your own role, End names only the winning side.
 
-Taken by the design session on the engineer's standing word of 2026-10-31
+Taken on the engineer's standing word of 2026-10-31
 ([#507 comment 6547715071](https://github.com/xperiaroco2/prime-game/issues/507#issuecomment-6547715071)), for him to
-confirm or reverse ([#1035 comment 6549452793](https://github.com/xperiaroco2/prime-game/issues/1035#issuecomment-6549452793);
-the options in prime-game-design `ideas/2026-10-31-m8-slice.md`):
+confirm or reverse ([#1035 comment 6549452793](https://github.com/xperiaroco2/prime-game/issues/1035#issuecomment-6549452793)):
 1. **The timer: 5 minutes.** A clean team needs about 2.5 to 3.5 minutes for the engine, which cannot go faster with
    more people, so the humans need about two failed problems to run the clock out. Not picked: 10 or 7 minutes.
 2. **The humans' levers: the engine's own deniable spoils only** (§8's list): no hitting, neither the fist of melee
@@ -195,7 +193,7 @@ the options in prime-game-design `ideas/2026-10-31-m8-slice.md`):
 The numbers are placeholders until the slice is played.
 
 ### The M8 release (2026-11-04)
-The engineer's word in the meta session's chat (#1578; [the Reborn ADR](decisions/2026-11-04-reborn-pipeline.md),
+The engineer's word (#1578; [releases, epics and cards](decisions/2026-12-01-release-epics-cards.md),
 `docs/ROADMAP.md` "Releases"): M8 is a small but finished version of the game, nothing cut short. It is the slice
 above with:
 - **Aliens only** for M8 to M12: the host sets 0 humans; the humans' levers come in a block of their own later.
@@ -292,8 +290,7 @@ Edge cases: a limp player is not hit (as today, #1393); the downed and the invul
 Numbers: the table, the reach and the rate are placeholders until a playtest; the engineer gave them.
 
 Open questions:
-- How a hit's strength shows (its sound, the victim, the flight): research round 14 in prime-game-design has the ideas
-  (`ideas/2026-10-30-melee-readout.md`); later.
+- How a hit's strength shows (its sound, the victim, the flight): later.
 - What counts as "the back" (recommended: the attacker stands in the victim's rear half), until a playtest.
 
 ### Later modes
@@ -364,7 +361,7 @@ Edge cases:
 Numbers (placeholders, "not a decision"): the sneak's speed is the crouch walk's (2.0 m/s); the quiet step's top
 speed is the crouch walk's; the silent step's jitter margin is 0.2 m/s (an engine tolerance).
 
-Keys: `sneak` on left Alt. It becomes a Controls row once the deck has `control.sneak` (the UI track, #150); lesson
+Keys: `sneak` on left Alt. It becomes a Controls row once the deck has `control.sneak` (#150); lesson
 1's key row lists it then.
 
 Open questions, for the engineer (built as today until he answers):
@@ -450,7 +447,7 @@ everyone, so a human spoils with a gadget and can say "I was just trying it" (ro
 Small gadgets are items in the hand (printed, belted, printed again after use); big ones stand on the map like the
 light breaker. A gadget hits the people (voice, sight, movement), the tasks' devices or the neighbours' anger
 (m8-match §5). Picked and designed one at a time: the funny gas, the anti-gravity grenade and the disco ball (below);
-the karaoke and the hologram double were dropped (prime-game-design `ideas/2026-10-31-gadgets.md`).
+the karaoke and the hologram double were dropped.
 
 **The funny gas** (the first gadget; [#1477](https://github.com/xperiaroco2/prime-game/issues/1477), decided
 [#1034 c6549060121](https://github.com/xperiaroco2/prime-game/issues/1034#issuecomment-6549060121) and the comments
@@ -520,7 +517,7 @@ item would be found too late.
 The engineer dropped it from the MVP ([#1033 c6360412989](https://github.com/xperiaroco2/prime-game/issues/1033#issuecomment-6360412989)):
 it was one more step at the end of two long tasks with no point of its own. The ship's engine starts from the
 console's start button; the car comes alive on its last green card. A battery may come back later as a scarce
-resource with competing uses (prime-game-design `ideas/NOTEBOOK.md`). Its rules of 2026-10-20, for the record:
+resource with competing uses. Its rules of 2026-10-20, for the record:
 - Printed empty on its own small printer in the laboratory (about 5 s).
 - Charged somewhere else, in a microwave turned charger (the kitchen or another room: the level design decides):
   about 10 to 15 s, a ding, then 3 s to take it out; left longer, it bursts with a bang and flies out across the room
@@ -658,7 +655,7 @@ the expert knows every fix by heart.
   one's out!" when it is the front right).
 
 ### The Wi-Fi (2026-10-20)
-The engineer's library cipher of 2026-10-15 (`design/ideas/2026-10-15-brainstorm-2.md`), made the party's Wi-Fi
+The engineer's library cipher of 2026-10-15, made the party's Wi-Fi
 ([#1033 c6289149236](https://github.com/xperiaroco2/prime-game/issues/1033#issuecomment-6289149236) to
 [c6289345766](https://github.com/xperiaroco2/prime-game/issues/1033#issuecomment-6289345766)).
 - The guests demand Wi-Fi. The lord's router is paranoid: it writes passwords only in alien glyphs and changes the
@@ -752,10 +749,9 @@ Open questions: none. The engineer answered every one on 2026-10-10 and 2026-10-
 **In the MVP: poses from a wheel on a big lawn** (the engineer, 2026-10-15 and 2026-10-25, #1102: the base
 [c6193792541](https://github.com/xperiaroco2/prime-game/issues/1033#issuecomment-6193792541), the direction
 [c6392026180](https://github.com/xperiaroco2/prime-game/issues/1102#issuecomment-6392026180), the design accepted
-[c6392116478](https://github.com/xperiaroco2/prime-game/issues/1102#issuecomment-6392116478); the full design in the
-design repo's `ideas/2026-10-25-photo-design.md`). It replaces the M7 film chain below: no films, no printer, no
-board. Designed as the release version (emotes and a reveal screen are built for it). Where the M7 rules say
-otherwise, this part wins; every number is a placeholder.
+[c6392116478](https://github.com/xperiaroco2/prime-game/issues/1102#issuecomment-6392116478)). It replaces the M7 film
+chain below: no films, no printer, no board. Designed as the release version (emotes and a reveal screen are built
+for it). Where the M7 rules say otherwise, this part wins; every number is a placeholder.
 
 - **The photo lawn.** The camera stands on its tripod and never turns; in front of it a wide open lawn, about 2 to
   14 m deep in the frame, where guests and players pass through. Where it stands and what the frame holds is the
@@ -766,8 +762,7 @@ otherwise, this part wins; every number is a placeholder.
   leg, squat, on one knee, lunge, sit on the ground. Arms (8): hands on hips, arms out like a plane, flex, a heart, a
   finger to the sky, hands behind the head, palms to the camera, a salute. The pose holds while the player stands,
   turning on the spot keeps it, a step drops it. Arms alone were rejected as not photogenic. The engineer kept all
-  14 as drawn on the chameleon (2026-10-26, [#1102 c6412817038](https://github.com/xperiaroco2/prime-game/issues/1102#issuecomment-6412817038);
-  the sheets in the design repo's `ideas/pose-sheet/`).
+  14 as drawn on the chameleon (2026-10-26, [#1102 c6412817038](https://github.com/xperiaroco2/prime-game/issues/1102#issuecomment-6412817038)).
 - **The silhouettes' starting list of pairs** (kept the same day): one leg + plane; side lunge + finger to the sky; on
   one knee + heart; squat + flex; sitting on the ground + hands behind the head; standing + hands on hips. More pairs
   may join the list after the playtest.
@@ -818,8 +813,7 @@ otherwise, this part wins; every number is a placeholder.
   photographer (m8-match §4); a group made alone pays its maker for every part.
 - **Numbers** (placeholders): photos a match from m8-match §6a2; a match within about 1 m and 30°; the timer 10 s.
 - **The camera's look:** "the Eye", an egg-shaped body with one big lens, the timer's ring round it and the lamps in a
-  crest on top; its character shows in what it does (the eye focuses on the model, the flash is its blink). The
-  concept sheets are in the design repo's `ideas/photo-camera/`.
+  crest on top; its character shows in what it does (the eye focuses on the model, the flash is its blink).
 - The group ladder, the lock by the shot and the timer shot: the engineer's, 2026-10-27
   ([#1102 c6453582317](https://github.com/xperiaroco2/prime-game/issues/1102#issuecomment-6453582317),
   [c6455785140](https://github.com/xperiaroco2/prime-game/issues/1102#issuecomment-6455785140)).
@@ -1330,7 +1324,7 @@ The brief sets stylized low-poly, readable and cheap to produce; CSG greyboxing 
 ## 15. Tutorial
 
 [`docs/design/tutorial.md`](design/tutorial.md) (#552, built by T1 to T4 and #492): an offline solo session in a
-room of its own, the UI track's lessons, and its points D25 to D36 (his answers: ARCHITECTURE §9.5.17).
+room of its own, the lessons drawn in prime-game-ui, and its points D25 to D36 (his answers: ARCHITECTURE §9.5.17).
 
 The engineer's decision of 2026-10-11 (DD10, [PR #713](https://github.com/xperiaroco2/prime-game/pull/713#issuecomment-6108665402)):
 the tutorial deals no task at all and teaches only movement and the basic mechanics (#825). Its design,

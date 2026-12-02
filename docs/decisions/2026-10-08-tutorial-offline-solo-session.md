@@ -3,7 +3,7 @@
 - **Status:** Accepted on 2026-10-09: the engineer took every item as recommended
   ([PR #596, comment 6079458154](https://github.com/xperiaroco2/prime-game/pull/596#issuecomment-6079458154)); T1 to
   T4 built it. (Was: Proposed (#552). The D items (D25 to D36) are the engineer's, tier (c) of the
-  [trust ADR](2026-10-04-trust-based-autonomy-gated-merge-into-main.md); the E items (E62 to E72) are the M6.2 manager
+  trust ADR; the E items (E62 to E72) are the M6.2 manager
   session's, tier (a), each standing as recommended unless it reports otherwise, but for E64's new kind in the
   `content/` row of ARCHITECTURE §1 (a boundary) and E65's wire row, which go to the engineer with the D items
   (Needs the engineer, below).)
@@ -21,7 +21,7 @@
   one persistent root); [wire format and the host session](2026-09-30-wire-format-and-host-session.md);
   [game modes define the phases](2026-09-29-game-modes-define-the-phases.md);
   [content API v0](2026-09-29-content-api-v0.md);
-  [the MVP content built by the engineer](2026-09-29-mvp-content-built-by-the-engineer.md)
+  the MVP content built by the engineer
 - **Numbering:** the choices continue [the M6 design](2026-10-04-m6-playable-over-the-internet.md)'s: **E62 to E72**
   and **D25 to D36**. The proposed issues are **T1 to T4** (the design's §8), plus the existing #492
 

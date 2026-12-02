@@ -6,8 +6,8 @@ in the git config keys `branch.<task>.primeBase` and `primeBaseTip`, where `publ
 It assigns the issue to the caller if nobody has it, and moves it to "In progress" on the board. It never discards
 work: uncommitted changes stop it unless the caller says `--include` (carry them onto the task branch) or `--stash`.
 For the engineer it makes a worktree `.claude/worktrees/<n>` instead, unless `--here` (or `--stash` / `--include`)
-keeps the task in this checkout; the designer never gets one
-(docs/decisions/2026-09-28-worktrees-only-for-parallel-sessions.md). `worktree-done <n>`
+keeps the task in this checkout
+(docs/AGENT_WORKFLOW.md §4.1). `worktree-done <n>`
 removes such a worktree once its branch is merged, or with `--pushed` once origin has the branch (a spike that is never
 merged), and finishes a removal that Windows left half done. Either way it also deletes the worktree's own `user://`
 folder (#182, #202), never the main checkout's.

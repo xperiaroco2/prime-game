@@ -4,7 +4,7 @@
   [PR #894](https://github.com/xperiaroco2/prime-game/pull/894#issuecomment-6122434286), every LD item as
   recommended (LD1 (a) with (c) later, LD4 (b) after #790 and #791); the LE items (LE1 to LE6) as recommended, the M7
   manager session's. The LD items were his, tier (c) of the
-  [trust ADR](2026-10-04-trust-based-autonomy-gated-merge-into-main.md) (game rules, taste and the words). 825a is
+  trust ADR (game rules, taste and the words). 825a is
   built in #900 (the mode, the eight lessons, the room); 825b (#901) and 825c (#902) follow
 - **Date:** 2026-10-12
 - **Deciders:** the engineer (the LD items); the M7 manager session (the LE items); designed by the agent in #825
@@ -20,7 +20,7 @@
   ([#825](https://github.com/xperiaroco2/prime-game/issues/825#issuecomment-6109457789)); the
   [tutorial ADR](2026-10-08-tutorial-offline-solo-session.md) (D25 to D36 and E62 to E72 stand where this one does not
   reopen them); [throwing held items](2026-10-09-throwing-held-items.md); [the crouch](2026-10-10-crouch.md);
-  [the MVP content built by the engineer](2026-09-29-mvp-content-built-by-the-engineer.md)
+  the MVP content built by the engineer
 - **Numbering:** new prefixes for this rework: **LD** (the engineer's) and **LE** (technical); the tutorial ADR's D
   and E items keep their numbers and meaning
 

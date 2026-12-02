@@ -25,4 +25,4 @@ engineer judged this irrelevant for a hobby project.
 ## Consequences
 - Game source and hidden-role logic are public.
 - Server rulesets are the real barrier against pushes to `main`; the local layers only catch accidents earlier.
-- Evidence: `docs/history/2026-09-28-phase-a/research/gaps.md` (gap1-01 to gap1-16).
+- Evidence: the Phase A archive (git history) (gap1-01 to gap1-16).

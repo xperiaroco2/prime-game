@@ -99,7 +99,7 @@ The details are in `docs/ARCHITECTURE.md` §9.1 to §9.8; §3, §4.1, §4.2, §5
 - **Sprint and jump as rules:** a rule fires once; a claim covers several ticks with one flag each. Rejected for
   choice 8.
 - **Scenarios as GDScript builder scripts in `tests/scenarios/`:** shorter and typed, but the designer's agent,
-  which writes the scenarios from M3 (`docs/AGENT_WORKFLOW.md` §12), never writes code outside her paths. **JSON:**
+  which writes the scenarios from M3 (the designer's agent of the time), never writes code outside her paths. **JSON:**
   Godot's JSON parser returns every number as a float, and `check` would not validate it. **Raw command logs:** tied
   to item ids and ticks, and blind to what the bot knows. **The scenario classes in `tests/harness/`** (the first
   draft): `content/` data would then reference engineer test code, which §1 does not allow. Rejected for choice 9.

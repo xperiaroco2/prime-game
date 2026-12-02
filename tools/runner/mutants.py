@@ -1,7 +1,6 @@
 """`mutants <spec.json>`: plant one fault at a time in a scratch worktree of HEAD and run the named tests there.
 
-The tool of `issue-task`'s test review (#184; item 4 (b) of the AI productivity ADR,
-docs/decisions/2026-10-02-ai-productivity-baseline-and-pipeline-v2.md): a change's tests must fail when its code is
+A test review's tool (#184; docs/AGENT_WORKFLOW.md §11.7): a change's tests must fail when its code is
 wrong. A planted fault never touches the task's own tree, so a run killed half-way (a Bash call's 600 s limit, a
 stopped workflow, a crash: no `finally` runs then) cannot leave one behind for the publisher to commit:
 

@@ -12,7 +12,7 @@ two gh calls:
   last was full, at most COMMENT_PAGES; past that a "Truncated:" line names the oldest comment read; issues and PRs
   alike): the last "For you:" (or "Для вас:") block of each thread's latest comment by the engineer's account that
   has one, its items as written, and how many comments came after it in the window (a later one may have answered it).
-A "For you:" block (orchestrate-stage §8): the heading on a line of its own (bold or a Markdown heading allowed), then
+A "For you:" block (docs/AGENT_WORKFLOW.md §7.1): the heading on a line of its own (bold or a Markdown heading allowed), then
 numbered items "1. ..." at the line's start (a "- " item is read too), each item's indented lines and fenced blocks with
 it; "For you: nothing." when empty. Text after the label's colon is read as the first item. A block ends at the next
 heading or label, or after a blank line at a line that is not an item, not indented and not fenced. A comment's blocks

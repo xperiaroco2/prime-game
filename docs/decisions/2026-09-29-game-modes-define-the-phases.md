@@ -35,5 +35,5 @@ recorded.
 ## Consequences
 - The detailed state machine (every transition, its trigger, what each phase allows, timers) is designed in #32.
   How a game mode is expressed, and whether it is content data, belongs to #32 and the content API v0 (#33).
-- `docs/GDD.md` §3 still names the brief's chain; the designer updates it in #38. `docs/history/` keeps the old chain
+- `docs/GDD.md` §3 still names the brief's chain; the designer updates it in #38. the Phase A archive (git history) keeps the old chain
   as history.
