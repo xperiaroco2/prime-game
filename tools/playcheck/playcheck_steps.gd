@@ -20,9 +20,9 @@ enum Status { RUNNING, DONE, FAILED }
 ## PLAYER_FIELDS), mapped to its peer id through View.peer_of().
 const PLAYER_FIELDS: Array[String] = ["peer", "raiser", "target"]
 ## The waits that read the window itself, not its model: they hold before a Welcome and after the
-## session ended too (`wait screen menu` after a Leave or the host's own close; a guest whose host
-## closed waits `screen failure`, its `lost` failure, #494).
-const WINDOW_WAITS: Array[String] = ["screen", "esc", "pointer", "text", "shown"]
+## session ended too (`wait ship on` after a Leave or the host's own close, #1745; a guest whose
+## host closed waits `screen failure`, its `lost` failure, #494).
+const WINDOW_WAITS: Array[String] = ["screen", "esc", "pointer", "text", "shown", "ship"]
 ## Squared lengths below this count as none in aim_turn() (a target at the eye, straight up).
 const AIM_EPSILON := 1e-8
 
@@ -65,6 +65,10 @@ class View:
 
 	## The pointer as the game asked for it (the window never captures the real mouse).
 	func pointer_captured() -> bool:
+		return false
+
+	## Whether the window lives in its own ship now (GameShip.running, #1745).
+	func in_ship() -> bool:
 		return false
 
 	## Every event the window's session received, in order: [name: StringName, fields: Dictionary].
@@ -206,6 +210,8 @@ func _holds(step: Dictionary) -> bool:
 			holds = view.esc_open() == flag(value)
 		"pointer":
 			holds = view.pointer_captured() == flag(value)
+		"ship":
+			holds = view.in_ship() == flag(value)
 		"text":
 			var seen := drawn(str(step.get("field", "")))
 			holds = text_holds(str(step.get("op", "")), seen, str(value))
@@ -420,6 +426,8 @@ func _saw(step: Dictionary) -> String:
 			seen = "the Esc menu %s" % ("open" if view.esc_open() else "closed")
 		"pointer":
 			seen = "the pointer %s" % ("captured" if view.pointer_captured() else "free")
+		"ship":
+			seen = "%s the own ship" % ("in" if view.in_ship() else "not in")
 		"text":
 			var field := str(step.get("field", ""))
 			seen = "%s '%s'" % [field, drawn(field)]

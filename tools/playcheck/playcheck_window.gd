@@ -74,7 +74,8 @@ class GameView:
 	func welcomed() -> bool:
 		return model() != null
 
-	## The game's session ended (its host closed, a refused join): it shows its menu with why.
+	## The game's session ended (its host closed, a refused join): it shows why, then its own ship
+	## (#1745).
 	func unwelcomed() -> String:
 		if is_instance_valid(game) and game.client() == null and not game.last_reason.is_empty():
 			return "no session: it ended (%s)" % EndReasons.text(game.last_reason)
@@ -114,6 +115,9 @@ class GameView:
 
 	func pointer_captured() -> bool:
 		return game.pointer.captured()
+
+	func in_ship() -> bool:
+		return game.ship.running
 
 	func events() -> Array[Array]:
 		return received
@@ -284,6 +288,8 @@ func _initialize() -> void:
 			return
 	_game.read_command_line = false
 	_game.launch_args = game_args
+	# Back in the own ship after a session, as the launched game is (#1745).
+	_game.ship_home = true
 	_game.pointer = RememberedPointer.new()
 	_view.game = _game
 	_view.window = _window
@@ -548,7 +554,9 @@ func _quit_failed(why: String) -> void:
 	print("%sfail %s" % [PREFIX, why])
 	if is_instance_valid(_game) and _game.is_node_ready():
 		# Ends the session first, as the game's own Quit does: freed with the tree, a running
-		# host would end it from its _exit_tree, while the tree is removing children.
+		# host would end it from its _exit_tree, while the tree is removing children. No ship
+		# comes back on the way out (#1745).
+		_game.ship_home = false
 		_game.leave()
 	quit(1)
 

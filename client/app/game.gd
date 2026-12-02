@@ -235,7 +235,7 @@ func _ready() -> void:
 	GameShipWiring.setup(self)
 	# The launched game only: a test that wants the discovery sets it (GameDiscovery).
 	if read_command_line:
-		discovery.enabled = GameShip.homes(self)
+		discovery.enabled = GameShip.launched_bare(self)
 
 
 ## The tree outlives this root in tests: give it back the quit it had. The microphone closes
@@ -744,7 +744,12 @@ func _start_client(transport: NetTransport, key := "") -> void:
 
 func _on_welcomed(own_peer: int) -> void:
 	var member: ClientModel.Member = _client.model.roster.get(own_peer)
-	print("session: welcomed as %s [%d]" % [member.name if member != null else "?", own_peer])
+	# The own ship's private lobby says so (#1745): the runner counts only a real session's welcome.
+	var shown := member.name if member != null else "?"
+	if ship.running:
+		print("session: in the own ship as %s [%d]" % [shown, own_peer])
+	else:
+		print("session: welcomed as %s [%d]" % [shown, own_peer])
 	_sync_level()
 	_player = PLAYER.instantiate() as PlayerController
 	_player.rules = mode.player_rules

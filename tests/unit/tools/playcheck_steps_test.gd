@@ -22,6 +22,7 @@ class FakeView:
 	var received: Array[Array] = []
 	var screen_now := "lobby"
 	var esc_now := false
+	var ship_now := false
 	## What each field holds; one missing is "" and hidden.
 	var texts: Dictionary[String, String] = {}
 	var hidden: Array[String] = []
@@ -40,6 +41,9 @@ class FakeView:
 
 	func esc_open() -> bool:
 		return esc_now
+
+	func in_ship() -> bool:
+		return ship_now
 
 	func phase() -> String:
 		return phase_now
@@ -183,6 +187,22 @@ func test_screen_esc_and_pointer_waits_hold_without_a_session() -> void:
 	steps.advance(2000)
 	steps.advance(3000)
 	assert_str(steps.failure).ends_with("the window saw no session: it ended (host_lost)")
+
+
+## #1745: `wait ship` reads the window, not its model: it holds before a Welcome (the own ship's
+## private lobby comes after the guest's session ended), and its timeout says where the window is.
+func test_a_ship_wait_holds_without_a_session() -> void:
+	var view := EndedView.new()
+	view.is_welcomed = false
+	view.ship_now = true
+	var steps := _steps([_wait("ship", true)], view)
+	steps.advance(0)
+	assert_int(steps.status).is_equal(Steps.Status.DONE)
+	view.ship_now = false
+	steps = _steps([_wait("ship", true, 1.0)], view)
+	steps.advance(0)
+	steps.advance(1000)
+	assert_str(steps.failure).ends_with("the window saw not in the own ship")
 
 
 func test_frames_lets_that_many_frames_pass() -> void:

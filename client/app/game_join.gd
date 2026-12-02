@@ -57,14 +57,17 @@ static func remember(game: Game, joined: JoinTarget) -> void:
 ## The menu's panel and field of a join from the command line, so Back finds them there as if
 ## typed: the code, or the address with its port when not the default. One that does not parse
 ## (`typed`, as given) waits in the Direct field with its Join off, so the player sees what the
-## command line named (#493 review: the menu has no reason line).
+## command line named (#493 review: the menu has no reason line). The own ship's Find a lobby
+## takes them too (#1745): a failed join's Back or Join directly there finds them as well.
 static func fill_menu(game: Game, joined: JoinTarget, typed := "") -> void:
 	var menu := game.ui.menu
 	if joined.is_code():
 		menu.code_edit.text = joined.code
 		menu.open_panel(MainMenu.Open.CODE, false)
+		game.ui.esc.find.set_code(joined.code)
 	else:
 		if joined.problem.is_empty():
 			typed = joined.label() if joined.port != menu.default_port else joined.address
 		menu.address_edit.text = typed.strip_edges()
 		menu.open_panel(MainMenu.Open.DIRECT, false)
+		game.ui.esc.find.set_address(typed.strip_edges())

@@ -2245,7 +2245,7 @@ below the newest it held), so a round snapshot reordered past the change is drop
 
 | State (`ClientModel` and the session) | Screen | Level under `World` | The local player |
 |---|---|---|---|
-| no session | the launched game: none, it is in its own ship (§4.7.66: a private lobby, so the Lobby row). A Game with no command line (tests, runner and playcheck windows): main menu (s2, §4.7.38): the name row; Host, Join (the code panel), Join by address (the Direct panel), Tutorial, Settings (the Settings panel), Quit | none | none |
+| no session | a launched game or a playcheck window: none, it is in its own ship (§4.7.66, #1745: a private lobby, so the Lobby row). A test's Game with no command line, or a launch whose options have a problem (at boot, to show why): main menu (s2, §4.7.38): the name row; Host, Join (the code panel), Join by address (the Direct panel), Tutorial, Settings (the Settings panel), Quit | none | none |
 | connecting, no `Welcome` yet | connecting screen (s3, §4.7.32): the spinner, the title, the step, a code join's code and the time since Join, Cancel (Esc too) | none | none |
 | Lobby, Countdown | lobby HUD (s4, §4.7.47): the status (ready count, the host's shortfalls, countdown), the lobby's name, the code, the players with ready checks, the own ready chip, the mic; Ready and the settings in the Esc menu's Lobby tab | the mode's `lobby_level` | walks and claims |
 | Loading | the connecting screen's loading: this machine's load, who has loaded (`PlayerLoaded`), one tip | the map, once `map_loaded` | frozen (Loading accepts no claim) |
@@ -2253,7 +2253,7 @@ below the newest it held), so a round snapshot reordered past the change is drop
 | Pregame | pregame screen (§4.7.39): black, "Your role", the own role on the title plate, its goal, a dissident's teammates; at the round's start the black fades out over the HUD (§3.6) | the map, not drawn | frozen |
 | Round | HUD; the map and tasks screen on M (§4.7.33); in the tutorial its invite and lesson plates (§4.7.49) | the map | by its life (below); none under the tutorial's invite |
 | End | post game screen (§4.7.31): black, how the round ended ("Great party!", "Time's up"), the winning side (the title plate for its players), why the round ended; "Back to the lobby in 3…" from End's `end_tick`, for everyone, no button | the map, not drawn | frozen |
-| ended | the connecting screen's failure in plain words until Back, then the main menu, its panel and what was typed kept; the player's own leaving (`left`, `closed`) goes straight to the menu; the launched game goes back to its own ship instead of the menu (§4.7.66) | none | none |
+| ended | the connecting screen's failure in plain words until Back, then the main menu, its panel and what was typed kept; the player's own leaving (`left`, `closed`) goes straight to the menu; a launched game or a playcheck window goes back to its own ship instead of the menu (§4.7.66, #1745) | none | none |
 
 - **The level** follows the current phase's `PhaseSpec.level` in the client's own copy of the mode. `LOBBY`: the
   mode's `lobby_level`, loaded synchronously at `Welcome` and when a lobby phase follows a map phase (End → Lobby,
@@ -3904,8 +3904,9 @@ prime-game-ui's s2 at `ui-0.4.0` (`docs/handoff/s02-main-menu.md`), node for nod
   `tests/integration/client/app/esc_menu_input_test.gd` (Esc closes each panel, no Esc menu), `game_voice_test.gd` (the
   panel's pick and meter), `game_code_join_test.gd` (Join directly; a mistyped code stays) and `game_loop_test.gd` (Back
   to the command line's address). The look: a `shot` of each state in en and uk, default and large text, from
-  `client/dev/screen_preview.gd` (`menu_state`, `language`, `large_text`); the playcheck scenario `main_menu` (a guest
-  leaves to the real menu, then its Direct, Settings and code panels by keys).
+  `client/dev/screen_preview.gd` (`menu_state`, `language`, `large_text`); the playcheck scenario `main_menu` (#1745: a guest
+  leaves and lands in its own ship, never this menu; Esc opens the suit menu there). The menu is a test's screen now,
+  and a bad launch option's at boot: every launched game and playcheck window lives in the ship (`GameShip.homes`).
 
 #### 4.7.39 The pregame role reveal in the Toy style (#496)
 `PregameScreen` (`client/ui/pregame_screen.gd`, §3.6's screen), node for node as prime-game-ui
@@ -5321,10 +5322,14 @@ prime-game-ui's s04 `boot` and s05 `ship` at `ui-2.5.4`: the launched game has n
 straight into the aliens' ship and comes back to it whenever a session ends.
 - **The ship** (`GameShip`, `client/app/game_ship.gd`) is the base mode's lobby hosted on a private `LoopbackHub`, as
   the tutorial is (§4.7.44): no socket, nobody else can join, no replay (`Game._ready` skips it), `Game.hosting()`
-  false (Leave and Quit ask nobody, no host-only settings). `GameShip.homes(game)` says who lives there: the launched
-  game (`read_command_line`, no launch option, settings read from a file, as `GameTutorial.first_launch`) or a Game
-  with `ship_home` (tests); every other Game (tests, the runner's and playcheck's windows) keeps the main menu
-  (§4.7.38).
+  false (Leave and Quit ask nobody, no host-only settings). `GameShip.homes(game)` says who lives there: every
+  launched game (`read_command_line`, settings read from a file), with launch options too (#1745: the runner's host and
+  join windows come back to it after their session, never to the old menu), and a Game with `ship_home` (playcheck's
+  windows, tests); only a test's Game that does not ask keeps the main menu (§4.7.38), and a launch whose options have
+  a problem shows it at boot. A launch with options starts its session at once instead of the ship; the lobbies nearby
+  (§4.9) stay the bare launch's (`GameShip.launched_bare`: no option given). A failed command-line join keeps its
+  target in the ship's Find a lobby (`GameJoin.fill_menu`), and the ship's own welcome prints `session: in the own
+  ship as …`, so the runner counts only a real session's welcome.
 - **The boot.** `GameShipWiring.setup` runs at the end of `Game._ready`, after the tutorial's: with no session started
   by launch options or the first launch's tutorial, and no launch problem, the ship starts.
 - **Leaving it.** The suit menu's Find a lobby (Join by code, Join and Host by address), Host (a game with a code) and
@@ -5749,9 +5754,9 @@ asker every 250 ms (`ANSWER_GAP_MS`); null answers nobody. Whether a second proc
 system's; `start()` is false when it cannot (tried once per hosting). It reads at most 32 datagrams a poll and counts
 the refused.
 
-**In the game** (`GameDiscovery`, `Game.discovery`, every frame from `Game._process`): `enabled` only for the launched
-game that lives in the ship (`Game._ready`: `GameShip.homes` with the command line read) or a test that sets it, so
-tests (a `ship_home` Game included), runners and playcheck windows open no discovery socket.
+**In the game** (`GameDiscovery`, `Game.discovery`, every frame from `Game._process`): `enabled` only for the bare launch
+(`Game._ready`: `GameShip.launched_bare`, no launch option given; #1745) or a test that sets it, so tests (a `ship_home`
+Game included), the runner's windows (which live in the ship too) and playcheck windows open no discovery socket.
 - The responder runs while `Game.hosting()` (a shared session, direct or with a code; never the own ship or the
   tutorial). `describe` answers from the own `ClientModel` on the lobby screen only (a running match answers nobody):
   the lobby's name, the host's name, the roster's size, the mode's `max_players`, and the way in: the room's code for a

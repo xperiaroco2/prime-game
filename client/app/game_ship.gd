@@ -12,9 +12,13 @@ extends RefCounted
 ## tutorial first leave it (go()); when that session ends without a failure to read (or after a
 ## failure's Back) a new private ship starts again (come_back()).
 ##
-## It runs only for the game a player launched (no launch option, the settings read from a file,
-## as GameTutorial.first_launch reads them) or a Game asking with `ship_home`: a Game with no
-## command line (every test, runner and playcheck window) keeps the main menu as before.
+## It runs for every game a player launches (the command line read, the settings from a file),
+## with launch options too: the runner's host and join windows come back to the ship after their
+## session (#1745), as a playcheck window does (it asks with `ship_home`). Only a Game with no
+## command line that does not ask (a test) keeps the old main menu, and a launch whose options
+## have a problem boots into it to show why (GameShipWiring starts no ship then); a launch with
+## no option at all boots into the ship (the others start their session). The lobbies nearby stay
+## the bare launch's (launched_bare()).
 
 ## The private hub's port: a key in it only, nothing listens on it ("not a decision").
 const PORT := LaunchOptions.DEFAULT_PORT
@@ -25,15 +29,18 @@ var running := false
 var _swapping := false
 
 
-## Whether `game` lives in the ship between sessions: the launched game, or a Game asking for it.
+## Whether `game` lives in the ship between sessions: a launched game, or a Game asking for it.
 static func homes(game: Game) -> bool:
 	if game.ship_home:
 		return true
+	return game.read_command_line and game.options != null and not game.settings.path.is_empty()
+
+
+## Whether `game` is the player's bare launch: the ship's home with no launch option (the lobbies
+## nearby answer and find for it alone, GameDiscovery; not a runner window's).
+static func launched_bare(game: Game) -> bool:
 	return (
-		game.read_command_line
-		and game.options != null
-		and not game.options.given
-		and not game.settings.path.is_empty()
+		homes(game) and game.read_command_line and game.options != null and not game.options.given
 	)
 
 
