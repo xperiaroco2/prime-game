@@ -24,8 +24,8 @@ const BACK_KEY := "end.back_to_ship"
 ## The winning side's line, by the side's id in the mode (the base mode's `crew` and
 ## `dissidents`); a side not named here hides both winner lines (no deck key for it).
 const SIDE_KEYS: Dictionary[StringName, String] = {
-	&"crew": "end.won_engineers",
-	&"dissidents": "end.won_dissidents",
+	&"crew": "end.won_aliens",
+	&"dissidents": "end.won_humans",
 }
 ## The line in the winner line's place when no side won, by the host's reason id: an aliens-only
 ## match that ran out of time (#1627) says the aliens lost (prime-game-ui s10 `time-no-humans`,

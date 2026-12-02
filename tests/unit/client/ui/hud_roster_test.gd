@@ -37,7 +37,7 @@ func test_a_dissidents_roster_tags_its_known_teammates_and_itself_only() -> void
 	Preview.fold_round(model)
 	var rows := HudText.roster_of(model, _mode)
 	var tags: Array = rows.map(func(row: HudText.Row) -> String: return row.tag)
-	assert_array(tags).is_equal(["role.dissident", "", "role.dissident"])
+	assert_array(tags).is_equal(["role.human", "", "role.human"])
 	assert_bool(HudText.role_alert(model, _mode)).is_true()
 	var shown := HudText.of(model, _mode, 100, HudText.Local.new())
 	assert_bool(shown.role_alert).is_true()

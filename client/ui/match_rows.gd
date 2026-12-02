@@ -15,7 +15,7 @@ extends RefCounted
 const ROWS: Dictionary[StringName, Array] = {
 	&"match_duration": ["Duration", "lobby.setting.duration", "unit.minutes"],
 	&"packages": ["Packages", "lobby.setting.packages", ""],
-	&"dissidents": ["Dissidents", "lobby.setting.dissidents", ""],
+	&"dissidents": ["Dissidents", "lobby.setting.humans", ""],
 	&"knives": ["Knives", "lobby.setting.knives", ""],
 	&"tasks": ["TaskCount", "", ""],
 	&"banned_task_types": ["Tasks", "lobby.setting.tasks", ""],

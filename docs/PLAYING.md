@@ -51,12 +51,12 @@ under "Lobbies nearby" ("No lobbies nearby" when there are none). Pick one and c
 
 Everyone is now in the host's lobby, the host's ship; "Players" at the top right lists everyone in it.
 
-**The host, first: set "Dissidents" to 0.** The M8 match is aliens only, but out of the box, from 2 players on,
-the game deals one of you (from 6 players two, from 9 three) a dissident, a role with nothing to do in M8. A match
-that runs out of time then ends with "The Dissidents won" instead of "The aliens lost". To change it:
+**The host, first: set "Humans" to 0.** The M8 match is aliens only, but out of the box, from 2 players on,
+the game deals one of you (from 6 players two, from 9 three) a human in an alien mask, a role with nothing to do in M8. A match
+that runs out of time then ends with "The humans won" instead of "The aliens lost". To change it:
 1. Walk to the match console in the ship, near where you appear: its screen says "Match" and, for the host,
    "You're the host: everyone sees your changes". Everyone else sees the values only.
-2. Come within a couple of steps of it, put the crosshair on the **−** beside "Dissidents" and press **E** until it
+2. Come within a couple of steps of it, put the crosshair on the **−** beside "Humans" and press **E** until it
    shows **0**.
 
 It stays 0 for as long as you host, through every match and back in the lobby. "Match duration" on the same

@@ -113,8 +113,8 @@ func test_it_names_only_the_packs_variations() -> void:
 func test_an_engineer_sees_the_role_and_the_goal_and_no_team() -> void:
 	var screen := _screen()
 	screen.refresh(_pregame(&"crew"), _mode)
-	assert_str(screen.role_label.text).is_equal("role.engineer")
-	assert_str(screen.goal_label.text).is_equal("role.goal.engineer")
+	assert_str(screen.role_label.text).is_equal("role.alien")
+	assert_str(screen.goal_label.text).is_equal("role.goal.alien")
 	assert_bool(screen.reveal_box.visible).is_true()
 	assert_bool(screen.goal.visible).is_true()
 	assert_bool(screen.team.visible).is_false()
@@ -127,8 +127,8 @@ func test_an_engineer_sees_the_role_and_the_goal_and_no_team() -> void:
 func test_a_dissident_sees_its_teammates_and_not_itself() -> void:
 	var screen := _screen()
 	screen.refresh(_pregame(&"dissident"), _mode)
-	assert_str(screen.role_label.text).is_equal("role.dissident")
-	assert_str(screen.goal_label.text).is_equal("role.goal.dissident")
+	assert_str(screen.role_label.text).is_equal("role.human")
+	assert_str(screen.goal_label.text).is_equal("role.goal.human")
 	# The side that spoils the party on the danger band.
 	assert_str(String(screen.band.theme_type_variation)).is_equal("ToyBandAlert")
 	assert_str(String(screen.role_label.theme_type_variation)).is_equal("ToyTitleHeroAlert")
@@ -160,7 +160,7 @@ func test_a_dissident_sees_its_teammates_and_not_itself() -> void:
 func test_a_dissident_with_no_teammates_sees_no_team_line() -> void:
 	var screen := _screen()
 	screen.refresh(_pregame(&"dissident", false), _mode)
-	assert_str(screen.role_label.text).is_equal("role.dissident")
+	assert_str(screen.role_label.text).is_equal("role.human")
 	assert_bool(screen.team.visible).is_false()
 	assert_str(screen.team_label.text).is_empty()
 	assert_array(_dot_colours(screen)).is_empty()

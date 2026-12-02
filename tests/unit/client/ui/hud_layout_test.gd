@@ -243,7 +243,7 @@ func test_empty_shows_the_empty_pictures_and_aim() -> void:
 	assert_bool(hud.timer.visible).is_true()
 	assert_bool(hud.time_label.visible).is_true()
 	assert_str(hud.time_label.text).is_equal("07:22")
-	assert_str(hud.role_label.text).is_equal("role.engineer")
+	assert_str(hud.role_label.text).is_equal("role.alien")
 	assert_str(hud.role.theme_type_variation).is_equal(&"ToySticker")
 	assert_bool(hud.aim.visible).is_true()
 	assert_str(hud.aim_label.text).is_equal("item.package")
@@ -327,7 +327,7 @@ func test_an_items_name_wraps_onto_two_lines_inside_the_tile() -> void:
 func test_human_takes_the_danger_tile() -> void:
 	var hud := await _hud()
 	hud.show_hud(_state(&"human"))
-	assert_str(hud.role_label.text).is_equal("role.dissident")
+	assert_str(hud.role_label.text).is_equal("role.human")
 	assert_str(hud.role.theme_type_variation).is_equal(&"ToyStickerAlert")
 	assert_bool(hud.aim.visible).is_false()
 	assert_object(hud.hand.picture.texture).is_same(ToyIcons.texture(&"item-battery"))
@@ -579,7 +579,7 @@ func test_the_selected_place_is_lit_and_the_others_are_belt_places() -> void:
 static func _state(state: StringName) -> HudText.Shown:
 	var shown := HudText.Shown.new()
 	shown.time = "07:22"
-	shown.role = "role.engineer"
+	shown.role = "role.alien"
 	shown.vitals = true
 	shown.bars = true
 	shown.health = 0.8
@@ -597,16 +597,16 @@ static func _state(state: StringName) -> HudText.Shown:
 			shown.stamina = 0.18
 		&"human":
 			shown.aim = ""
-			shown.role = "role.dissident"
+			shown.role = "role.human"
 			shown.role_alert = true
 			shown.anger = 0.55
 			shown.siren = true
 			shown.hand = _slot("item.battery", &"item-battery", false)
 			shown.roster = [
-				_row(1, "Bulk", true, false, "role.dissident"),
+				_row(1, "Bulk", true, false, "role.human"),
 				_row(2, "Olena", false, false, ""),
 				_row(3, "Taras", false, true, ""),
-				_row(4, "Zinga", false, false, "role.dissident"),
+				_row(4, "Zinga", false, false, "role.human"),
 			]
 		&"raising":
 			shown.raising = 0.6

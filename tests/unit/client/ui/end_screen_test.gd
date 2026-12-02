@@ -100,11 +100,11 @@ func test_the_winning_side_reads_the_same_for_everyone_on_its_band() -> void:
 	# crew's win, the danger colour for the dissidents' (the handoff's aliens and humans).
 	# [own role, winning side, band, title, the key]
 	var cases: Array[Array] = [
-		[&"crew", &"crew", &"ToyBand", &"ToyTitleHero", "end.won_engineers"],
-		[&"dissident", &"crew", &"ToyBand", &"ToyTitleHero", "end.won_engineers"],
-		[&"dissident", &"dissidents", &"ToyBandAlert", &"ToyTitleHeroAlert", "end.won_dissidents"],
-		[&"crew", &"dissidents", &"ToyBandAlert", &"ToyTitleHeroAlert", "end.won_dissidents"],
-		[&"", &"dissidents", &"ToyBandAlert", &"ToyTitleHeroAlert", "end.won_dissidents"],
+		[&"crew", &"crew", &"ToyBand", &"ToyTitleHero", "end.won_aliens"],
+		[&"dissident", &"crew", &"ToyBand", &"ToyTitleHero", "end.won_aliens"],
+		[&"dissident", &"dissidents", &"ToyBandAlert", &"ToyTitleHeroAlert", "end.won_humans"],
+		[&"crew", &"dissidents", &"ToyBandAlert", &"ToyTitleHeroAlert", "end.won_humans"],
+		[&"", &"dissidents", &"ToyBandAlert", &"ToyTitleHeroAlert", "end.won_humans"],
 	]
 	for each: Array in cases:
 		var screen := _screen()
@@ -115,7 +115,7 @@ func test_the_winning_side_reads_the_same_for_everyone_on_its_band() -> void:
 		assert_str(screen.winner_shown().text).is_equal(each[4])
 		assert_str(screen.winner_label.theme_type_variation).is_equal(&"ToyTitleOnDark")
 		assert_bool(screen.winner_shown().is_visible_in_tree()).is_true()
-	assert_str(tr("end.won_dissidents")).is_equal("The Dissidents won")
+	assert_str(tr("end.won_humans")).is_equal("The humans won")
 
 
 func test_a_side_with_no_key_or_no_winner_hides_the_winner_line() -> void:
@@ -226,7 +226,7 @@ func test_the_texts_from_code_follow_a_language_switch() -> void:
 	assert_str(screen.countdown_label.text).is_equal("Повернення на корабель через 3…")
 	# The plain keys translate themselves.
 	assert_str(screen.title_label.atr(screen.title_label.text)).is_equal("Вечірка вдалася!")
-	assert_str(screen.winner_label.atr(screen.winner_label.text)).is_equal("Перемогли Інженери")
+	assert_str(screen.winner_label.atr(screen.winner_label.text)).is_equal("Прибульці перемогли")
 	TranslationServer.set_locale("en")
 	assert_str(screen.countdown_label.text).is_equal("Back to the ship in 3…")
 

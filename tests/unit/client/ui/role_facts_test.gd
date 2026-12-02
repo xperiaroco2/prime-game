@@ -20,8 +20,8 @@ func test_an_engineer_has_the_role_and_the_goal_and_no_team() -> void:
 	assert_str(RoleFacts.of(model, _mode).role_key).is_empty()
 	model.fold(&"RoleAssigned", {"role": &"crew"})
 	var facts := RoleFacts.of(model, _mode)
-	assert_str(facts.role_key).is_equal("role.engineer")
-	assert_str(facts.goal_key).is_equal("role.goal.engineer")
+	assert_str(facts.role_key).is_equal("role.alien")
+	assert_str(facts.goal_key).is_equal("role.goal.alien")
 	assert_array(Array(facts.team)).is_empty()
 
 
@@ -31,7 +31,7 @@ func test_a_dissident_has_its_teammates_in_join_order_without_itself() -> void:
 	# The own player is 2; 3 and 1, in any order; 9 left the session (not in the roster).
 	model.fold(&"Teammates", {"role": &"dissident", "peers": PackedInt32Array([3, 2, 9, 1])})
 	var facts := RoleFacts.of(model, _mode)
-	assert_str(facts.goal_key).is_equal("role.goal.dissident")
+	assert_str(facts.goal_key).is_equal("role.goal.human")
 	assert_array(Array(facts.team)).contains_exactly(["Player1", "Player3"])
 
 
