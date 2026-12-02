@@ -10,6 +10,7 @@
 [ext_resource type="Script" uid="uid://bo5h5m5ga21p6" path="res://core/combat/cooldown.gd" id="8_cooldown"]
 [ext_resource type="Script" uid="uid://bjfnw3cnit7no" path="res://core/pinball/use_pinball.gd" id="9_use"]
 [ext_resource type="Script" uid="uid://ucrr8lnem1el" path="res://core/pinball/pinball_target.gd" id="10_target"]
+[ext_resource type="Script" path="res://core/pinball/pinball_rules.gd" id="11_rules"]
 
 [sub_resource type="Resource" id="Seat_at"]
 script = ExtResource("5_at_station")
@@ -25,25 +26,90 @@ script = ExtResource("8_cooldown")
 key = &"pinball_seat"
 seconds = 0.5
 
-[sub_resource type="Resource" id="Target_bumper"]
+[sub_resource type="Resource" id="Target_pop"]
 script = ExtResource("10_target")
-id = &"bumper"
+id = &"pop"
 points = 100
 
-[sub_resource type="Resource" id="Target_kicker"]
+[sub_resource type="Resource" id="Target_sling"]
 script = ExtResource("10_target")
-id = &"kicker"
-points = 50
+id = &"sling"
+points = 10
 
-[sub_resource type="Resource" id="Target_target"]
+[sub_resource type="Resource" id="Target_spinner"]
 script = ExtResource("10_target")
-id = &"target"
+id = &"spinner"
+points = 25
+
+[sub_resource type="Resource" id="Target_orbit_left"]
+script = ExtResource("10_target")
+id = &"orbit_left"
+points = 1000
+
+[sub_resource type="Resource" id="Target_orbit_right"]
+script = ExtResource("10_target")
+id = &"orbit_right"
+points = 1000
+
+[sub_resource type="Resource" id="Target_lane_1"]
+script = ExtResource("10_target")
+id = &"lane_1"
 points = 500
+
+[sub_resource type="Resource" id="Target_lane_2"]
+script = ExtResource("10_target")
+id = &"lane_2"
+points = 500
+
+[sub_resource type="Resource" id="Target_lane_3"]
+script = ExtResource("10_target")
+id = &"lane_3"
+points = 500
+
+[sub_resource type="Resource" id="Target_drop_1"]
+script = ExtResource("10_target")
+id = &"drop_1"
+points = 250
+
+[sub_resource type="Resource" id="Target_drop_2"]
+script = ExtResource("10_target")
+id = &"drop_2"
+points = 250
+
+[sub_resource type="Resource" id="Target_drop_3"]
+script = ExtResource("10_target")
+id = &"drop_3"
+points = 250
+
+[sub_resource type="Resource" id="Target_dock"]
+script = ExtResource("10_target")
+id = &"dock"
+points = 500
+
+[sub_resource type="Resource" id="Seat_rules"]
+script = ExtResource("11_rules")
+lanes = Array[StringName]([&"lane_1", &"lane_2", &"lane_3"])
+skill_points = 5000
+most_multiplier = 5
+drops = Array[StringName]([&"drop_1", &"drop_2", &"drop_3"])
+bank_points = 2000
+dock = &"dock"
+dock_lit_points = 5000
+multiball_balls = 2
+multiball_save_s = 10.0
+jackpot_points = 10000
+orbits = Array[StringName]([&"orbit_left", &"orbit_right"])
+combo_s = 3.0
+combo_points = 2000
+first_save_s = 8.0
+save_s = 6.0
+bonus_per_hit = 100
 
 [sub_resource type="Resource" id="Seat_use"]
 script = ExtResource("9_use")
 balls = 3
-targets = Array[ExtResource("10_target")]([SubResource("Target_bumper"), SubResource("Target_kicker"), SubResource("Target_target")])
+targets = Array[ExtResource("10_target")]([SubResource("Target_pop"), SubResource("Target_sling"), SubResource("Target_spinner"), SubResource("Target_orbit_left"), SubResource("Target_orbit_right"), SubResource("Target_lane_1"), SubResource("Target_lane_2"), SubResource("Target_lane_3"), SubResource("Target_drop_1"), SubResource("Target_drop_2"), SubResource("Target_drop_3"), SubResource("Target_dock")])
+rules = SubResource("Seat_rules")
 
 [sub_resource type="Resource" id="Rule_seat"]
 script = ExtResource("2_rule")
@@ -59,4 +125,4 @@ radius_m = 1.5
 height_m = 2.0
 palette = null
 actions = Array[ExtResource("2_rule")]([SubResource("Rule_seat")])
-metadata/note = "The lobby's pinball machine (GDD 3 \"The pinball\", #1398): E at it takes the seat and starts a game, E again gives it up; the table (server/, #1399) reports the balls and the hits. The balls per game (3), the targets' ids and points (bumper 100, kicker 50, target 500), the radius, the height (the tap's 1.5 m, 2 m) and the seat's Cooldown (0.5 s) are provisional, not a decision (the numbers come on the hall greybox, #1095)."
+metadata/note = "The lobby's pinball machine (GDD 3 \"The pinball\", #1398): E at it takes the seat and starts a game, E again gives it up; the table (server/, #1399, #1753) reports the balls and the hits. The targets, their points and the goals (PinballRules: the skill shot, the lanes and the x5 multiplier, the drops lighting the dock, the 2-ball multiball with its save and jackpot, the orbits' combo, the 8/6 s ball save, the end-of-ball bonus) are #1741's approved plan (https://github.com/xperiaroco2/prime-game/issues/1741#issuecomment-7306477333); every number provisional, tuned on the grey table. The balls per game (3), the radius, the height (the tap's 1.5 m, 2 m) and the seat's Cooldown (0.5 s) are provisional, not a decision."

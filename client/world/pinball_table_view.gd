@@ -14,12 +14,15 @@ extends Node3D
 ## The table scene (a levels/ path, never server/'s PinballTable.SCENE: the client names no
 ## server/ path, E18).
 const SCENE := "res://levels/pinball/pinball_table.tscn"
-## The flippers' swing and turning speed and the ball's radius, as the host's PinballTableSpec
-## ships them (levels/pinball/pinball_table_spec.tres; a test fails when they part): the client
-## draws, the host decides, so these are the look of the host's numbers.
-const SWING_DEG := 50.0
-const SPEED_DEG_S := 1500.0
-const BALL_RADIUS_M := 0.03
+## The flippers' swing and their times up and back down, and the ball's radius, as the host's
+## PinballTableSpec ships them (levels/pinball/pinball_table_spec.tres; a test fails when they
+## part): the client draws, the host decides, so these are the look of the host's numbers.
+const SWING_DEG := 55.0
+const UP_S := 0.025
+const DOWN_S := 0.08
+const BALL_RADIUS_M := 0.02
+## The most balls drawn at once (the multiball's two).
+const MOST_BALLS := 2
 ## The flippers' nodes in the scene and the way each turns about its own Y (the host's turn_sign).
 const FLIPPERS: Dictionary[StringName, float] = {&"FlipperLeft": 1.0, &"FlipperRight": -1.0}
 ## The playfield's thickness under the table's floor (y 0), metres.
@@ -35,11 +38,15 @@ const BALL_COLOUR := Color(0.92, 0.93, 0.95)
 ## in the table's frame. Each body it names wears its mesh in place of the greybox's; without it
 ## (CI's LFS stand-in) the greybox stands.
 const ART := "res://assets/environment/pinball/pinball_table.glb"
+## The art's meshes that dress no body: drawn only.
+const DRAWN_ONLY: Array[StringName] = [&"Playfield", &"Glass"]
 
 ## The held state as the host told it; step() turns the flippers toward it.
 var left := false
 var right := false
+## The first ball's mesh, and every ball's (MOST_BALLS, the first first).
 var ball := MeshInstance3D.new()
+var balls: Array[MeshInstance3D] = []
 ## The table's art (null: ART, when its package is here; tests give their own) and whether the
 ## table wears it.
 var art: PackedScene
@@ -52,18 +59,25 @@ var _angles: Array[float] = []
 var _built := false
 ## The greybox meshes drawn for each body (and the field, "Playfield"), by its name.
 var _greybox: Dictionary[StringName, Array] = {}
+## Every body's meshes by its target id (a drop shows down by hiding them), and each target body's
+## id by its name.
+var _targets: Dictionary[StringName, Array] = {}
+var _target_of: Dictionary[StringName, StringName] = {}
 
 
 func _init() -> void:
 	name = "PinballTable"
-	ball.name = "Ball"
 	var sphere := SphereMesh.new()
 	sphere.radius = BALL_RADIUS_M
 	sphere.height = BALL_RADIUS_M * 2.0
 	sphere.material = _material(BALL_COLOUR)
-	ball.mesh = sphere
-	ball.visible = false
-	add_child(ball)
+	for i in MOST_BALLS:
+		var mesh := ball if i == 0 else MeshInstance3D.new()
+		mesh.name = "Ball" if i == 0 else "Ball%d" % (i + 1)
+		mesh.mesh = sphere
+		mesh.visible = false
+		balls.append(mesh)
+		add_child(mesh)
 
 
 ## Whether the table is drawn (the scene was read and held a flipper pair).
@@ -93,6 +107,12 @@ func build() -> bool:
 		field = box if first else field.merge(box)
 		first = false
 		_greybox_of(owner_body.name).append(mesh)
+		if owner_body.has_meta(&"target_id"):
+			var id := StringName(str(owner_body.get_meta(&"target_id")))
+			_target_of[owner_body.name] = id
+			if not _targets.has(id):
+				_targets[id] = []
+			_targets[id].append(mesh)
 		if sign_of != 0.0:
 			_add_flipper(owner_body, shape, mesh, source)
 		else:
@@ -113,7 +133,8 @@ func step(delta: float) -> void:
 	var held: Array[bool] = [left, right]
 	for i in _pivots.size():
 		var goal := deg_to_rad(SWING_DEG) if held[i] else 0.0
-		_angles[i] = move_toward(_angles[i], goal, deg_to_rad(SPEED_DEG_S) * delta)
+		var seconds := UP_S if held[i] else DOWN_S
+		_angles[i] = move_toward(_angles[i], goal, deg_to_rad(SWING_DEG) / seconds * delta)
 		var turn := FLIPPERS.values()[i] as float * _angles[i]
 		_pivots[i].transform = _rest[i] * Transform3D(Basis(Vector3.UP, turn))
 
@@ -123,11 +144,27 @@ func flipper_angle(index: int) -> float:
 	return _angles[index]
 
 
-## Draws the ball at `place` (table-local), or hides it for null.
+## Draws the first ball at `place` (table-local), or hides it for null; the others hidden.
 func show_ball(place: Variant) -> void:
-	ball.visible = place != null
-	if place != null:
-		ball.position = place as Vector3
+	show_balls([] if place == null else [place])
+
+
+## Draws a ball at each of `places` (table-local, up to MOST_BALLS) and hides the rest.
+func show_balls(places: Array) -> void:
+	for i in balls.size():
+		var shown := i < places.size() and places[i] is Vector3
+		balls[i].visible = shown
+		if shown:
+			balls[i].position = places[i]
+
+
+## Shows the drops: the bodies whose target id is in `down` hidden (dropped into the field), the
+## others shown.
+func show_drops(down: Array[StringName]) -> void:
+	for id: StringName in _targets:
+		for mesh: Variant in _targets[id]:
+			if is_instance_valid(mesh):
+				(mesh as Node3D).visible = not down.has(id)
 
 
 ## Rests the flippers and hides the ball (the session or the match ended).
@@ -197,6 +234,15 @@ func _dress() -> void:
 		if made != null:
 			made.free()
 		return
+	# Art made for another layout would draw parts where the host has none (#1753: the grey table
+	# came before its art): a mesh named for no body of the scene keeps the whole greybox.
+	for node: Node in dressed.find_children("*", "MeshInstance3D", true, false):
+		if not _greybox.has(node.name) and not node.name in DRAWN_ONLY:
+			push_warning(
+				"pinball: the table's art has %s, no body of the scene; greybox" % node.name
+			)
+			dressed.free()
+			return
 	for node: Node in dressed.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
 		var at := _in_scene(mesh, dressed)
@@ -210,6 +256,12 @@ func _dress() -> void:
 		for greybox: Variant in _greybox.get(mesh.name, []):
 			(greybox as Node).free()
 		_greybox.erase(mesh.name)
+		if _target_of.has(mesh.name):
+			var meshes: Array = _targets[_target_of[mesh.name]]
+			meshes.assign(
+				meshes.filter(func(each: Variant) -> bool: return is_instance_valid(each))
+			)
+			meshes.append(mesh)
 		var index := FLIPPERS.keys().find(mesh.name)
 		if index >= 0:
 			mesh.transform = _rest[index].affine_inverse() * at

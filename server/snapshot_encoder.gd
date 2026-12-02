@@ -16,7 +16,7 @@ extends RefCounted
 
 const SNAPSHOT := &"Snapshot"
 const AVATARS := "avatars"
-const BALL := "ball"
+const BALLS := "balls"
 
 ## Snapshot's kind, its cap and its most avatars.
 var kind := 0
@@ -33,7 +33,8 @@ var _header_built := false
 ## var_to_bytes gives it.
 var _entries: Dictionary[int, PackedByteArray] = {}
 var _records: Dictionary[int, PackedByteArray] = {}
-## The pinball's ball the header holds (#1399: {"ball": place}, or empty), and its var_to_bytes.
+## The pinball's balls the header holds (#1399, #1753: {"balls": [...]}, or empty), and their
+## var_to_bytes.
 var _ball := {}
 var _ball_bytes := PackedByteArray()
 
@@ -54,15 +55,15 @@ func start(tick: int) -> void:
 	_records.clear()
 
 
-## The Snapshot of `snapshot` (one viewer's Match.snapshot_for: its "avatars", and its "ball" when
-## the pinball's ball is on the table) under the started tick: WireSchema.encode's bytes, or empty
-## when it refuses them (it logged why). The ball is the same for every viewer (§5), so it sits in
-## the header; one that differs from the header's builds the header and the entries again.
+## The Snapshot of `snapshot` (one viewer's Match.snapshot_for: its "avatars", and its "balls" when
+## the pinball's balls are on the table) under the started tick: WireSchema.encode's bytes, or empty
+## when it refuses them (it logged why). The balls are the same for every viewer (§5), so they sit
+## in the header; balls that differ from the header's build the header and the entries again.
 func payload(snapshot: Dictionary) -> PackedByteArray:
 	var avatars: Dictionary = snapshot.get(AVATARS, {})
 	var ball := {}
-	if snapshot.has(BALL):
-		ball[BALL] = snapshot[BALL]
+	if snapshot.has(BALLS):
+		ball[BALLS] = snapshot[BALLS]
 	var ball_bytes := var_to_bytes(ball)
 	if not _header_built or ball_bytes != _ball_bytes:
 		_header_built = true
@@ -107,7 +108,7 @@ func _entry(peer: int, record: Dictionary) -> PackedByteArray:
 	return entry
 
 
-## The Snapshot of `avatars` under the started tick, with the header's ball: every encode shares
+## The Snapshot of `avatars` under the started tick, with the header's balls: every encode shares
 ## the header's bytes up to the map's count.
 func _message(avatars: Dictionary) -> WireMessage:
 	var fields := {"tick": _tick, AVATARS: avatars}

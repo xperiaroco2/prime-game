@@ -163,6 +163,19 @@ static func events() -> Dictionary[String, Array]:
 		_pinball(
 			0xFFFFFFFF, 0x7FFFFFFF, [true, true, true], [999999999, 9, 999999999], "P".repeat(80)
 		),
+		# #1753's goals: the lanes and the drops as bits, the skill shot's lane, the multiplier, the
+		# last ball's bonus, and the dock, save and multiball flags; the widest values the wire takes.
+		_pinball(
+			5,
+			1,
+			[false, true, true, true, true, true],
+			[0xFFFFFFFF, 255, 0xFFFFFFFF],
+			"Ана",
+			[0xFF, 254, 0xFF, 0xFF, 0xFFFFFFFF]
+		),
+		_pinball(
+			6, 1, [true, false, true, true, false, false], [50, 3, 0], "", [0b101, 2, 0b011, 5, 900]
+		),
 	]
 	found["MirrorPlacesEvent"] = [
 		MirrorPlacesEvent.new(),
@@ -419,7 +432,29 @@ static func state_and_voice() -> Array[WireMessage]:
 		WireMessage.new(&"Snapshot", {"tick": 99, "avatars": avatars}),
 		WireMessage.new(&"Snapshot", {"tick": 0, "avatars": {}}),
 		WireMessage.new(
-			&"Snapshot", {"tick": 7, "ball": Vector3(0.25, 0, -1.5), "avatars": avatars}
+			&"Snapshot",
+			{
+				"tick": 7,
+				"balls": _balls([{"ball": 1, "at": Vector3(0.25, 0, -1.5)}]),
+				"avatars": avatars
+			}
+		),
+		(
+			WireMessage
+			. new(
+				&"Snapshot",
+				{
+					"tick": 8,
+					"balls":
+					_balls(
+						[
+							{"ball": 3, "at": Vector3(0.25, 0, -1.5)},
+							{"ball": 0xFFFF, "at": Vector3(-0.3, 0.02, 0.6)},
+						]
+					),
+					"avatars": {},
+				}
+			)
 		),
 		WireMessage.new(&"VoiceUp", {"seq": 0xFFFF, "opus": PackedByteArray([1])}),
 		_batch(7, [{"speaker": 4, "seq": 0, "strength": 0, "opus": frame}]),
@@ -601,9 +636,21 @@ static func _avatar(
 	}
 
 
-## A PinballState: its game, player, [left, right, in_play], [score, balls_left, best], best_name.
+## The pinball's balls as the wire decodes a list of records (#1753): an Array[Dictionary].
+static func _balls(entries: Array[Dictionary]) -> Array[Dictionary]:
+	return entries
+
+
+## A PinballState: its game, player, [left, right, in_play, dock_lit, saving, multiball] (the last
+## three false when left out), [score, balls_left, best], best_name, and [lanes, skill_lane, drops,
+## multiplier, bonus] (none, -1, none, 1, 0 when empty).
 static func _pinball(
-	game: int, player: int, flags: Array[bool], numbers: Array[int], best_name: String
+	game: int,
+	player: int,
+	flags: Array[bool],
+	numbers: Array[int],
+	best_name: String,
+	goals: Array[int] = []
 ) -> PinballStateEvent:
 	var made := PinballStateEvent.new()
 	made.game = game
@@ -615,6 +662,16 @@ static func _pinball(
 	made.balls_left = numbers[1]
 	made.best = numbers[2]
 	made.best_name = best_name
+	if flags.size() > 3:
+		made.dock_lit = flags[3]
+		made.saving = flags[4]
+		made.multiball = flags[5]
+	if not goals.is_empty():
+		made.lanes = goals[0]
+		made.skill_lane = goals[1]
+		made.drops = goals[2]
+		made.multiplier = goals[3]
+		made.bonus = goals[4]
 	return made
 
 

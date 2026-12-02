@@ -3,11 +3,13 @@ extends GdUnitTestSuite
 ## do at the table (no nudge, no TILT; #1398). It fails when a new part joins core/pinball/, when
 ## a rule holding a pinball part sits on an intent other than Interact and Flippers, or when an
 ## intent, an event or a wire row is named for a nudge or a tilt; a change that adds one is a
-## design change the engineer approves first, and updates this list.
+## design change the engineer approves first, and updates this list (PinballRules: #1741's plan,
+## approved 2026-12-01, #1753).
 
 const PARTS: Array[StringName] = [
 	&"EndPinball",
 	&"Pinball",
+	&"PinballRules",
 	&"PinballSeated",
 	&"PinballTarget",
 	&"PinballTicks",

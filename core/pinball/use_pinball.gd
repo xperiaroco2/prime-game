@@ -13,6 +13,8 @@ extends RuleEffect
 @export var balls := 0
 ## The table's targets and their points (provisional, not a decision).
 @export var targets: Array[PinballTarget] = []
+## The goals over the targets (#1753; none: points alone).
+@export var rules: PinballRules = null
 
 
 func run(ctx: MatchContext) -> void:
@@ -20,7 +22,7 @@ func run(ctx: MatchContext) -> void:
 		Pinball.end(ctx)
 		return
 	var station := Stations.target_of(ctx)
-	Pinball.start(ctx, station.id if station != null else -1, balls, targets)
+	Pinball.start(ctx, station.id if station != null else -1, balls, targets, rules)
 
 
 ## The condition classes a rule holding this effect must hold, not negated (check()): the actor at
@@ -46,6 +48,8 @@ func check(mode: GameMode) -> PackedStringArray:
 			found.append("UsePinball has two targets of id %s" % target.id)
 		else:
 			ids[target.id] = true
+	if rules != null:
+		found.append_array(rules.problems_with(targets))
 	var kinds_rules: Array[Rule] = []
 	for kind: StationKind in Stations.kinds_in(mode):
 		kinds_rules.append_array(kind.actions)

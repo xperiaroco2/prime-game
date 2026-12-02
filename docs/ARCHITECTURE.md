@@ -1060,7 +1060,7 @@ directive has no row, because it reaches no peer.
 | 91 | `EngineBlast` | `stage: u16` (audience *everyone*, #1453: the stage after the drop) | 2; 2 |
 | 92 | `GillFlipped` | `station: station`, `slit: u8`, `open: bool` (audience *everyone*, #1461) | 4; 4 |
 | 93 | `BreakerChain` | `problem: u16`, `breakers: list<station>` (at most 8, `MAX_PROBLEM_STATIONS`), `next: u8`, `since: tick` (optional) (audience *everyone*, #1461) | 24; 24 |
-| 94 | `PinballState` | `game: u32`, `player: maybe<peer>`, flags `bits(left, right, in_play)`, `score: u32`, `balls_left: u8`, `best: u32`, `best_name: name` (audience *everyone*, #1398: the lobby pinball's whole state, §7.1.22). The last free event kind of the range 32 to 95 (#1396 widened it to 103) | 19 to 99; 99 |
+| 94 | `PinballState` | `game: u32`, `player: maybe<peer>`, flags `bits(left, right, in_play, dock_lit, saving, multiball)`, `score: u32`, `balls_left: u8`, `lanes: u8` (a bit per top lane lit), `skill_lane: maybe<u8>` (none: 255, so a lane to 254), `drops: u8` (a bit per drop down), `multiplier: u8`, `bonus: u32` (the last ball's end-of-ball bonus), `best: u32`, `best_name: name` (audience *everyone*, #1398, #1753: the lobby pinball's whole state with its goals, §7.1.22; in `WirePinballRows`). The last free event kind of the range 32 to 95 (#1396 widened it to 103) | 27 to 107; 107 |
 | 95 | `CrystalChanged` | `station: station` (the socket), `charger: station` (optional), `phase: u8`, `item: item` (optional), `tick: tick` (optional) (audience *everyone*, #1461) | 11; 11 |
 | 96 | `BoothStep` | `station: station`, `strip: u16`, `step: u8` (0 `STARTED`, 1 `FLASH`, 2 `PRINTED`, 3 `STOPPED`), `presser: u32`, `frames: u8`, `countdown: u16`, `gap: u16`, `frame: u8`, `record: list<peer: peer, colour: u8, position: vec3, facing: vec3, flags: bits(crouched, sneaking, posed, limp)>` (at most `MAX_PLAYERS` rows), `items: list<item>` (at most `MAX_PLAYERS`) (every field always, the ones a step does not use 0 or empty; audience *everyone*, #1396, §9.5.29; bounded by the schema, not the content) | 17 plus 30 a row and 2 an item; 529 |
 | 97 | `BoothReplay` | `peer: peer`, `station: station`, `strip: u16`, `records: list<list<peer: peer, colour: u8, position: vec3, facing: vec3, flags: bits(crouched, sneaking, posed, limp)>>` (at most `MAX_BOOTH_FRAMES` = 8 frames, `StartBooth.MAX_FRAMES`, a test pins the two; at most `MAX_PLAYERS` rows each), `items: list<item>` (at most `MAX_PLAYERS`) (audience only the joiner, #1474, §4.2; the cap is the schema's size at the maxima, far under the reliable limit) | 10 plus 1 a frame, 30 a row and 2 an item; 3890 |
@@ -1073,7 +1073,7 @@ directive has no row, because it reaches no peer.
 
 | Kind | Message | Dir | Lane | Fields | Bytes; cap |
 |---|---|---|---|---|---|
-| 104 | `Snapshot` | H→C | LATEST | `tick: tick` (the host tick whose state it shows); optional `ball: vec3` (#1399, §7.1.22: the lobby pinball's ball in the table's frame, while a game has one on the table, the same for every peer; before the avatars, which stay the last field); `avatars: map<peer, avatar>`, an avatar being `position: vec3`, `velocity: vec3`, `facing: vec3`, flags `u8` (1 `downed`, M4-2; 2 `invulnerable`, M4-3: strikes skip the player at that tick; 4 `crouched`, #790: only a living player, in any phase since #991, §7.1.17; 8 `sneaking`, #990: only a living player that is not crouched, §9.5.24; 16 `posed`, #1296: only a living player, §7.1.19; 32 `limp`, #1393: only a living player lying limp, §7.1.21; other bits 0), `drunk: u8` (#1390, §7.1.20: how drunk the player is, 0..`PlayerRules.drunk_max`, the same for every peer),, `wheel_pose: u8` (#1485, §7.1.23: the pose wheel's pose as `WheelPoseCode`, 0 none, only a living player that is not limp), `held_item: item` (optional), `belt_item: item` (optional, M4-5), `belt_item2: item` (optional, #1218: the higher belt place). Every living or downed player's avatar, never a dead one's, and the viewer's own only while it is knocked down or limp (§5) | 410 (9 avatars); 1024 (16 avatars and the ball: 802; a knocked-down viewer's holds its own, KE5) |
+| 104 | `Snapshot` | H→C | LATEST | `tick: tick` (the host tick whose state it shows); optional `balls: list<ball>` under the flag `has_balls` (#1399, #1753, §7.1.22: up to two, a ball being `ball: u16`, the table's id, and `at: vec3`, its place in the table's frame; while a game has one on the table, the same for every peer; before the avatars, which stay the last field; `WirePinballRows.balls`); `avatars: map<peer, avatar>`, an avatar being `position: vec3`, `velocity: vec3`, `facing: vec3`, flags `u8` (1 `downed`, M4-2; 2 `invulnerable`, M4-3: strikes skip the player at that tick; 4 `crouched`, #790: only a living player, in any phase since #991, §7.1.17; 8 `sneaking`, #990: only a living player that is not crouched, §9.5.24; 16 `posed`, #1296: only a living player, §7.1.19; 32 `limp`, #1393: only a living player lying limp, §7.1.21; other bits 0), `drunk: u8` (#1390, §7.1.20: how drunk the player is, 0..`PlayerRules.drunk_max`, the same for every peer),, `wheel_pose: u8` (#1485, §7.1.23: the pose wheel's pose as `WheelPoseCode`, 0 none, only a living player that is not limp), `held_item: item` (optional), `belt_item: item` (optional, M4-5), `belt_item2: item` (optional, #1218: the higher belt place). Every living or downed player's avatar, never a dead one's, and the viewer's own only while it is knocked down or limp (§5) | 410 (9 avatars); 1024 (16 avatars and two balls: 819; a knocked-down viewer's holds its own, KE5) |
 | 112 | `VoiceUp` | C→H | VOICE | `seq: u16` (the speaker's frame counter), `opus` (one 20 ms frame, 1 to 500 bytes) | 47; 502 |
 | 114 | `VoiceBatch` | H→C | VOICE | `tick: tick` (the host tick whose routing let its frames through, E11); `frames: list<frame>` (1 to 101 in practice, the cap bounds it first), a frame being `speaker: peer`, `seq: u16` (renumbered per speaker and listener, §4.5), `strength: u8` (how strongly the speaker's voice is changed, the same for every listener that hears it, 0 for not at all, from the phase's voice rule, #1392, §6.6) and `opus: sized_opus` (a u16 length, then 1 to 500 bytes). One poll's frames for one listener (M5-4b, #374); each frame decodes to the `VoiceDown` (speaker, seq, tick, opus) it stands for and its strength. Kind 113, protocol 7's single-frame `VoiceDown`, is retired | 59 (one 45 B frame), 9 frames: 491; 1024 |
 
@@ -1110,7 +1110,7 @@ The rules of the table:
   roster, and is 15 since `release/m7` reached `main` (#837) with #647's `ZoneProgress` (67) and #643's `Throw`
   (17) and `ItemThrown` (68): on `release/m7` they were its own 11 and 12 (kinds 66, 15 and 67), renumbered above
   `main`'s highest in one bump; 16 since #796 added `Interact` (18), 17 since #779 added `ItemVanished` (69), 18 since #797 added
-  `SwitchChanged` (70) and `ButtonPressed` (71), 19 since #771 added `ItemChanged` (72), 20 since #770 made `Interact`'s `station` optional and added its optional `item` (18), 21 since #780 let a station refuse a use `wrong_item` (a new `Rejected` reason, no row changed), 22 since #772 added `OrderPosted` (73) and `HerbsDealt` (74), 23 since #807 added `LiftChanged` (75) and `PartNeeded` (76), 24 since #781 added `FilmLoaded` (77) and `ShotTaken` (78) and the reasons `no_film`, `no_frames_left` and `film_exposed`, 25 since #638 ended `Hello` with the return key (`key`, no new row), 26 since #773 added `GrillLoaded` (79) and `IngredientPlaced` (80), 27 since #808 added `FitChanged` (81) and `PartFitted` (82), 28 since #782 added `PhotoPrinted` (83) and `PhotoHung` (84) and the reasons `nothing_to_print` and `no_photo`, 29 since #790 added the `crouched` flag to `MoveClaim`'s and `MoveClaimReliable`'s flags (8), the avatar's (4) and `ShotTaken`'s record row's (2), no new row, 30 since #847 let a knocked-down viewer's snapshot carry its own avatar and added the `Rejected` reason `moving`, 31 since #990 added the `sneaking` flag to `MoveClaim`'s and `MoveClaimReliable`'s flags (16) and the avatar's (8), no new row, 32 since #775 raised `SettingsChanged`'s shortfalls from 32 to 64 entries, no new row, 34 since #810 raised `SettingsChanged`'s `needed_markers` and `map_markers` from 32 to 64 entries, no new row (33 was held by #1101's open PR #1109, which took its base's plus one at its rebase; a skipped number is harmless, the versions only have to match), 35 since #1101 dropped `IngredientPlaced`'s `right` (80) and added `BurgerPlated` (85) and `BurgerServed` (86), 36 since #1218 added `Draw` (19), the `place` of `ItemPickedUp` (48) and `Swapped` (64) and the avatar's `belt_item2` (Snapshot 96, `ShotTaken` 78), 37 since #1296 added `Pose` (20) and the avatar's `posed` flag (16), no `ShotTaken` change, 38 since #1390 added the avatar's `drunk` (a u8 after the flags) and `SelfStatus`' `drunk` (54), no `ShotTaken` change, 39 since #1389 added `HandOver` (21), 40 since #1393 added the avatar's `limp` flag (32), no `ShotTaken` change, 41 since #1383 added `SelfStatus`' `posed` (54), no `ShotTaken` change, 42 since #1434 added `TakeOffer` (22), `CancelOffer` (23), `OfferMade` (87) and `OfferEnded` (88), 43 since #1438 added `UseSecondary` (24) and moved the debug kinds `ForceRole` and `ForceClock` from 24 and 25 to 28 and 29, 44 since #1404 added `Welcome`'s `items` (33) and raised its cap to 8192, 45 since #1295 let `SwitchChanged` (70) name a world toggle's station, whose level parts an older client would not move (no row changed). 46 since #1453 added `EngineProblemOpened` (89), `EngineProblemFixed` (90) and `EngineBlast` (91), 47 since #1461 added `GillFlipped` (92), `BreakerChain` (93) and `CrystalChanged` (95), 48 since #1398 added `Flippers` (25) and `PinballState` (94). 49 since #1392 added the `VoiceBatch` frame's `strength` (114), 50 since #1396 added `BoothStep` (96) and widened the event range: `FIRST_STATE` and `Snapshot` moved from 96 to 104 (#1475), 51 since #1485 added `WheelPose` (26), `SelfStatus`' `wheel_pose` (54) and the avatar's `wheel_pose` (a u8 after `drunk`), no `ShotTaken` change. 52 since #1399 added the `Snapshot`'s optional `ball` (104), 53 since #1522 added `Welcome`'s `facing` after `spot` (33) and `Correction`'s after `velocity` (56), 54 since #1474 added `BoothReplay` (97), 55 since #1585 added `ShipZapped` (98), 56 since #1489 added `PrintStarted` (99), 57 since #1394 added `MirrorPlaces` (100) and raised `SettingsChanged`'s `needed_colours` and `palettes` from 32 to 64 entries, 58 since #1627 put `MatchEnded`'s `side` under a flag (`has_side`, 57; no side when an aliens-only match runs out of time), 59 since #1731 added `HitLanded` (101). M4's protocol PRs each set it to their
+  `SwitchChanged` (70) and `ButtonPressed` (71), 19 since #771 added `ItemChanged` (72), 20 since #770 made `Interact`'s `station` optional and added its optional `item` (18), 21 since #780 let a station refuse a use `wrong_item` (a new `Rejected` reason, no row changed), 22 since #772 added `OrderPosted` (73) and `HerbsDealt` (74), 23 since #807 added `LiftChanged` (75) and `PartNeeded` (76), 24 since #781 added `FilmLoaded` (77) and `ShotTaken` (78) and the reasons `no_film`, `no_frames_left` and `film_exposed`, 25 since #638 ended `Hello` with the return key (`key`, no new row), 26 since #773 added `GrillLoaded` (79) and `IngredientPlaced` (80), 27 since #808 added `FitChanged` (81) and `PartFitted` (82), 28 since #782 added `PhotoPrinted` (83) and `PhotoHung` (84) and the reasons `nothing_to_print` and `no_photo`, 29 since #790 added the `crouched` flag to `MoveClaim`'s and `MoveClaimReliable`'s flags (8), the avatar's (4) and `ShotTaken`'s record row's (2), no new row, 30 since #847 let a knocked-down viewer's snapshot carry its own avatar and added the `Rejected` reason `moving`, 31 since #990 added the `sneaking` flag to `MoveClaim`'s and `MoveClaimReliable`'s flags (16) and the avatar's (8), no new row, 32 since #775 raised `SettingsChanged`'s shortfalls from 32 to 64 entries, no new row, 34 since #810 raised `SettingsChanged`'s `needed_markers` and `map_markers` from 32 to 64 entries, no new row (33 was held by #1101's open PR #1109, which took its base's plus one at its rebase; a skipped number is harmless, the versions only have to match), 35 since #1101 dropped `IngredientPlaced`'s `right` (80) and added `BurgerPlated` (85) and `BurgerServed` (86), 36 since #1218 added `Draw` (19), the `place` of `ItemPickedUp` (48) and `Swapped` (64) and the avatar's `belt_item2` (Snapshot 96, `ShotTaken` 78), 37 since #1296 added `Pose` (20) and the avatar's `posed` flag (16), no `ShotTaken` change, 38 since #1390 added the avatar's `drunk` (a u8 after the flags) and `SelfStatus`' `drunk` (54), no `ShotTaken` change, 39 since #1389 added `HandOver` (21), 40 since #1393 added the avatar's `limp` flag (32), no `ShotTaken` change, 41 since #1383 added `SelfStatus`' `posed` (54), no `ShotTaken` change, 42 since #1434 added `TakeOffer` (22), `CancelOffer` (23), `OfferMade` (87) and `OfferEnded` (88), 43 since #1438 added `UseSecondary` (24) and moved the debug kinds `ForceRole` and `ForceClock` from 24 and 25 to 28 and 29, 44 since #1404 added `Welcome`'s `items` (33) and raised its cap to 8192, 45 since #1295 let `SwitchChanged` (70) name a world toggle's station, whose level parts an older client would not move (no row changed). 46 since #1453 added `EngineProblemOpened` (89), `EngineProblemFixed` (90) and `EngineBlast` (91), 47 since #1461 added `GillFlipped` (92), `BreakerChain` (93) and `CrystalChanged` (95), 48 since #1398 added `Flippers` (25) and `PinballState` (94). 49 since #1392 added the `VoiceBatch` frame's `strength` (114), 50 since #1396 added `BoothStep` (96) and widened the event range: `FIRST_STATE` and `Snapshot` moved from 96 to 104 (#1475), 51 since #1485 added `WheelPose` (26), `SelfStatus`' `wheel_pose` (54) and the avatar's `wheel_pose` (a u8 after `drunk`), no `ShotTaken` change. 52 since #1399 added the `Snapshot`'s optional `ball` (104), 53 since #1522 added `Welcome`'s `facing` after `spot` (33) and `Correction`'s after `velocity` (56), 54 since #1474 added `BoothReplay` (97), 55 since #1585 added `ShipZapped` (98), 56 since #1489 added `PrintStarted` (99), 57 since #1394 added `MirrorPlaces` (100) and raised `SettingsChanged`'s `needed_colours` and `palettes` from 32 to 64 entries, 58 since #1627 put `MatchEnded`'s `side` under a flag (`has_side`, 57; no side when an aliens-only match runs out of time), 59 since #1731 added `HitLanded` (101), 60 since #1753 added `PinballState`'s goals (94: `lanes`, `skill_lane`, `drops`, `multiplier`, `bonus` and the flags `dock_lit`, `saving`, `multiball`) and made the `Snapshot`'s ball block up to two balls by id (104). M4's protocol PRs each set it to their
   base's plus one at the rebase before the merge (the M4 ADR §4).
 - **The content** (E1). `Hello.content` is the content hash: the game mode's (`ContentHash.of`, §3.3) combined with
   `FileAccess.get_sha256` of every level file the mode names (the lobby and the maps). `ContentHash` covers scripts
@@ -1665,12 +1665,14 @@ one) and `ButtonPressed` counts its station's `presses`; neither keeps a peer (t
 ##### 4.6.1.3 The pinball fold (E25, #1398)
 `ClientModel.pinball` (`ClientPinball`, `client/net/client_pinball.gd`) folds the public `PinballState` (§4.2): the
 game's serial, the seated player (-1: the seat is free), the flippers, the ball in play, the score, the balls left,
-and the lobby's best score with its owner's name. `ClientModel.clear_match()` (`LoadMatch`, entering the lobby)
+the goals' state, and the lobby's best score with its owner's name. `ClientModel.clear_match()` (`LoadMatch`, entering the lobby)
 forgets the game and keeps the best and its name: they are the lobby's, as the host keeps them in
 `MatchState.session_part_state` and tells them again after `ResetMatch` (§7.1.22). The ball (#1399) comes in the
 snapshots: `ClientModel.fold_snapshot` hands each snapshot it keeps (inside its tick guard, so an older one changes
-nothing) to `ClientPinball.fold_snapshot`, which sets `ball_shown`, `ball` (the table's frame) and `ball_tick`, and a
-snapshot with no ball block clears it, so no ball stays drawn after `BallLost`; `clear_match()` clears it too.
+nothing) to `ClientPinball.fold_snapshot`, which sets `balls` (the table's ball id -> its place in the table's frame,
+#1753) and `ball_tick`, and a snapshot with no ball block clears them, so no ball stays drawn after its `BallLost`;
+`clear_match()` clears them too. The goals' state (#1753: `lanes`, `skill_lane`, `drops`, `dock_lit`, `multiplier`,
+`saving`, `multiball`, `bonus`) is folded with the rest and cleared with the game.
 Nothing is predicted; the views (the table, the display, the close-up camera) are §4.7.63. Tests:
 `tests/unit/client/net/client_pinball_test.gd`.
 
@@ -5698,8 +5700,8 @@ are (§4.7.58).
 
 #### 4.7.63 The pinball's client (#1400)
 The client half of the lobby's pinball (§7.1.22, §9.5.28; GDD §3 "The pinball"), from the own `ClientModel`'s
-`ClientPinball` alone (`PinballState`, which everyone gets, and the snapshot's ball, §4.6.1.3); the wire, `core/` and
-`server/` are unchanged, and nothing is predicted. `PinballViews` (`client/world/pinball_views.gd`, in `ItemWorld`
+`ClientPinball` alone (`PinballState`, which everyone gets, and the snapshot's balls, §4.6.1.3); nothing is
+predicted. `PinballViews` (`client/world/pinball_views.gd`, in `ItemWorld`
 after `BoothViews`, physics priority 8: after `AvatarViews`' -80, which sets the frame's render tick) holds four parts.
 - **The places.** Marker3Ds found by group in the level (`TABLE_GROUP` `pinball_table`: the table scene's origin and
   axes, its -Z up the table; `CLOSE_UP_GROUP` `pinball_closeup`: the close-up camera's pose; `DISPLAY_GROUP`
@@ -5717,11 +5719,15 @@ after `BoothViews`, physics priority 8: after `AvatarViews`' -80, which sets the
   physics body in the client's tree (a collider would stop the own player's rays and body). With the art's table
   (`ART`, `assets/environment/pinball/pinball_table.glb`, #1702) each body it names (and the `Playfield`) wears its art
   mesh in place of the greybox's, at its place in the table's frame, a flipper's under its pivot; the `Glass` is drawn
-  only; without it (CI's stand-in) the greybox stands. The cabinet (`pinball.glb`) is the level's `Pinball/Look` over a
+  only; without it (CI's stand-in) the greybox stands, and art with a mesh named for no body of the scene (made for
+  another layout: the grey table of #1753 came before its art) is not worn at all. The cabinet (`pinball.glb`) is the level's `Pinball/Look` over a
   0.9 x 1.9 x 1.73 m box, the play spot 0.575 m in front of it (z 2.0). The flippers turn toward
-  `PinballState`'s `left` and `right` on receipt at the host's swing and speed (`SWING_DEG` 50, `SPEED_DEG_S` 1500,
-  `BALL_RADIUS_M` 0.03: the view's own copies of `PinballTableSpec`'s shipped values, a test fails when they part).
-  The ball is drawn where `PinballBallTrack` (pure) puts it at `AvatarViews.drawn_at`, the remote bodies' render tick:
+  `PinballState`'s `left` and `right` on receipt at the host's swing and times (`SWING_DEG` 55, `UP_S` 0.025,
+  `DOWN_S` 0.08, `BALL_RADIUS_M` 0.02: the view's own copies of `PinballTableSpec`'s shipped values, a test fails when
+  they part). The drops `PinballState.drops` has down are hidden (`show_drops`: the bits name the drop ids of the
+  own mode's `UsePinball.rules`, `PinballViews.drop_ids`). Each ball (up to `MOST_BALLS` 2, the multiball's) has its
+  own `PinballBallTrack` by its id (`PinballViews.tracks`; a ball gone `KEEP_TICKS` is dropped) and is drawn where the
+  track (pure) puts it at `AvatarViews.drawn_at`, the remote bodies' render tick:
   linear between two samples that show it, held past the newest (no extrapolation), hidden from the tick of a sample
   without it (never earlier: a draining ball is seen to the drain), a jump over `SNAP_M` 0.5 m held until the newer
   tick (a new ball is not slid across), a tick at or below the newest ignored (`snapshot_received` also fires for a
@@ -7898,54 +7904,95 @@ lobby's best score and whose it is; it cannot be nudged. `core/pinball/` (`Pinba
   missed one is repaired by the next. `PinballTicks` tells it again to everyone when a present player was not told
   yet (a joiner; every player after `ResetMatch`, which made a new `Machine`), once the session played a game: before
   that every peer's default (nobody seated, best 0) is the state. The client folds it (§4.6.1.3); the views are §4.7.63.
-- **The table interface.** The ball runs on the host's server side, a small physics scene stepped on the host's
-  physics frame, host-authoritative: no client ever positions the ball. `server/` reports into `core/` with four
+- **The goals** (`PinballRules`, §9.4, #1753; the engineer's yes on #1741's plan). `UsePinball.rules` names which
+  targets are the top lanes, the drop bank, the dock and the orbits, and the bonuses and timers on top of each
+  target's points; `Pinball.report` runs them, each change in the one `PinballState`:
+  - the skill shot: a fresh ball's `BallLaunched` draws one blinking lane (`skill_lane`, through
+    `ctx.rng(rules.rng_purpose)`); the ball's first hit in it adds `skill_points`, any other first hit ends it;
+  - the lane change: a flipper press (up from down) shifts the lit lanes and the blinking one, the left one to the
+    left, the right one to the right, wrapping;
+  - the lanes: each lights when hit; all lit add one to `multiplier` (to `most_multiplier`) and go dark;
+  - the drops: each stays down once hit (`drops`, a bit per drop); all down add `bank_points` and light the dock;
+  - the dock: lit, it adds `dock_lit_points` and starts the multiball (`wanted` 2, its own save of
+    `multiball_save_s` in place of the ball's, none at 0, `jackpot_points` on each orbit hit); the multiball ends
+    when one ball is left with the save off, and the drops stand up (at once with `multiball_balls` 1: no
+    multiball);
+  - the orbits: a second orbit within `combo_s` (above 0) of the last adds `combo_points`;
+  - the ball save: a fresh ball's launch starts it (`first_save_s` for the first ball, `save_s` after); a single
+    ball lost in it comes back once (the ball count kept, no new save, its skill shot gone, the save off); in a
+    multiball every ball lost while it runs comes back; `PinballTicks` ends it at its last tick with one
+    `PinballState`;
+  - the end of a ball: `bonus_per_hit` per hit of the ball times the multiplier (`bonus`, kept for the display;
+    both it and the score stop at `MAX_SCORE`), then the multiplier, the lit lanes and the save reset; the game's
+    end puts every light out (the lanes, the drops, the dock).
+- **The table interface.** The balls run on the host's server side, the table's own 2D physics stepped on the host's
+  physics frame, host-authoritative: no client ever positions a ball. `server/` reports into `core/` with four
   commands it originates (`Intents.TABLE_REPORTS`, peer 0, no wire row: never decodable from the network, as
   `BodyMoved`), queued like the others and taken in every phase (`Match._dispatch` hands them to `Pinball.report`
   before the allowlist):
-  - `BallLaunched(game: int)`: a ball is on the table; it counts while no ball is and balls are left.
-  - `TargetHit(game: int, target: String)`: a `PinballTarget`'s id was hit while a ball is on the table; its
-    `points` add to the score. An id the game's data does not hold is a table bug: a match error in `diagnostics`
-    (`ctx.error`), no event.
-  - `BallLost(game: int)`: the ball left the table; one ball fewer, and the last ends the game.
-  - `BallMoved(game: int, position: Vector3)`: the ball's place, in the table's own frame (metres, the origin at the
-    table scene's root; the view puts the table on the machine). Kept only while that game has a ball on the table
-    (`Machine.ball`, `ball_placed`; cleared by `BallLaunched`, `BallLost` and the end), logged for the replay like
-    every command, and it emits nothing: the snapshots carry it (`Pinball.shown_ball`, below).
+  - `BallLaunched(game: int, ball: int)`: ball `ball` (the table's id, rising per game and wrapping within
+    `Pinball.MOST_BALL_ID`, the Snapshot's u16) is on the table; it counts while the game holds fewer balls
+    (`Machine.balls`) than `Machine.wanted` (one; the multiball's two) and balls are left.
+  - `TargetHit(game: int, target: String, ball: int)`: a `PinballTarget`'s id was hit by ball `ball`; its
+    `points` add to the score and the goals run, only while that ball is on the game's table (a ball launched past
+    `wanted` in flight scores nothing; a hit naming no ball, `StubTable`'s, counts for the game). An id the game's data does not hold is a table bug: a match error in
+    `diagnostics` (`ctx.error`), no event.
+  - `BallLost(game: int, ball: int)`: ball `ball` left the table; the last one off ends the ball (or is saved), and
+    the last ball ends the game.
+  - `BallMoved(game: int, ball: int, position: Vector3)`: a ball's place, in the table's own frame (metres, the
+    origin at the table scene's root; the view puts the table on the machine). Kept only while that ball is on the
+    table (`Machine.balls`), logged for the replay like every command, and it emits nothing: the snapshots carry it
+    (`Pinball.shown_balls`, below).
 
   Each names the game it belongs to, `game`, the serial of the game `PinballState.game` announced (rising per session,
   never repeated across `ResetMatch`). A report of another game (a report still queued when a game ended and the next
-  began, or one with no game running) or one that does not fit (a second launch, a hit, a loss or a place with no
-  ball on the table) is ignored: no event, no error, since a report in flight at a release is a normal race.
-  `StubTable` (`tests/fixtures/pinball/stub_table.gd`) plays the interface with scripted reports and no physics.
-- **The ball for everyone.** While a ball has a place, `Match.snapshot_for` (`Snapshots.sent`) gives every peer the
-  same public `ball` beside the avatars (no ball, no key); the Snapshot's optional ball block carries it (§4.3, kind
-  104, protocol 52) and the client folds it (§4.6.1.3). The position only: the views (§4.7.63) interpolate between
-  snapshots. The flippers are not in the snapshot: watchers animate them from `PinballState`'s `left` and `right`
-  (reliable, to everyone), one source for one fact.
-- **The table** (`server/pinball_table.gd`, `PinballTable`, #1399). Godot physics (Jolt) on the host in `server/`, as
-  the knockdown bodies (§7.1.18): a `World3D` of its own through `PhysicsServer3D`, no Node in a tree. `HostSession`
-  builds it for a host with physics (`HostWorldQuery`; the bots and the core runner set a scripted one, §4.6.3),
-  steps it last in every step
-  (after step 4, so a flipper turns in the frame its intent is applied) against the live game (a read-only
-  `Pinball.game(state)`, so a re-told or stale `PinballState` cannot relaunch
-  a ball), and puts its reports at the head of the step-4 batch after the bodies' (§4.5): `BallLaunched`,
-  `TargetHit`, `BallLost` oldest first, then one `BallMoved` while a ball lives, so the launch tick's snapshot already
-  shows the ball. One game at a time: a new serial or nobody seated frees the ball and rests the flippers. While a
-  game runs and core has no ball in play with balls left, it launches one `launch_delay_s` after the game starts or a
-  ball is lost (no plunger, no new intent: the engineer's provisional answer, #507). The ball is lost past the
-  `Drain` marker, outside the walls' bounds (the catch), or after `stuck_s` slower than `stuck_mps` while no flipper
-  is held (a cradled ball is not stuck; `stuck_s` 0 turns it off). A target is found by a shape query each frame (the
-  ball's radius plus `touch_m`, engine-agnostic, no contact callbacks) and scores once per touch; its `kick` metadata
-  (or the spec's `kick_mps`) pushes the ball away. The flippers are kinematic bodies turned toward their held state
-  at `flipper_speed_deg_s` up to `flipper_swing_deg` (on Jolt a moving flipper throws the ball). Idle costs nothing:
-  the scene is read at the first game, the space is inactive and holds no ball while no game runs, and the session's
-  end clears it.
-  - **The scene contract** (`levels/pinball/pinball_table.tscn`, a greybox the engineer replaces; the numbers in
-    `levels/pinball/pinball_table_spec.tres`, `PinballTableSpec`, provisional, §9.5.28): a `StaticBody3D` is a wall,
-    or a scoring target with metadata `target_id` (a `PinballTarget`'s id; `kick`, m/s, its own push); the
-    `AnimatableBody3D`s `FlipperLeft` and `FlipperRight` turn about their own origin and Y axis; `Marker3D`
-    `BallStart` (its -Z the launch) and `Marker3D` `Drain` (the ball is lost past its Z). A scene with problems
+  began, or one with no game running) or one that does not fit (a ball launched twice or past `wanted`, a hit with no
+  ball on the table, a loss or a place of a ball not on it) is ignored: no event, no error, since a report in flight
+  at a release is a normal race. `StubTable` (`tests/fixtures/pinball/stub_table.gd`) plays the interface with
+  scripted reports and no physics.
+- **The balls for everyone.** While a ball has a place, `Match.snapshot_for` (`Snapshots.sent`) gives every peer the
+  same public `balls` beside the avatars (`[{ball, at}]` by id, up to two; no ball, no key); the Snapshot's optional
+  ball block carries it (§4.3, kind 104, protocol 60) and the client folds it (§4.6.1.3). The places only: the views
+  (§4.7.63) interpolate each ball between snapshots. The flippers are not in the snapshot: watchers animate them from
+  `PinballState`'s `left` and `right` (reliable, to everyone), one source for one fact.
+- **The table** (`server/pinball_table.gd`, `PinballTable`, #1399; its physics `server/pinball_physics.gd`,
+  `PinballPhysics`, #1753). The table's own 2D physics, not the engine's: the field is flat, so the balls move in its
+  XZ plane, each frame cut into substeps of `substep_s` (1 ms). The engine at the host's 60 Hz turned a flipper 25°
+  between two frames and threw the same shot anywhere up the table (#1741's probe); at 1 ms a flipper turns about 2°
+  and the fastest ball moves 5.5 mm, under the thinnest rail's half width plus the ball's radius, so nothing tunnels.
+  Walls are capsule edges found through a grid (a box's four sides, a thin box's one round-ended capsule, a
+  cylinder's point); a flipper is a tapered capsule turning about its pivot (`flipper_up_s` up, `flipper_down_s`
+  back) whose surface speed goes into the bounce; pops and slings add their `kick` along the contact normal with a
+  seeded spread (`kick_jitter`, `kick_turn_deg`; the generator seeded per game's serial, so no two kicks loop and a
+  game's kicks repeat only for its own serial); drops are solid while `core/` has them up; a gate stops a ball from
+  one side only (the shooter lane's exit, the top of the left orbit); sensors report a ball's centre entering them
+  (a lane; an orbit only going up the table; the spinner one turn per `1/spins_per_mps` m/s, at most `most_spins`);
+  the dock catches a ball slower than `dock_catch_mps` near its centre (one at a time), holds it `dock_hold_s` and
+  throws it along its `eject_deg`; a drop or a stand-up target scores only from its face (its body's +Z), so a ball
+  falling on a drop's back bounces off it and lowers nothing; two balls meet as equal spheres. The substep is held
+  to 0.5 to 4 ms and at most 100 a frame, whatever the spec says. `HostSession` builds it for a host with physics
+  (`HostWorldQuery`; the bots and the core runner set a scripted one, §4.6.3), steps it last in every step (after
+  step 4, so a flipper turns in the frame its intent is applied) against the live game (a read-only
+  `Pinball.game(state)`: the seat, the serial, the balls left, `wanted`, the drops down, the held flippers, so a
+  re-told or stale `PinballState` cannot relaunch a ball), and puts its reports at the head of the step-4 batch after
+  the bodies' (§4.5): `BallLaunched`, `TargetHit`, `BallLost` oldest first, then one `BallMoved` per ball, so the
+  launch tick's snapshot already shows it. One game at a time: a new serial or nobody seated drops the balls and rests
+  the flippers. While a game runs and the table holds fewer balls than `wanted` with balls left, it launches one
+  `launch_delay_s` later at `launch_mps` (a seeded `launch_jitter`) along `BallStart`'s -Z (no plunger, no new intent:
+  the engineer's provisional answer, #507); a ball resting at the launch spot that long is launched again. A ball is
+  lost past the `Drain` marker, outside the walls' bounds (the catch), or after `stuck_s` slower than `stuck_mps`
+  while no flipper is held (a cradled ball is not stuck; `stuck_s` 0 turns it off). Idle costs nothing: the scene is
+  read at the first game, nothing steps while no game runs, and the session's end clears it. A frame with one ball
+  costs the host under a millisecond (#1753's probe: about 0.8 ms).
+  - **The scene contract** (`levels/pinball/pinball_table.tscn`, the grey table; the numbers in
+    `levels/pinball/pinball_table_spec.tres`, `PinballTableSpec`, provisional, §9.5.28): a `StaticBody3D`'s box and
+    cylinder `CollisionShape3D`s (their Y ignored) are one part; metadata `target_id` (a `PinballTarget`'s id) makes it
+    score, `kind` says what it is (`wall` by default, `target` by default with an id, `pop`, `sling`, `drop`, `lane`,
+    `orbit`, `spinner`, `dock`, `gate`: solid only for a ball on its body's -Z side), `kick` (m/s) a pop's or a sling's
+    push, `bounce` its own, `eject_deg` the dock's throw (degrees from +X toward +Z); the `AnimatableBody3D`s
+    `FlipperLeft` and `FlipperRight`, one box each, turn about their own origin and Y axis (the pivot; the flipper runs
+    to the box's far end, its depth the width at the pivot, `tip_radius_m` the radius at the tip); `Marker3D`
+    `BallStart` (its -Z the launch) and `Marker3D` `Drain` (a ball is lost past its Z). A scene with problems
     (`PinballTable.errors`, each pushed once) leaves the table inert, and the host reports it in
     `HostSession.table_errors` after the first game, with the targets the scene and the game's `UsePinball` disagree
     on (both ways), while the session runs on (§4.5, #1510).
@@ -8542,7 +8589,7 @@ names the facts that do.
 | `ClearItems` | removes every item of the match, in ascending item id, as `VanishTicks` does (`Items.vanish`: out of any hand or belt, a two-handed item too, out of `MatchState`, its id queued for reuse); the base mode's `Countdown, countdown_done → Loading` row (#1388), so nothing held, stashed or put down in the lobby's hall reaches Pregame or Round. Items only: a station that holds an item keeps its own reference, so a lobby thing that locks an item on a station clears its own state at the same row | none | `ItemVanished` (everyone), per item | `core/items/clear_items.gd` |
 | `EndLimps` | everyone limp gets up where its body lies, in ascending peer order (`LifeRules.get_up`, #1393, §7.1.21): the base mode's `Countdown, countdown_done → Loading` row, so no limp and no host body outlasts the lobby level (a hit's limp gets up at full health). With `restore_health`, then every living player below full health is back at full (`LifeRules.restore_health`, its `SelfStatus` touched; #1439) | `restore_health` (default false; the base mode true) | `StopBody` (server), `Correction` (the player) | `core/life/end_limps.gd` (`tests/unit/life/limp_test.gd`, `lobby_hit_test.gd`) |
 | `EndOffers` | every open offer ends (`Offers.end_all`, #1434): the base mode's `Countdown, countdown_done → Loading` and the Round's rows out, so no offer outlasts its phase | none | `OfferEnded` (everyone) | `core/items/end_offers.gd` |
-| `UsePinball` | the actor's Interact at the pinball (#1398, §7.1.22): with the seat free it takes the seat and a game of `balls` balls starts with the `targets`' points (`Pinball.start`); the seated player's own Interact gives the seat up and ends the game (`Pinball.end`). Only in a station kind's rule on `Interact`, after `AtStation`, `StationInSight` and `PinballUsable`; `PinballTicks.problems` holds | `balls` (1 to 9), `targets` (`PinballTarget`s: `id` and `points`, 1 to 100000; at least one, ids unique); the base mode 3 and bumper 100, kicker 50, target 500 (provisional, not a decision) | `PinballState` (everyone) | `core/pinball/use_pinball.gd`, `pinball_target.gd` (`tests/unit/pinball/pinball_seat_test.gd`, `tests/unit/content/mode_check_pinball_test.gd`) |
+| `UsePinball` | the actor's Interact at the pinball (#1398, §7.1.22): with the seat free it takes the seat and a game of `balls` balls starts with the `targets`' points (`Pinball.start`); the seated player's own Interact gives the seat up and ends the game (`Pinball.end`). Only in a station kind's rule on `Interact`, after `AtStation`, `StationInSight` and `PinballUsable`; `PinballTicks.problems` holds | `balls` (1 to 9), `targets` (`PinballTarget`s: `id` and `points`, 1 to 100000; at least one, ids unique), `rules` (a `PinballRules`, #1753, or none: points alone; its `lanes`, `drops`, `orbits` and `dock` name only the targets, each group's ids unique, at most 8 lanes and 8 drops; `skill_points`, `bank_points`, `dock_lit_points`, `jackpot_points`, `combo_points` 0 to 1000000, `bonus_per_hit` 0 to 100000, `most_multiplier` 1 to 9, `multiball_balls` 1 to 2, `combo_s`, `first_save_s`, `save_s`, `multiball_save_s` 0 to 60 s, `rng_purpose` the skill shot's stream; what each does: §7.1.22 "The goals"); the base mode: §9.5.28 (provisional, not a decision) | `PinballState` (everyone) | `core/pinball/use_pinball.gd`, `pinball_target.gd`, `pinball_rules.gd` (`tests/unit/pinball/pinball_seat_test.gd`, `pinball_rules_test.gd`, `tests/unit/content/mode_check_pinball_test.gd`) |
 | `UseMirror` | the actor's Interact at a mirror place (#1394, §7.1.24): its own place's gives it up (`Mirror.leave`), any other free place's takes it and gives up the one it held (`Mirror.take`). Only in a station kind's rule on `Interact`, after `AtStation`, `StationInSight` and `MirrorFree`; `MirrorTicks.problems` holds; a mode of more than `Mirror.MAX_PLACES` (16) players is refused | none | `MirrorPlaces` (everyone) | `core/mirror/use_mirror.gd` (`tests/unit/mirror/mirror_places_test.gd`) |
 | `SetFlippers` | the seated player's flippers become the `Flippers` intent's `left` and `right` (#1398): one `PinballState` when either changed, none when both are as they were; a missing or non-bool field is `bad_args`. Only in a rule on `Flippers` that holds `PinballSeated` | none | `PinballState` (everyone) | `core/pinball/set_flippers.gd` (`tests/unit/pinball/flippers_test.gd`) |
 | `EndPinball` | the pinball's running game ends (#1398; its score counts for the best): the base mode's `Countdown, countdown_done → Loading`, before `ClearStations`, so no seat survives into a match | none | `PinballState` (everyone) | `core/pinball/end_pinball.gd` (`tests/unit/pinball/pinball_seat_test.gd`) |
@@ -10024,43 +10071,62 @@ policy in `tests/unit/harness/engine_mender_test.gd` and their book in `scenario
 
 GDD §3 Base mode, "The pinball". `content/stations/pinball.tres` (radius 1.5 m, height 2 m, the tap's; its Interact
 at the machine and in sight, the seat free or the actor's own (`PinballUsable`), paying `Cooldown(pinball_seat,
-0.5 s)` last as its flood guard, runs `UsePinball`: 3 balls, the targets `bumper` 100, `kicker` 50 and `target` 500),
-placed by `StationTicks(pinball)` on the hall's one `pinball` marker. The base mode's Lobby and Countdown take
+0.5 s)` last as its flood guard, runs `UsePinball`: 3 balls; the targets `pop` 100, `sling` 10, `spinner` 25 (a
+turn), `orbit_left` and `orbit_right` 1,000, `lane_1` to `lane_3` 500, `drop_1` to `drop_3` 250 and `dock` 500; the
+goals (`PinballRules`, #1753, the engineer's yes on #1741's plan,
+[c7306477333](https://github.com/xperiaroco2/prime-game/issues/1741#issuecomment-7306477333)): the skill shot 5,000,
+the multiplier to x5, the bank 2,000, the lit dock 5,000 and a 2-ball multiball with a 10 s save and a 10,000
+jackpot, the combo 2,000 within 3 s, the ball save 8 s then 6 s, the bonus 100 a hit), placed by `StationTicks(pinball)` on the hall's one `pinball` marker. The base mode's Lobby and Countdown take
 `Flippers` from the living, its rule `Flippers` holds `PinballSeated` and `SetFlippers`, both phases list
 `PinballTicks` after the machine's `StationTicks`, and `countdown_done` runs `EndPinball` before `ClearStations`.
 Every number is provisional, not a decision (the engineer tunes them on the hall greybox, #1095, #1354); the taste
 items (walking off ends the game; the best is not saved past the lobby; the owner's name stays when the owner leaves)
 were taken by the engineer's standing word ([#1398](https://github.com/xperiaroco2/prime-game/issues/1398#issuecomment-6547795365)).
 The rules and the table interface are §7.1.22; the client's views (camera, table view, display) are §4.7.63.
-- **The table (#1399).** `levels/pinball/pinball_table.tscn` (a greybox: walls, `FlipperLeft` and `FlipperRight`,
-  the targets `bumper` (kick 1 m/s), `kicker` (1.5 m/s) and `target`, `BallStart`, `Drain`; the ids are
-  `pinball.tres`'s) and `levels/pinball/pinball_table_spec.tres` (`PinballTableSpec`): ball radius 0.03 m, mass
-  0.08 kg, bounce 0.4 (walls 0.4), friction 0, damp 0.5, slope 1.5 m/s², launch 2.5 m/s 1 s after the game starts or a
-  ball is lost, flipper swing 50° at 1500°/s, default kick 0, stuck below 0.02 m/s for 8 s, touch 0.004 m, bounds
-  margin 0.05 m. All provisional, not a decision; the taste items (an automatic launch, no plunger; a stuck ball is
-  lost) were taken by the engineer's standing word
-  ([#507](https://github.com/xperiaroco2/prime-game/issues/507#issuecomment-6547715071)). The feel is not verifiable
-  from the command line: a playtest tunes it.
+- **The table (#1399, #1753).** `levels/pinball/pinball_table.tscn`, the grey table to #1741's blueprint (L1
+  "Orbits" with L2's drop bank and dock; 0.72 x 1.30 m): the walls with R300 top corners; the shooter lane on the right
+  (its wall at x 0.305, a gate at its exit, `BallStart` at (0.3325, 0.56)); the orbits up both sides (the left lane
+  between x -0.36 and -0.29, a gate at its top so a ball leaves it over the top but never drops into it; the right one
+  between 0.24 and 0.305) with their sensors at z -0.30 and the spinner in the left at z -0.20; the return channels
+  and inlanes to the flippers (no outlanes); two slings (2.3 m/s, bounce 0.7); three top lanes at z -0.47 (x -0.105,
+  -0.025, 0.055); three pops (r 0.032, 1.8 m/s) at (-0.105, -0.30), (0.055, -0.30), (-0.025, -0.185); the dock (r
+  0.028, thrown at 22°, clear of the drops) at (-0.025, -0.10) behind three drops at z -0.02; the flippers' pivots at (-0.16, 0.44) and
+  (0.11, 0.44), 0.105 m to the tip, 28 mm wide at the pivot and 14 at the tip, resting 30° down; `Drain` at z 0.60.
+  The ids are `pinball.tres`'s. `levels/pinball/pinball_table_spec.tres` (`PinballTableSpec`): ball radius 0.02 m,
+  bounces walls 0.35, flippers 0.55, balls 0.9; damp 0.03/s; speed cap 5.5 m/s; slope 1.5 m/s²; launch 2.5 m/s ±4%,
+  1 s after the game starts or a ball is lost; flipper swing 55°, 25 ms up, 80 ms back; kick 1.8 m/s, ±10% and ±5°;
+  the spinner 3 turns per m/s, at most 8; the dock catches under 1.6 m/s within 12 mm (pulling 3 m/s²), holds 1 s,
+  throws at 1 m/s; stuck below 0.02 m/s for 8 s; bounds margin 0.05 m; substep 1 ms. All provisional, not a
+  decision; the taste items (an automatic launch, no plunger; a stuck ball is lost) were taken by the engineer's
+  standing word ([#507](https://github.com/xperiaroco2/prime-game/issues/507#issuecomment-6547715071)). The feel is
+  measured (`pinball_table_test.gd`) and then played: the engineer tunes it on the grey table.
 - **Tests:** `tests/unit/pinball/` over `tests/fixtures/pinball/fixture_pinball.gd` (`FixturePinball`) and
   `stub_table.gd` (`StubTable`: the table's reports, scripted, no physics): `pinball_seat_test.gd` (the seat, a
   second player `unavailable`, every release, none into a match), `flippers_test.gd` (`not_seated`, `bad_args`, the
   same state silent), `pinball_reports_test.gd` (the score, the balls, the end after the last, stale reports
   ignored), `pinball_best_test.gd` (the best across `ResetMatch` and a leave, the same on every peer, a joiner),
+  `pinball_rules_test.gd` (#1753: the skill shot, the lane change, the multiplier, the bank and the dock, the
+  multiball, its end and its save, the combo, the ball save and the bonus, the save's end told, the rules' check),
   `pinball_guard_test.gd` (the guard: no nudge, no TILT); `tests/unit/content/mode_check_pinball_test.gd` (ModeCheck
   and LayoutCheck), `base_mode_lobby_test.gd` (the shipped machine played through), `lobby_hall_test.gd` (the
   marker), `tests/unit/client/net/client_pinball_test.gd`, and the wire's `wire_samples.gd` and chaos rows (§4.6.5.3);
-  the table (#1399): `tests/unit/pinball/pinball_ball_test.gd` (`BallMoved` kept only for the live game's ball, no
-  event, the snapshot's ball), `tests/integration/server/pinball_table_test.gd` (the table on real physics frames:
-  idle, the launch, a held flipper throws the ball, a drain, the bumper scores once and kicks, the catch, stuck, a
-  new game frees the ball, the scene's ids are `pinball.tres`'s, `target_problems` both ways, a broken scene
-  (`tests/fixtures/pinball/broken_table.tscn`) names each missing part once and stays inert),
+  the table (#1399, #1753): `tests/unit/pinball/pinball_ball_test.gd` (`BallMoved` kept only for a live game's ball
+  on the table, no event, the snapshot's balls by id), `tests/unit/server/pinball_physics_test.gd` (the physics on
+  small built tables: the slope, a wall's bounce, no tunnelling at the cap, a turning flipper throws and a resting one
+  does not, its times, a pop's kick and one report per touch, a lowered drop, a gate's one side, the sensors, the dock,
+  two balls, stuck, the drain, one seed one path), `tests/integration/server/pinball_table_test.gd` (the shipped grey
+  table: idle, a launch and its loss by ball id, the feel: a resting ball mid-flipper leaves over 3.8 m/s and climbs
+  past the top lanes from either flipper, a left orbit comes down to the right flipper, a plunge lands in a top lane
+  for 16 of 20 seeds, 40 seeded random balls never stick or leave the walls; core's drops down let the ball through,
+  two wanted balls, a new game drops them, the scene's ids are `pinball.tres`'s, `target_problems` both ways, a broken
+  scene (`tests/fixtures/pinball/broken_table.tscn`) names each missing part once and stays inert),
   `host_session_pinball_test.gd` (a scripted table, `ScriptedPinballTable`,
   over the loopback wire: the launch tick's snapshot shows the ball to every client as `view_of`, `LeakCheck`, the
   ball gone after `BallLost`; no table on a flat world unless one is set; the real table's `table_errors` after the
   first game: the shipped scene's targets the fixture mode lacks, and a broken scene's parts, the session running on,
   #1510), `tests/scenarios/pinball_bots_test.gd` (`check_ball` on hand-built views; `pinball_plays_a_ball` through
   `BotsRunner` and the core runner, every bot decoding the same ball, #1510), `server/snapshot_encoder_test.gd`
-  (the ball block, the worst case under the cap); the views (#1400): the client tests §4.7.63 lists.
+  (the balls block, the worst case under the cap); the views (#1400): the client tests §4.7.63 lists.
 
 #### 9.5.29 The photo booth (lobby, #1396; provisional numbers)
 

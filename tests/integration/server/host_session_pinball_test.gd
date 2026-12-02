@@ -60,14 +60,15 @@ func test_the_ball_reaches_every_client_from_the_tick_it_is_launched() -> void:
 	assert_int(table.steps).is_greater(0)
 	for client: ClientSession in _h.clients:
 		assert_bool(_any_ball(client)).is_false()
-		assert_bool(client.model.pinball.ball_shown).is_false()
+		assert_bool(client.model.pinball.balls.is_empty()).is_true()
 	_h.own.send_intent(Intents.INTERACT, {"station": FixturePinball.machine_id(game), "item": -1})
 	_h.pump_seconds(0.5)
 	var machine := Pinball.game(game.state)
 	assert_int(machine.player).is_equal(OWN)
 	assert_bool(machine.in_play).is_true()
-	assert_bool(machine.ball_placed).is_true()
-	assert_vector(machine.ball).is_equal(table.at)
+	var ball := ScriptedPinballTable.BALL
+	assert_bool(machine.balls.get(ball) is Vector3).is_true()
+	assert_vector(machine.balls[ball] as Vector3).is_equal(table.at)
 	# The launch and the first place came in one batch, the launch first: that tick's snapshot
 	# already shows the ball.
 	var launched_at := _tick_of(Intents.BALL_LAUNCHED)
@@ -75,22 +76,22 @@ func test_the_ball_reaches_every_client_from_the_tick_it_is_launched() -> void:
 	assert_int(_tick_of(Intents.BALL_MOVED)).is_equal(launched_at)
 	for client: ClientSession in _h.clients:
 		var at_launch: Dictionary = client.view.snapshots.get(launched_at, {})
-		assert_bool(at_launch.has("ball")).is_true()
-		assert_bool(client.model.pinball.ball_shown).is_true()
-		assert_vector(client.model.pinball.ball).is_equal(machine.ball)
+		assert_bool(at_launch.has("balls")).is_true()
+		assert_bool(client.model.pinball.balls.has(ball)).is_true()
+		assert_vector(client.model.pinball.balls[ball]).is_equal(machine.balls[ball] as Vector3)
 	_check_every_client()
 	# The ball is lost: the next snapshots carry none, and every client drops it.
 	table.lose = true
 	_h.pump_seconds(0.5)
 	assert_bool(Pinball.game(game.state).in_play).is_false()
-	assert_bool(Pinball.game(game.state).ball_placed).is_false()
+	assert_bool(Pinball.game(game.state).balls.is_empty()).is_true()
 	var lost_at := _tick_of(Intents.BALL_LOST)
 	assert_int(lost_at).is_greater(launched_at)
 	for client: ClientSession in _h.clients:
-		assert_bool(client.model.pinball.ball_shown).is_false()
+		assert_bool(client.model.pinball.balls.is_empty()).is_true()
 		var last_tick: int = client.view.snapshots.keys().max()
 		assert_int(last_tick).is_greater(lost_at)
-		assert_bool(client.view.snapshots[last_tick].has("ball")).is_false()
+		assert_bool(client.view.snapshots[last_tick].has("balls")).is_false()
 	_check_every_client()
 
 
@@ -140,7 +141,12 @@ func test_a_host_with_physics_builds_its_table_and_reads_it_at_the_first_game() 
 		if not points.has(id):
 			missing.append(id)
 	assert_array(missing).is_not_empty()
-	assert_int(_h.session.table_errors.size()).is_equal(missing.size())
+	# And each game target the scene lacks (#1753: the fixture's ids are not the grey table's).
+	var absent := 0
+	for id: StringName in points:
+		if not table.target_ids().has(id):
+			absent += 1
+	assert_int(_h.session.table_errors.size()).is_equal(missing.size() + absent)
 	for id: StringName in missing:
 		assert_str("\n".join(_h.session.table_errors)).contains(
 			"has a target %s the game's targets lack" % id
@@ -156,7 +162,14 @@ func test_a_host_with_physics_builds_its_table_and_reads_it_at_the_first_game() 
 		assert_int(pushed.count(problem)).is_equal(1)
 	assert_int(_tick_of(Intents.BALL_LAUNCHED)).is_greater(0)
 	assert_bool(Pinball.game(game.state).in_play).is_true()
-	assert_bool(Pinball.game(game.state).ball_placed).is_true()
+	(
+		assert_bool(
+			Pinball.game(game.state).balls.values().any(
+				func(at: Variant) -> bool: return at is Vector3
+			)
+		)
+		. is_true()
+	)
 	assert_array(Array(game.diagnostics)).is_empty()
 
 
@@ -249,7 +262,7 @@ func _tick_of(kind: StringName) -> int:
 ## Whether any snapshot `client` decoded carries a ball.
 static func _any_ball(client: ClientSession) -> bool:
 	for at_tick: int in client.view.snapshots:
-		if client.view.snapshots[at_tick].has("ball"):
+		if client.view.snapshots[at_tick].has("balls"):
 			return true
 	return false
 

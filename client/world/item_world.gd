@@ -186,6 +186,7 @@ func setup(client: ClientSession, game_mode: GameMode, views: AvatarViews) -> vo
 	booth_views.model = _model
 	booth_views.host_tick = views.host_tick
 	pinball.model = _model
+	pinball.mode = game_mode
 	console.model = _model
 	pinball.keys.model = _model
 	pinball.close_up.model = _model

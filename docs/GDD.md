@@ -136,6 +136,15 @@ Lobby → Countdown → Loading → Pregame → Round → End → Lobby. Adopted
     being knocked down, laid limp, leaving) ends it too, and its score still counts for the best. The best score and
     its owner's name stay from match to match while the lobby stays, even after the owner left, and are gone when
     the host closes the lobby (provisional, [#1398](https://github.com/xperiaroco2/prime-game/issues/1398#issuecomment-6547795365)).
+    The table and its goals (2026-12-01, [#1741 c7306477333](https://github.com/xperiaroco2/prime-game/issues/1741#issuecomment-7306477333),
+    the plan [#1741](https://github.com/xperiaroco2/prime-game/issues/1741); every number provisional, tuned on the
+    grey table): two orbits round the top (the left one loops back down to the right flipper), a spinner, three top
+    lanes, three pop bumpers, a dock behind a bank of three drop targets, two slingshots, no outlanes (a ball is lost
+    only between the flippers), a 4 cm ball. A ball save on each ball (8 s on the first, 6 s after). The skill
+    shot: during the launch one top lane blinks, the flippers move it, the ball in it gives 5,000. All three lanes
+    lit raise the bonus multiplier (to x5). All three drops down light the dock; the lit dock starts a 2-ball
+    multiball with a 10 s save and a 10,000 jackpot on each orbit, until one ball is left. Two orbits within 3 s
+    are a combo. After each ball its bonus counts (100 a hit times the multiplier). No extra ball, no tilt.
   - **The layout** is set on the hall scene in the game, with the bar, the booth, the pinball and the mirror as
     separate objects placed there once the hall is built. The numbers (how many mugs, how long, how many balls) are tuned on the hall
     greybox (#1354).

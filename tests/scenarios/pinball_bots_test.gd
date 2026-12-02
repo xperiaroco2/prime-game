@@ -60,7 +60,7 @@ static func _view(balls: Dictionary) -> DecodedView:
 	for at_tick: int in balls:
 		var snapshot := {"tick": at_tick, "avatars": {}}
 		if balls[at_tick] != null:
-			snapshot["ball"] = balls[at_tick]
+			snapshot["balls"] = [{"ball": 1, "at": balls[at_tick]}]
 		view.snapshots[at_tick] = snapshot
 	return view
 
@@ -82,7 +82,7 @@ func test_a_bot_plays_a_ball_through_the_host_and_every_bot_decodes_the_same_one
 		var balls := 0
 		var view := runner.clients[bot.number].view
 		for at_tick: int in view.snapshots:
-			if view.snapshots[at_tick].has("ball"):
+			if view.snapshots[at_tick].has("balls"):
 				balls += 1
 		assert_int(balls).is_greater(0)
 

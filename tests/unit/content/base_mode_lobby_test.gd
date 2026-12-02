@@ -350,7 +350,44 @@ func test_the_hall_s_pinball_seats_one_player_and_keeps_the_best() -> void:
 	var points: Dictionary = {}
 	for target: PinballTarget in use.targets:
 		points[target.id] = target.points
-	assert_dict(points).is_equal({&"bumper": 100, &"kicker": 50, &"target": 500})
+	# #1741's approved plan (#1753): the grey table's targets and the goals over them.
+	(
+		assert_dict(points)
+		. is_equal(
+			{
+				&"pop": 100,
+				&"sling": 10,
+				&"spinner": 25,
+				&"orbit_left": 1000,
+				&"orbit_right": 1000,
+				&"lane_1": 500,
+				&"lane_2": 500,
+				&"lane_3": 500,
+				&"drop_1": 250,
+				&"drop_2": 250,
+				&"drop_3": 250,
+				&"dock": 500,
+			}
+		)
+	)
+	var rules := use.rules
+	assert_object(rules).is_not_null()
+	assert_array(rules.lanes).is_equal([&"lane_1", &"lane_2", &"lane_3"])
+	assert_array(rules.drops).is_equal([&"drop_1", &"drop_2", &"drop_3"])
+	assert_str(String(rules.dock)).is_equal("dock")
+	assert_array(rules.orbits).is_equal([&"orbit_left", &"orbit_right"])
+	assert_int(rules.skill_points).is_equal(5000)
+	assert_int(rules.most_multiplier).is_equal(5)
+	assert_int(rules.bank_points).is_equal(2000)
+	assert_int(rules.dock_lit_points).is_equal(5000)
+	assert_int(rules.multiball_balls).is_equal(2)
+	assert_float(rules.multiball_save_s).is_equal(10.0)
+	assert_int(rules.jackpot_points).is_equal(10000)
+	assert_float(rules.combo_s).is_equal(3.0)
+	assert_int(rules.combo_points).is_equal(2000)
+	assert_float(rules.first_save_s).is_equal(8.0)
+	assert_float(rules.save_s).is_equal(6.0)
+	assert_int(rules.bonus_per_hit).is_equal(100)
 	var flippers := _rule_of(mode, Intents.FLIPPERS)
 	assert_object(flippers.conditions[0]).is_instanceof(PinballSeated)
 	assert_object(flippers.effects[0]).is_instanceof(SetFlippers)
@@ -375,13 +412,20 @@ func test_the_hall_s_pinball_seats_one_player_and_keeps_the_best() -> void:
 	FixturePinball.flippers(game, P1, true, false, 2)
 	FixturePinball.flippers(game, P2, true, true, 2)
 	assert_array(FixtureModes.rejections(game, P2)).is_equal([&"unavailable", &"not_seated"])
-	StubTable.play(game, StubTable.ball([&"bumper", &"target"]))
-	StubTable.play(game, StubTable.ball([&"kicker"]))
-	StubTable.play(game, StubTable.ball([]))
+	# The shipped targets and goals (#1753): each ball played past its save, so its loss counts.
+	# Ball 1: a pop (100) and a sling (10), then its bonus (100 a hit x1): 310. Ball 2: a pop and
+	# its bonus: 200. Ball 3: nothing.
+	for hits: Array in [[&"pop", &"sling"], [&"pop"], []]:
+		var steps: Array = [&"launch"]
+		for target: StringName in hits:
+			steps.append([&"hit", target])
+		StubTable.play(game, steps)
+		FixtureModes.run_ticks(game, Ticks.from_seconds(9.0))
+		StubTable.play(game, [&"lost"])
 	var shown := FixturePinball.last(game, P2)
 	assert_dict(shown).is_equal(FixturePinball.last(game, P1))
 	assert_int(shown["player"] as int).is_equal(-1)
-	assert_int(shown["best"] as int).is_equal(650)
+	assert_int(shown["best"] as int).is_equal(510)
 	assert_int(shown["balls_left"] as int).is_equal(0)
 	assert_array(Array(game.diagnostics)).is_empty()
 

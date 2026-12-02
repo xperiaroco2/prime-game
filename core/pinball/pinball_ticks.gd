@@ -7,7 +7,8 @@ extends TickSystem
 ## cylinder (walked away). Then, once the session started a game, a present player who was not told
 ## the current state (a joiner; everyone after ResetMatch made a new game state, so every peer sees
 ## the best score that survived it) gets one PinballState, to everyone (the state is public and
-## whole, so the others' copies change nothing). A phase that holds the machine or accepts Flippers
+## whole, so the others' copies change nothing). A ball save past its last tick ends with one
+## PinballState (its light goes out, #1753). A phase that holds the machine or accepts Flippers
 ## lists it (problems()).
 ##
 ## Emits: PinballState (everyone). No demands.
@@ -17,6 +18,9 @@ func run(ctx: MatchContext) -> void:
 	var played := Pinball.game(ctx.state)
 	if played.player >= 0 and not holds(ctx, played):
 		Pinball.end(ctx)
+	elif played.player >= 0 and played.save_until >= 0 and ctx.tick > played.save_until:
+		played.save_until = -1
+		Pinball.announce(ctx)
 	elif Pinball.started(ctx.state) and not Pinball.told_all(ctx.state):
 		Pinball.announce(ctx)
 

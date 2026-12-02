@@ -22,9 +22,9 @@ extends RefCounted
 
 
 ## What `viewer` is entitled to see at host tick `at_tick` (the tick whose state it shows): the
-## avatars, the items, the bodies, and the pinball's ball while one is on the table (`ball`, absent
-## otherwise: Pinball.shown_ball, #1399). Match records it for view_of() (keep_history); the
-## snapshot the host sends each tick is sent() alone (#1198).
+## avatars, the items, the bodies, and the pinball's balls while one is on the table
+## (`balls`, absent otherwise: Pinball.shown_balls, #1399, #1753). Match records it for view_of()
+## (keep_history); the snapshot the host sends each tick is sent() alone (#1198).
 static func for_peer(state: MatchState, viewer: int, at_tick: int) -> Dictionary:
 	var item_data := {}
 	for id: int in state.items:
@@ -40,10 +40,10 @@ static func for_peer(state: MatchState, viewer: int, at_tick: int) -> Dictionary
 
 
 ## What the host sends `viewer` for host tick `at_tick` (Match.snapshot_for): the avatars it is
-## entitled to, and the pinball's ball (`ball`, the same for everyone) while one is on the table.
+## entitled to, and the pinball's balls (`balls`, the same for everyone) while one is on the table.
 static func sent(state: MatchState, viewer: int, at_tick: int) -> Dictionary:
 	var shown := {"avatars": avatars_for(state, viewer, at_tick)}
-	shown.merge(Pinball.shown_ball(state))
+	shown.merge(Pinball.shown_balls(state))
 	return shown
 
 

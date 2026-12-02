@@ -1,9 +1,10 @@
 extends GdUnitTestSuite
 ## The pinball's table as the client draws it (#1400, ARCHITECTURE §4.7.63): a mesh per collision
-## shape of the host's table scene and no physics body anywhere in the drawn tree; the flippers
-## turn toward the held state at the host's speed up to its swing, each its own way; the ball shows
-## where it is put; the look numbers are the host's spec's; the art's meshes in place of the
-## greybox's, the flippers' under their pivots (#1702).
+## shape of the host's table scene and no physics body anywhere in the drawn tree; the flippers turn
+## toward the held state at the host's speeds up to its swing, each its own way; each ball shows
+## where it is put and a drop down hides (#1753); the look numbers are the host's spec's; the art's
+## meshes in place of the greybox's, the flippers' under their pivots (#1702), and art made for
+## another layout not worn (#1753).
 
 var _table: PinballTableView
 
@@ -25,8 +26,8 @@ func test_every_shape_of_the_scene_is_a_mesh_and_each_flipper_a_pivot() -> void:
 	var shapes := source.find_children("*", "CollisionShape3D", true, false).size()
 	source.free()
 	var meshes := _table.find_children("*", "MeshInstance3D", true, false).size()
-	# One per shape, the playfield and the ball.
-	assert_int(meshes).is_equal(shapes + 2)
+	# One per shape, the playfield and the two balls.
+	assert_int(meshes).is_equal(shapes + 1 + PinballTableView.MOST_BALLS)
 	for flipper: StringName in PinballTableView.FLIPPERS:
 		var pivot := _table.get_node(NodePath(flipper)) as Node3D
 		assert_object(pivot).is_not_null()
@@ -36,14 +37,18 @@ func test_every_shape_of_the_scene_is_a_mesh_and_each_flipper_a_pivot() -> void:
 func test_a_held_flipper_turns_at_the_host_s_speed_up_to_its_swing() -> void:
 	_table.left = true
 	_table.step(0.01)
-	var turned := deg_to_rad(PinballTableView.SPEED_DEG_S * 0.01)
+	var turned := deg_to_rad(PinballTableView.SWING_DEG / PinballTableView.UP_S * 0.01)
 	assert_float(_table.flipper_angle(0)).is_equal_approx(turned, 1e-5)
 	assert_float(_table.flipper_angle(1)).is_zero()
 	_table.step(1.0)
 	assert_float(_table.flipper_angle(0)).is_equal_approx(
 		deg_to_rad(PinballTableView.SWING_DEG), 1e-5
 	)
+	# Back down slower (#1753: 25 ms up, 80 ms down).
 	_table.left = false
+	_table.step(0.01)
+	var back := deg_to_rad(PinballTableView.SWING_DEG * (1.0 - 0.01 / PinballTableView.DOWN_S))
+	assert_float(_table.flipper_angle(0)).is_equal_approx(back, 1e-5)
 	_table.step(1.0)
 	assert_float(_table.flipper_angle(0)).is_zero()
 
@@ -77,11 +82,41 @@ func test_the_ball_shows_where_it_is_put_and_hides_for_none() -> void:
 	assert_bool(_table.ball.visible).is_false()
 
 
+## #1753: the multiball's two balls, each where it is put; the drops core/ has down are hidden.
+func test_two_balls_show_and_the_drops_down_hide() -> void:
+	_table.show_balls([Vector3(0.1, 0.02, -0.2), Vector3(-0.1, 0.02, 0.1)])
+	assert_bool(_table.balls[0].visible).is_true()
+	assert_bool(_table.balls[1].visible).is_true()
+	assert_vector(_table.balls[1].position).is_equal(Vector3(-0.1, 0.02, 0.1))
+	_table.show_balls([Vector3(0.1, 0.02, -0.2)])
+	assert_bool(_table.balls[1].visible).is_false()
+	var down: Array[StringName] = [&"drop_2"]
+	_table.show_drops(down)
+	assert_bool((_table.get_node(^"Drop2") as Node3D).visible).is_false()
+	assert_bool((_table.get_node(^"Drop1") as Node3D).visible).is_true()
+	_table.show_drops([] as Array[StringName])
+	assert_bool((_table.get_node(^"Drop2") as Node3D).visible).is_true()
+
+
+## #1753: art made for another layout (a mesh naming no body of the scene) is not worn: the grey
+## table stands whole, so no part is drawn where the host has none.
+func test_art_naming_a_body_the_scene_lacks_keeps_the_greybox() -> void:
+	var table: PinballTableView = auto_free(PinballTableView.new())
+	table.art = _art(
+		{&"WallLeft": Vector3.ZERO, &"Kicker": Vector3.ONE, &"Playfield": Vector3.ZERO}
+	)
+	assert_bool(table.build()).is_true()
+	var wall := table.get_node(^"WallLeft") as MeshInstance3D
+	assert_object(wall.mesh as SphereMesh).is_null()
+	assert_object(table.get_node_or_null(^"Kicker")).is_null()
+
+
 func test_the_look_numbers_are_the_host_s_spec() -> void:
 	# The client may not name server/ (E18); the test may: a retune of the spec fails here.
 	var spec := load("res://levels/pinball/pinball_table_spec.tres") as PinballTableSpec
 	assert_float(PinballTableView.SWING_DEG).is_equal(spec.flipper_swing_deg)
-	assert_float(PinballTableView.SPEED_DEG_S).is_equal(spec.flipper_speed_deg_s)
+	assert_float(PinballTableView.UP_S).is_equal(spec.flipper_up_s)
+	assert_float(PinballTableView.DOWN_S).is_equal(spec.flipper_down_s)
 	assert_float(PinballTableView.BALL_RADIUS_M).is_equal(spec.ball_radius_m)
 
 

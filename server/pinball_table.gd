@@ -1,34 +1,58 @@
 class_name PinballTable
 extends RefCounted
-## The lobby pinball's table physics on the host (#1399; ARCHITECTURE §7.1.22): a ball and two
-## flippers on a table that does not move, in a World3D of its own through PhysicsServer3D (no
-## Nodes in a tree, as HostBodies), reporting into core/ through the table interface
-## (Intents.TABLE_REPORTS): BallLaunched, TargetHit, BallLost and BallMoved, each naming the game.
+## The lobby pinball's table on the host (#1399, #1753; ARCHITECTURE §7.1.22): up to two balls and
+## two flippers on a table that does not move, simulated by the table's own 2D physics
+## (PinballPhysics, 1 ms substeps), reporting into core/ through the table interface
+## (Intents.TABLE_REPORTS): BallLaunched, TargetHit, BallLost and BallMoved, each naming the game
+## and (all but TargetHit) the ball.
 ##
-## HostSession hands step() the live game once per physics frame (Pinball.game, read only: the
-## seat, the serial, the ball in play, the balls left, the held flippers) and puts reports() at the
-## head of each step-4 batch, after the bodies' (§4.5). The table follows one game at a time: a new
-## serial or no seated player frees the ball and rests the flippers. While a game runs it launches
-## a ball launch_delay_s after the game starts or a ball is lost (no plunger: the engineer's
-## provisional answer), while core/ has no ball in play and balls are left; a ball past the Drain,
-## outside the walls (the catch) or still for stuck_s while no flipper is held is lost. A target
-## scores once per touch. Idle (no game) the space is inactive and holds no ball, and the scene is
-## read only at the first game: a lobby nobody plays at costs nothing.
+## HostSession hands step() the live game once per physics frame (Pinball.game, read only: the seat,
+## the serial, the balls left, the balls core/ wants on the table, the drops it has down, the held
+## flippers) and puts reports() at the head of each step-4 batch, after the bodies' (§4.5). The
+## table follows one game at a time: a new serial or no seated player drops the balls and rests the
+## flippers. While a game runs and the table holds fewer balls than core/ wants with balls left, it
+## launches one launch_delay_s later (no plunger: the engineer's provisional answer); a drop is
+## solid while core/ has it up. Idle (no game) it holds nothing and costs nothing, and the scene is
+## read only at the first game.
 ##
-## The scene contract (levels/pinball/pinball_table.tscn, a greybox the engineer replaces): a
-## StaticBody3D is a wall, a scoring target when it has metadata `target_id` (a PinballTarget's id;
-## `kick`, m/s, its own push); the AnimatableBody3Ds FlipperLeft and FlipperRight turn about their
-## own origin and Y axis (the left one's tip up the table for a positive turn, the right one's for a
-## negative); Marker3D BallStart (its -Z the launch), Marker3D Drain (the ball is lost past its Z).
+## The scene contract (levels/pinball/pinball_table.tscn, a grey table the engineer may move):
+## - a StaticBody3D's CollisionShape3D boxes and cylinders (their Y ignored: the table is flat) are
+##   a part; metadata `target_id` (a PinballTarget's id) makes it score, `kind` says what it is
+##   ("wall", the default without a target; "target", the default with one; "pop", "sling", "drop",
+##   "lane", "orbit", "spinner", "dock", "gate"), `kick` (m/s) a pop's or a sling's push, `bounce`
+##   its own, `eject_deg` the dock's throw (degrees from +X toward +Z, in the table's frame); a gate
+##   is solid only for a ball on its body's -Z side (it lets a ball out of the shooter lane, never
+##   back);
+## - the AnimatableBody3Ds FlipperLeft and FlipperRight, each with one box: the pivot is the body's
+##   origin, the flipper runs to the box's far end, the box's depth its width at the pivot and
+##   `tip_radius_m` its radius at the tip; the left one's tip turns up the table for a positive turn
+##   about Y, the right one's for a negative;
+## - Marker3D BallStart (its -Z the launch), Marker3D Drain (a ball past its Z is lost).
 ## Positions are the scene's root frame, metres: BallMoved's.
 
 const SCENE := "res://levels/pinball/pinball_table.tscn"
 const SPEC := "res://levels/pinball/pinball_table_spec.tres"
 const TARGET_ID := &"target_id"
+const KIND := &"kind"
 const KICK := &"kick"
-## The table's own layers: its walls, targets and flippers; the ball.
-const TABLE_LAYER := 1
-const BALL_LAYER := 1 << 1
+const BOUNCE := &"bounce"
+const EJECT := &"eject_deg"
+const TIP_RADIUS := &"tip_radius_m"
+## The most balls on the table at once (the multiball's two).
+const MOST_BALLS := 2
+## The scene's kind names.
+const KINDS: Dictionary[String, PinballPhysics.Kind] = {
+	"wall": PinballPhysics.Kind.WALL,
+	"target": PinballPhysics.Kind.TARGET,
+	"pop": PinballPhysics.Kind.POP,
+	"sling": PinballPhysics.Kind.SLING,
+	"drop": PinballPhysics.Kind.DROP,
+	"lane": PinballPhysics.Kind.LANE,
+	"orbit": PinballPhysics.Kind.ORBIT,
+	"spinner": PinballPhysics.Kind.SPINNER,
+	"dock": PinballPhysics.Kind.DOCK,
+	"gate": PinballPhysics.Kind.GATE,
+}
 ## The most TargetHits one batch keeps (a hostile flipper rhythm cannot grow the queue); a launch
 ## or a loss is always kept (one per ball, so they cannot grow it either).
 const MOST_PENDING := 64
@@ -36,44 +60,23 @@ const MOST_PENDING := 64
 ## The scene's problems (read at the first game), each pushed once (push_error) when found; a
 ## table with any is inert. HostSession reports them (table_errors).
 var errors := PackedStringArray()
+## The physics (null before the first game's read), for tests and tools.
+var physics: PinballPhysics = null
 
 var _scene_path: String
 var _spec: PinballTableSpec
 var _built := false
-var _world: World3D = null
-var _space := RID()
-## Every static body, and the Shape3Ds they use (kept alive).
-var _statics: Array[RID] = []
-var _shapes: Array[Shape3D] = []
-## A target body -> its id; -> its push (m/s).
-var _target_of: Dictionary[RID, StringName] = {}
-var _kick_of: Dictionary[RID, float] = {}
-## The targets the ball touched at the last step.
-var _touching: Dictionary[RID, bool] = {}
-var _flippers: Array[_Flipper] = []
-var _ball_shape := RID()
-## The touch query (a sphere of the ball's radius plus touch_m), built once with the scene.
-var _reach := RID()
-var _query: PhysicsShapeQueryParameters3D = null
-var _ball := RID()
 var _start := Transform3D.IDENTITY
-var _drain_z := 0.0
-var _bounds := AABB()
 ## The game followed (its serial), 0 for none.
 var _game := 0
+var _next_ball := 0
 var _wait_s := 0.0
-var _still_s := 0.0
 var _pending: Array[MatchCommand] = []
-
-
-## One flipper: its body, its rest place, the side its tip turns up, its turn now.
-class _Flipper:
-	extends RefCounted
-	var body := RID()
-	var rest := Transform3D.IDENTITY
-	var turn_sign := 1.0
-	var angle := 0.0
-	var held := false
+## The drop parts by target id.
+var _drops: Dictionary[StringName, PinballPhysics.Part] = {}
+## How long each ball (by id) has rested at the launch spot: one there launch_delay_s is launched
+## again (a launch that fell back down the shooter lane).
+var _resting: Dictionary[int, float] = {}
 
 
 ## A table of the scene at `scene_path` with `given_spec` (the shipped ones by default; tests pass
@@ -95,83 +98,95 @@ func step(played: Pinball.Machine, delta: float) -> void:
 		_game = played.serial
 		if not _build() or not errors.is_empty():
 			return
-		PhysicsServer3D.space_set_active(_space, true)
+		# Seeded per game: the kicks' spread repeats for a replayed game, never across games.
+		physics.rng.seed = hash([_game, "pinball"])
 	if not errors.is_empty():
 		return
-	_flippers[0].held = played.left
-	_flippers[1].held = played.right
-	for flipper: _Flipper in _flippers:
-		_turn(flipper, delta)
-	if _ball.is_valid():
-		_watch_ball(delta)
-	elif not played.in_play and played.balls_left > 0:
+	physics.flippers[0].held = played.left
+	physics.flippers[1].held = played.right
+	for id: StringName in _drops:
+		_drops[id].solid = not Pinball.drop_down(played, id)
+	physics.step(delta)
+	_relaunch(delta)
+	for event: Vector2i in physics.events:
+		var part := physics.parts[event.y]
+		var hit := {"game": _game, "target": String(part.target), "ball": event.x}
+		_report(Intents.TARGET_HIT, hit)
+	physics.events.clear()
+	for id: int in physics.lost:
+		_report(Intents.BALL_LOST, {"game": _game, "ball": id})
+	physics.lost.clear()
+	if physics.balls.size() < mini(played.wanted, MOST_BALLS) and played.balls_left > 0:
 		_wait_s += delta
 		if _wait_s >= _spec.launch_delay_s:
 			_launch()
+	else:
+		_wait_s = 0.0
 
 
-## The reports since the last call, oldest first, then the ball's place while it is on the table;
+## The reports since the last call, oldest first, then each ball's place while it is on the table;
 ## each a command server/ originates (peer 0, as HostBodies.reports).
 func reports() -> Array[MatchCommand]:
 	var found := _pending
 	_pending = []
-	if _ball.is_valid():
-		var args := {"game": _game, "position": ball_position()}
-		found.append(MatchCommand.new(Intents.BALL_MOVED, 0, 0, args))
+	if physics != null:
+		for ball: PinballPhysics.Ball in physics.balls:
+			var args := {"game": _game, "ball": ball.id, "position": _place(ball.at)}
+			found.append(MatchCommand.new(Intents.BALL_MOVED, 0, 0, args))
 	return found
 
 
-## Stops following a game: the ball freed, the flippers at rest, the space inactive, the reports
-## not taken yet dropped (HostSession's end).
+## Stops following a game: the balls dropped, the flippers at rest, the reports not taken yet
+## dropped (HostSession's end).
 func clear() -> void:
 	_rest()
 	_pending.clear()
 
 
-## Whether the table follows a game (its space steps).
+## Whether the table follows a game.
 func is_active() -> bool:
 	return _game != 0 and _built and errors.is_empty()
 
 
-## Whether a ball is on the table, and its place in the table's frame.
+## Whether a ball is on the table, and the first ball's place and velocity in the table's frame.
 func has_ball() -> bool:
-	return _ball.is_valid()
+	return physics != null and not physics.balls.is_empty()
 
 
 func ball_position() -> Vector3:
-	var at: Transform3D = PhysicsServer3D.body_get_state(
-		_ball, PhysicsServer3D.BODY_STATE_TRANSFORM
-	)
-	return at.origin
+	return _place(physics.balls[0].at)
 
 
 func ball_velocity() -> Vector3:
-	var moving: Vector3 = PhysicsServer3D.body_get_state(
-		_ball, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY
-	)
-	return moving
+	var moving := physics.balls[0].velocity
+	return Vector3(moving.x, 0.0, moving.y)
 
 
-## Puts the ball at `position` moving at `velocity` (tests: a ball where a test needs it).
+## Puts the first ball (a new one when none is on) at `position` moving at `velocity` (tests: a ball
+## where a test needs it); the table must have read its scene (a game was followed).
 func place_ball(position: Vector3, velocity: Vector3) -> void:
-	if not _ball.is_valid():
-		_ball = _new_ball()
-	PhysicsServer3D.body_set_state(
-		_ball, PhysicsServer3D.BODY_STATE_TRANSFORM, Transform3D(Basis.IDENTITY, position)
-	)
-	PhysicsServer3D.body_set_state(_ball, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, velocity)
-	_still_s = 0.0
+	if physics.balls.is_empty():
+		_next_ball += 1
+		physics.add_ball(_next_ball, Vector2.ZERO, Vector2.ZERO)
+	var ball := physics.balls[0]
+	ball.at = Vector2(position.x, position.z)
+	ball.velocity = Vector2(velocity.x, velocity.z)
+	ball.still_s = 0.0
 
 
 ## The flipper's turn up from its rest, radians (0: left, 1: right).
 func flipper_angle(index: int) -> float:
-	return _flippers[index].angle
+	return physics.flippers[index].turned()
 
 
 ## The target ids the scene holds.
 func target_ids() -> Array[StringName]:
 	var ids: Array[StringName] = []
-	ids.assign(_target_of.values())
+	if physics == null:
+		return ids
+	for part: PinballPhysics.Part in physics.parts:
+		if part.target != &"" and not ids.has(part.target):
+			ids.append(part.target)
 	return ids
 
 
@@ -193,21 +208,18 @@ func target_problems(points: Dictionary[StringName, int]) -> PackedStringArray:
 	var found := PackedStringArray()
 	if not _built or not errors.is_empty():
 		return found
-	var in_scene: Dictionary[StringName, bool] = {}
-	for id: StringName in _target_of.values():
-		in_scene[id] = true
-	var ids: Array[StringName] = []
-	ids.assign(in_scene.keys())
+	var ids := target_ids()
 	ids.sort_custom(_by_name)
 	for id: StringName in ids:
 		if not points.has(id):
 			found.append(
 				"the pinball table %s has a target %s the game's targets lack" % [_scene_path, id]
 			)
-	ids.assign(points.keys())
-	ids.sort_custom(_by_name)
-	for id: StringName in ids:
-		if not in_scene.has(id):
+	var wanted: Array[StringName] = []
+	wanted.assign(points.keys())
+	wanted.sort_custom(_by_name)
+	for id: StringName in wanted:
+		if not ids.has(id):
 			found.append("the pinball table %s has no target %s of the game's" % [_scene_path, id])
 	return found
 
@@ -237,12 +249,11 @@ func _build() -> bool:
 	if root == null:
 		_fail("the pinball table %s cannot be instanced" % _scene_path)
 		return false
-	_world = World3D.new()
-	_space = _world.space
-	PhysicsServer3D.space_set_active(_space, false)
-	var flippers: Dictionary[String, _Flipper] = {}
+	physics = PinballPhysics.new(_spec)
+	var flippers: Dictionary[String, PinballPhysics.Flipper] = {}
 	var markers: Dictionary[String, Transform3D] = {}
-	_read(root, root, flippers, markers)
+	var box := Rect2()
+	box = _read(root, root, flippers, markers, box)
 	root.free()
 	for needed: String in ["FlipperLeft", "FlipperRight"]:
 		if not flippers.has(needed):
@@ -252,194 +263,176 @@ func _build() -> bool:
 			_fail("the pinball table %s has no Marker3D %s" % [_scene_path, needed])
 	if not errors.is_empty():
 		return false
-	_flippers = [flippers["FlipperLeft"], flippers["FlipperRight"]]
-	_flippers[1].turn_sign = -1.0
+	physics.add_flipper(flippers["FlipperLeft"])
+	physics.add_flipper(flippers["FlipperRight"])
 	_start = markers["BallStart"]
-	_drain_z = markers["Drain"].origin.z
-	_bounds = _bounds.grow(_spec.bounds_margin_m)
-	_ball_shape = PhysicsServer3D.sphere_shape_create()
-	PhysicsServer3D.shape_set_data(_ball_shape, _spec.ball_radius_m)
-	_reach = PhysicsServer3D.sphere_shape_create()
-	PhysicsServer3D.shape_set_data(_reach, _spec.ball_radius_m + _spec.touch_m)
-	_query = PhysicsShapeQueryParameters3D.new()
-	_query.shape_rid = _reach
-	_query.collision_mask = TABLE_LAYER
+	physics.drain = markers["Drain"].origin.z
+	physics.bounds = box.grow(_spec.bounds_margin_m)
+	physics.finish()
 	return true
 
 
 func _read(
 	node: Node,
 	root: Node,
-	flippers: Dictionary[String, _Flipper],
-	markers: Dictionary[String, Transform3D]
-) -> void:
+	flippers: Dictionary[String, PinballPhysics.Flipper],
+	markers: Dictionary[String, Transform3D],
+	box: Rect2
+) -> Rect2:
 	if node is AnimatableBody3D and String(node.name) in ["FlipperLeft", "FlipperRight"]:
-		var flipper := _Flipper.new()
-		flipper.rest = LevelWorld.transform_in_scene(node as Node3D, root)
-		flipper.body = _body(node, root, PhysicsServer3D.BODY_MODE_KINEMATIC)
-		flippers[String(node.name)] = flipper
+		var flipper := _flipper(node as Node3D, root)
+		if flipper != null:
+			flippers[String(node.name)] = flipper
 	elif node is StaticBody3D:
-		var body := _body(node, root, PhysicsServer3D.BODY_MODE_STATIC)
-		if body.is_valid() and node.has_meta(TARGET_ID):
-			_target_of[body] = StringName(str(node.get_meta(TARGET_ID)))
-			var kick: float = _spec.kick_mps
-			var given: Variant = node.get_meta(KICK, _spec.kick_mps)
-			if given is float or given is int:
-				kick = given
-			_kick_of[body] = kick
+		box = _part(node as StaticBody3D, root, box)
 	elif node is Marker3D:
 		markers[String(node.name)] = LevelWorld.transform_in_scene(node as Node3D, root)
 	for child: Node in node.get_children():
-		_read(child, root, flippers, markers)
+		box = _read(child, root, flippers, markers, box)
+	return box
 
 
-# A body of the table's layer for `node`'s CollisionShape3D children, in the table's space.
-func _body(node: Node, root: Node, mode: PhysicsServer3D.BodyMode) -> RID:
-	var at := LevelWorld.transform_in_scene(node as Node3D, root)
-	var body := PhysicsServer3D.body_create()
-	PhysicsServer3D.body_set_mode(body, mode)
-	PhysicsServer3D.body_set_collision_layer(body, TABLE_LAYER)
-	PhysicsServer3D.body_set_collision_mask(body, 0)
-	PhysicsServer3D.body_set_param(body, PhysicsServer3D.BODY_PARAM_BOUNCE, _spec.wall_bounce)
-	PhysicsServer3D.body_set_param(body, PhysicsServer3D.BODY_PARAM_FRICTION, 0.0)
-	PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM, at)
-	for child: Node in node.get_children():
+# The part of `body`'s shapes, added to the physics; the bounds grown by its solid shapes.
+func _part(body: StaticBody3D, root: Node, box: Rect2) -> Rect2:
+	var part := PinballPhysics.Part.new()
+	part.target = StringName(str(body.get_meta(TARGET_ID, "")))
+	var kind_name := str(body.get_meta(KIND, "target" if part.target != &"" else "wall"))
+	if not KINDS.has(kind_name):
+		_fail(
+			"the pinball table %s: %s has an unknown kind %s" % [_scene_path, body.name, kind_name]
+		)
+		return box
+	part.kind = KINDS[kind_name]
+	part.kick = _number(body, KICK, _spec.kick_mps)
+	part.bounce = _number(body, BOUNCE, _spec.wall_bounce)
+	var at := LevelWorld.transform_in_scene(body, root)
+	var eject := deg_to_rad(_number(body, EJECT, 90.0))
+	part.eject = Vector2(cos(eject), sin(eject))
+	var side := at.basis.z
+	part.side = -Vector2(side.x, side.z).normalized()
+	if part.kind == PinballPhysics.Kind.DROP or part.kind == PinballPhysics.Kind.TARGET:
+		part.front = -part.side
+	var index := physics.add_part(part)
+	if part.kind == PinballPhysics.Kind.DROP and part.target != &"":
+		_drops[part.target] = part
+	for child: Node in body.get_children():
 		var collision := child as CollisionShape3D
 		if collision == null or collision.disabled or collision.shape == null:
 			continue
-		_shapes.append(collision.shape)
-		PhysicsServer3D.body_add_shape(body, collision.shape.get_rid(), collision.transform)
-		var box := at * collision.transform * collision.shape.get_debug_mesh().get_aabb()
-		_bounds = box if _bounds.size == Vector3.ZERO else _bounds.merge(box)
-	PhysicsServer3D.body_set_space(body, _space)
-	_statics.append(body)
-	return body
+		var frame := _flat(at * collision.transform)
+		var cube := collision.shape as BoxShape3D
+		var tube := collision.shape as CylinderShape3D
+		var reach := Rect2()
+		if cube != null:
+			var half := Vector2(cube.size.x, cube.size.z) * 0.5
+			physics.add_box(index, frame, half)
+			reach = Rect2(frame.origin, Vector2.ZERO).grow(half.length())
+		elif tube != null:
+			physics.add_circle(index, frame.origin, tube.radius)
+			reach = Rect2(frame.origin, Vector2.ZERO).grow(tube.radius)
+		else:
+			_fail(
+				(
+					"the pinball table %s: %s has a shape that is not a box or a cylinder"
+					% [_scene_path, body.name]
+				)
+			)
+			continue
+		if part.kind not in PinballPhysics.SENSORS:
+			box = reach if box.size == Vector2.ZERO else box.merge(reach)
+	return box
 
 
-func _new_ball() -> RID:
-	var ball := PhysicsServer3D.body_create()
-	PhysicsServer3D.body_set_mode(ball, PhysicsServer3D.BODY_MODE_RIGID_LINEAR)
-	PhysicsServer3D.body_add_shape(ball, _ball_shape)
-	PhysicsServer3D.body_set_collision_layer(ball, BALL_LAYER)
-	PhysicsServer3D.body_set_collision_mask(ball, TABLE_LAYER)
-	PhysicsServer3D.body_set_param(ball, PhysicsServer3D.BODY_PARAM_MASS, _spec.ball_mass_kg)
-	PhysicsServer3D.body_set_param(ball, PhysicsServer3D.BODY_PARAM_BOUNCE, _spec.ball_bounce)
-	PhysicsServer3D.body_set_param(ball, PhysicsServer3D.BODY_PARAM_FRICTION, _spec.ball_friction)
-	PhysicsServer3D.body_set_param(ball, PhysicsServer3D.BODY_PARAM_GRAVITY_SCALE, 0.0)
-	PhysicsServer3D.body_set_param(ball, PhysicsServer3D.BODY_PARAM_LINEAR_DAMP, _spec.ball_damp)
-	PhysicsServer3D.body_set_axis_lock(ball, PhysicsServer3D.BODY_AXIS_LINEAR_Y, true)
-	PhysicsServer3D.body_set_enable_continuous_collision_detection(ball, true)
-	PhysicsServer3D.body_set_constant_force(
-		ball, Vector3(0.0, 0.0, _spec.slope_mps2 * _spec.ball_mass_kg)
+func _flipper(body: Node3D, root: Node) -> PinballPhysics.Flipper:
+	var shape: CollisionShape3D = null
+	for child: Node in body.get_children():
+		if child is CollisionShape3D and (child as CollisionShape3D).shape is BoxShape3D:
+			shape = child
+	if shape == null:
+		_fail("the pinball table %s: %s has no box" % [_scene_path, body.name])
+		return null
+	var cube := shape.shape as BoxShape3D
+	var at := LevelWorld.transform_in_scene(body, root)
+	var pivot := Vector2(at.origin.x, at.origin.z)
+	var centre := _flat(at * shape.transform).origin
+	var along := (centre - pivot).normalized()
+	var flipper := PinballPhysics.Flipper.new()
+	flipper.pivot = pivot
+	flipper.rest = along.angle()
+	flipper.length = pivot.distance_to(centre) + cube.size.x * 0.5
+	flipper.base_r = cube.size.z * 0.5
+	flipper.tip_r = _number(body, TIP_RADIUS, flipper.base_r)
+	flipper.up_sign = -1.0 if body.name == &"FlipperLeft" else 1.0
+	return flipper
+
+
+# `at` flattened to the table's plane: Transform2D(x axis, y axis, origin) from (x, z).
+static func _flat(at: Transform3D) -> Transform2D:
+	return Transform2D(
+		Vector2(at.basis.x.x, at.basis.x.z),
+		Vector2(at.basis.z.x, at.basis.z.z),
+		Vector2(at.origin.x, at.origin.z)
 	)
-	PhysicsServer3D.body_set_space(ball, _space)
-	_touching.clear()
-	return ball
+
+
+static func _number(node: Node, key: StringName, default: float) -> float:
+	var given: Variant = node.get_meta(key, default)
+	if given is float:
+		return given as float
+	if given is int:
+		return float(given as int)
+	return default
+
+
+func _place(at: Vector2) -> Vector3:
+	return Vector3(at.x, _start.origin.y, at.y)
 
 
 func _launch() -> void:
 	_wait_s = 0.0
-	place_ball(_start.origin, -_start.basis.z.normalized() * _spec.launch_mps)
-	_report(Intents.BALL_LAUNCHED, {"game": _game})
+	# Ids wrap within the snapshot's u16 (Pinball.MOST_BALL_ID), never to one on the table.
+	_next_ball = _next_ball % Pinball.MOST_BALL_ID + 1
+	while physics.find_ball(_next_ball) != null:
+		_next_ball = _next_ball % Pinball.MOST_BALL_ID + 1
+	var at := Vector2(_start.origin.x, _start.origin.z)
+	physics.add_ball(_next_ball, at, _launch_velocity())
+	_report(Intents.BALL_LAUNCHED, {"game": _game, "ball": _next_ball})
 
 
-# Turns `flipper` toward its held or rest angle at the spec's speed.
-func _turn(flipper: _Flipper, delta: float) -> void:
-	var goal := deg_to_rad(_spec.flipper_swing_deg) if flipper.held else 0.0
-	if is_equal_approx(flipper.angle, goal):
-		return
-	flipper.angle = move_toward(flipper.angle, goal, deg_to_rad(_spec.flipper_speed_deg_s) * delta)
-	var turned := flipper.rest * Transform3D(Basis(Vector3.UP, flipper.turn_sign * flipper.angle))
-	PhysicsServer3D.body_set_state(flipper.body, PhysicsServer3D.BODY_STATE_TRANSFORM, turned)
-
-
-func _watch_ball(delta: float) -> void:
-	var at := ball_position()
-	if not at.is_finite() or at.z > _drain_z or not _bounds.has_point(at):
-		_lose()
-		return
-	_touch_targets(at)
-	var held := _flippers[0].held or _flippers[1].held
-	if held or ball_velocity().length() >= _spec.stuck_mps:
-		_still_s = 0.0
-		return
-	_still_s += delta
-	if _spec.stuck_s > 0.0 and _still_s >= _spec.stuck_s:
-		_lose()
-
-
-# Each target the ball touches now and did not at the last step scores once, and pushes it away.
-func _touch_targets(at: Vector3) -> void:
-	_query.transform = Transform3D(Basis.IDENTITY, at)
-	var hits := PhysicsServer3D.space_get_direct_state(_space).intersect_shape(_query, 16)
-	var now: Dictionary[RID, bool] = {}
-	for hit: Dictionary in hits:
-		var body: RID = hit["rid"]
-		if not _target_of.has(body):
+# A ball resting at the launch spot launch_delay_s is launched again (no plunger to pull).
+func _relaunch(delta: float) -> void:
+	var start := Vector2(_start.origin.x, _start.origin.z)
+	var resting: Dictionary[int, float] = {}
+	for ball: PinballPhysics.Ball in physics.balls:
+		if ball.at.distance_to(start) > _spec.ball_radius_m * 2.0 or ball.velocity.length() > 0.1:
 			continue
-		now[body] = true
-		if _touching.has(body):
-			continue
-		_report(Intents.TARGET_HIT, {"game": _game, "target": String(_target_of[body])})
-		var centre: Transform3D = PhysicsServer3D.body_get_state(
-			body, PhysicsServer3D.BODY_STATE_TRANSFORM
-		)
-		var away := at - centre.origin
-		away.y = 0.0
-		if _kick_of[body] > 0.0 and away.length() > 0.0:
-			var pushed := ball_velocity() + away.normalized() * _kick_of[body]
-			PhysicsServer3D.body_set_state(
-				_ball, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, pushed
-			)
-	_touching = now
+		resting[ball.id] = _resting.get(ball.id, 0.0) + delta
+		if resting[ball.id] >= _spec.launch_delay_s:
+			resting.erase(ball.id)
+			ball.velocity = _launch_velocity()
+	_resting = resting
 
 
-func _lose() -> void:
-	_free_ball()
-	_wait_s = 0.0
-	_report(Intents.BALL_LOST, {"game": _game})
+func _launch_velocity() -> Vector2:
+	var up := -_start.basis.z.normalized()
+	var speed := _spec.launch_mps * (1.0 + physics.rng.randf_range(-1.0, 1.0) * _spec.launch_jitter)
+	return Vector2(up.x, up.z) * speed
 
 
 # Past MOST_PENDING only a TargetHit is dropped: a lost launch or loss would leave core/ and the
-# table disagreeing on the ball for the rest of the game.
+# table disagreeing on the balls for the rest of the game.
 func _report(kind: StringName, args: Dictionary) -> void:
 	if _pending.size() < MOST_PENDING or kind != Intents.TARGET_HIT:
 		_pending.append(MatchCommand.new(kind, 0, 0, args))
 
 
-func _free_ball() -> void:
-	if _ball.is_valid():
-		PhysicsServer3D.free_rid(_ball)
-	_ball = RID()
-	_still_s = 0.0
-	_touching.clear()
-
-
-# No game followed: no ball, the flippers at rest, the space inactive.
+# No game followed: no ball, the flippers at rest.
 func _rest() -> void:
 	_game = 0
 	_wait_s = 0.0
-	_free_ball()
-	for flipper: _Flipper in _flippers:
-		flipper.held = false
-		flipper.angle = 0.0
-		PhysicsServer3D.body_set_state(
-			flipper.body, PhysicsServer3D.BODY_STATE_TRANSFORM, flipper.rest
-		)
-	if _space.is_valid():
-		PhysicsServer3D.space_set_active(_space, false)
-
-
-# Frees the RIDs directly: no method of this object is called while it is deleted.
-func _notification(what: int) -> void:
-	if what != NOTIFICATION_PREDELETE:
-		return
-	if _ball.is_valid():
-		PhysicsServer3D.free_rid(_ball)
-	for body: RID in _statics:
-		PhysicsServer3D.free_rid(body)
-	_statics.clear()
-	if _ball_shape.is_valid():
-		PhysicsServer3D.free_rid(_ball_shape)
-	if _reach.is_valid():
-		PhysicsServer3D.free_rid(_reach)
+	_next_ball = 0
+	_resting.clear()
+	if physics != null:
+		physics.rest()
+		for part: PinballPhysics.Part in _drops.values():
+			part.solid = true
