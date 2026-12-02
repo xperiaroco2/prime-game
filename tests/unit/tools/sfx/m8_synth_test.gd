@@ -1,9 +1,9 @@
 extends GdUnitTestSuite
-## The M8 sounds (#1674, tools/sfx/m8_synth.gd): each of the engineer's 27 picks has its take,
-## renders the same samples every time, scaled to its peak with no DC offset, starting at once and
-## within sfx-check's band of its category; each has its rendered file in assets/audio/prime_m8/
-## (in CI an LFS pointer, which is still a file) that SfxSet plays under the same id; the charger's
-## loop is imported looping.
+## The M8 sounds (#1674, tools/sfx/m8_synth.gd): each of the 37 picks (the engineer's 27 and
+## #1746's ten footsteps) has its take, renders the same samples every time, scaled to its peak
+## with no DC offset, starting at once and within sfx-check's band of its category; each has its
+## rendered file in assets/audio/prime_m8/ (in CI an LFS pointer, which is still a file) that SfxSet
+## plays under its id (a footstep under its surface's); the charger's loop is imported looping.
 
 const Synth := preload("res://tools/sfx/m8_synth.gd")
 ## sfx-check's widest band of the categories the files fall in (tools/sfx/categories.json): item,
@@ -13,7 +13,7 @@ const MAX_SECONDS := 3.0
 
 
 func test_every_pick_has_its_take_and_its_peak() -> void:
-	assert_int(Synth.PICKS.size()).is_equal(27)
+	assert_int(Synth.PICKS.size()).is_equal(37)
 	assert_array(Synth.PEAKS.keys()).contains_exactly_in_any_order(Synth.PICKS.keys())
 	for sound: StringName in Synth.PICKS:
 		var values: PackedFloat32Array = Synth.samples(sound)
@@ -55,7 +55,7 @@ func test_each_sound_has_its_rendered_file_that_sfx_set_plays() -> void:
 	for sound: StringName in Synth.PICKS:
 		var path := Synth.FOLDER + String(sound) + ".wav"
 		assert_bool(FileAccess.file_exists(path)).override_failure_message(path).is_true()
-		var played := SfxSet.paths_for(sound if sound != &"swing" else SoundChooser.SWING)
+		var played := SfxSet.paths_for(_id_of(sound))
 		assert_array(Array(played)).override_failure_message(path).contains([path])
 
 
@@ -64,3 +64,13 @@ func test_the_charging_loop_is_imported_looping() -> void:
 		var stream := load(Synth.FOLDER + String(sound) + ".wav") as AudioStreamWAV
 		assert_int(stream.loop_mode).is_equal(AudioStreamWAV.LOOP_FORWARD)
 		assert_int(stream.loop_begin).is_equal(0)
+
+
+## SfxSet's id that plays `sound`'s file: swing's own, a footstep's its surface's (#1746:
+## footstep_<surface>_<n>), else its name.
+static func _id_of(sound: StringName) -> StringName:
+	if sound == &"swing":
+		return SoundChooser.SWING
+	if String(sound).begins_with("footstep_"):
+		return SfxSet.footstep(StringName(String(sound).get_slice("_", 1)))
+	return sound

@@ -4079,6 +4079,7 @@ _data = {
 metadata/size_m = Vector2(26.11, 22.1)
 metadata/deck_h = 1.2
 metadata/art_issue = "prime-game-art#335"
+metadata/surface = "metal"
 
 [node name="Environment" type="Node3D" parent="." unique_id=1399932427]
 

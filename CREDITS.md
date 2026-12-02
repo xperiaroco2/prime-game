@@ -267,16 +267,16 @@ not import. Each file's "what" is in its folder's `LICENCES.json`.
 
 - **Files:** `assets/audio/prime_m8/*`
 - **Author:** prime-game, own synthesis: rendered from code by `tools/sfx/render_m8_sounds.gd` (the sums in
-  `tools/sfx/m8_synth.gd`, `m8_life_takes.gd`, `m8_lobby_takes.gd`, `m8_engine_takes.gd` and `synth_voices.gd`) on
-  2026-11-23 for #1674
+  `tools/sfx/m8_synth.gd`, `m8_life_takes.gd`, `m8_lobby_takes.gd`, `m8_engine_takes.gd`, `m8_step_takes.gd` and
+  `synth_voices.gd`) on 2026-11-23 for #1674 and, the footsteps, on 2026-12-02 for #1746
 - **Source:** the synthesis code in this repository; `tools\run.cmd run tools/sfx/render_m8_sounds.gd --headless`
   writes the same files again (its noise has a fixed seed)
 - **License:** own work of the project: no third party's sample, preset or recording is in any file
 - **AI generated:** false (sums of sines, FM pairs and seeded filtered noise in code; no generative model)
 - **Public repo OK:** true (own work)
 
-27 WAV files, mono 44.1 kHz 16-bit, each with its mean taken out and scaled to its peak. The engineer picked each
-by ear from 61 takes on a listening page (2026-11-23, "все по рекомендаціях по звуку": the recommended take of
+37 WAV files, mono 44.1 kHz 16-bit, each with its mean taken out and scaled to its peak. The engineer picked the
+27 moments' files by ear from 61 takes on a listening page (2026-11-23, "все по рекомендаціях по звуку": the recommended take of
 every moment; #1674). `SfxSet` (`client/audio/`) plays each under the id of its file name (ARCHITECTURE §4.7.43).
 - `hit_fist.wav` (0.35 s, peak 0.8, SHA-256 `2d060007dd4c585f897c46ab966de9b68112dec3f8ca4e8aa51db6788f95d7be`):
   a fist's hit landing, a low body thump (140 to 55 Hz) under a short muffled smack.
@@ -340,6 +340,30 @@ every moment; #1674). `SfxSet` (`client/audio/`) plays each under the id of its 
   the crystal charged, a glassy bell of two notes and glints.
 - `timer_tick.wav` (0.12 s, peak 0.4, SHA-256 `86974b2fbb77beabd7f05553bdfe9872135ed668568a8a44ecfb97ea8f578875`):
   one of the match's last ten seconds, a soft wooden tick.
+
+The M8 footsteps (#1746, the engineer's (a)): two sets of five variants, `SfxSet`'s footsteps on the `metal` and
+`soft` surfaces (`FootstepSurface`). Each set's takes a and b are on a listening page for his pick (`tools/sfx/
+render_step_takes.gd`); the files are take a, the recommended one; his pick is pending (#1746).
+- `footstep_metal_000.wav` (0.32 s, peak 0.6, SHA-256 `afad0836eb94ba4f2e11cc2191ff7fe989c80304085ca37848773669795d28f0`):
+  a step on metal plates: the heel's dull thud and a short inharmonic clank of the plate, a sole's tick.
+- `footstep_metal_001.wav` (0.32 s, peak 0.6, SHA-256 `f17092dfb0b9582de10149768c7b70b802c72f6b52b71d577b492501adb7b41f`):
+  a step on metal plates: the heel's dull thud and a short inharmonic clank of the plate, a sole's tick.
+- `footstep_metal_002.wav` (0.32 s, peak 0.6, SHA-256 `a14db0c71203886eeebf39ec32bc77aa5e8e2e0a36576d51c2c2ff2de518e593`):
+  a step on metal plates: the heel's dull thud and a short inharmonic clank of the plate, a sole's tick.
+- `footstep_metal_003.wav` (0.32 s, peak 0.6, SHA-256 `231c2481f8d54db086b18c58b8f9ed8e69a8ea3e92c5f108d8bed258225a18e3`):
+  a step on metal plates: the heel's dull thud and a short inharmonic clank of the plate, a sole's tick.
+- `footstep_metal_004.wav` (0.32 s, peak 0.6, SHA-256 `6ffdbdba6ce36b7c4a6a97f400161bdcefa2a1a5f4156ceffedb05d3d60a9e9d`):
+  a step on metal plates: the heel's dull thud and a short inharmonic clank of the plate, a sole's tick.
+- `footstep_soft_000.wav` (0.28 s, peak 0.5, SHA-256 `a7d4f046896dce8a10c34131462acf97066fade192c17516a589ff2a45fc9670`):
+  a step on the soft landing pad: a low muffled thump and the sole's short low-passed brush.
+- `footstep_soft_001.wav` (0.28 s, peak 0.5, SHA-256 `71f962280f7f0136ec857a20ef26e315b459304ccd18f5371a20945cbe1033f6`):
+  a step on the soft landing pad: a low muffled thump and the sole's short low-passed brush.
+- `footstep_soft_002.wav` (0.28 s, peak 0.5, SHA-256 `8594f07f48900c5d5cd4b17b121f8efcf70e294af1eb87159c5ff6ac45120732`):
+  a step on the soft landing pad: a low muffled thump and the sole's short low-passed brush.
+- `footstep_soft_003.wav` (0.28 s, peak 0.5, SHA-256 `224990254e7ba048074d7d8c28e373a2022fce5e9312379aa8e6fe3a68600167`):
+  a step on the soft landing pad: a low muffled thump and the sole's short low-passed brush.
+- `footstep_soft_004.wav` (0.28 s, peak 0.5, SHA-256 `7521fef0530c82501b63db529e0328ddad9c762955aea7e419874ce3a183aa47`):
+  a step on the soft landing pad: a low muffled thump and the sole's short low-passed brush.
 
 ## prime-game: the ship engine's placeholder sounds
 
@@ -453,7 +477,7 @@ is the package's. The art track takes the casts back into its package.
   `01823cd5`); the files are the package's export `lobby/hall/v19/export` from the art's raw folder, each matching
   the SHA-256 its `package.json` lists but `levels/lobby/lobby_hall.tscn` (it points at the `levels/kit` wrappers and
   takes the ship's clearing ground off layer 1; its `Ship` overrides follow the ship package v9's node ids (kept
-  with v10, whose pieces after the removed cup are renumbered, #1667) and its six renamed corridor walls, #1573) and `levels/lobby/lobby_hall.gd` (comments rewrapped at 100
+  with v10, whose pieces after the removed cup are renumbered, #1667) and its six renamed corridor walls, #1573; its root carries the footstep tag `metadata/surface = "metal"`, #1746) and `levels/lobby/lobby_hall.gd` (comments rewrapped at 100
   columns). The PNGs beside the GLBs are their embedded textures as Godot's importer extracts them. The art
   manifest's `approved_by` is still empty; the engineer approved the lobby for the M8 slice:
   https://github.com/xperiaroco2/prime-game/issues/507#issuecomment-6549409184. The Earth: NASA's Black Marble 2016
@@ -551,7 +575,8 @@ is the package's. The art track takes the casts back into its package.
   xperiaroco2/prime-game-art#370, the old nozzle look); the files are the package's export `ship/v5/export/v10` from
   the art's raw folder, each matching the SHA-256 its `package.json` lists but `levels/ship/ship.tscn`, which
   `colliders` points at the `levels/kit/ship` wrappers and which keeps the node ids of the game's v9 copy (v10 gives
-  every node a new id; the lobby hall's and the estate lot's overrides stay on the old ones, #1667). The lobby
+  every node a new id; the lobby hall's and the estate lot's overrides stay on the old ones, #1667) and whose root carries the footstep tag
+  `metadata/surface = "metal"` (#1746). The lobby
   hall instances its `levels/ship/ship.tscn` (#1451), the estate's ship lot too (#1499). The art manifest's
   `approved_by` is still empty; the engineer picked v8 on prime-game-art#370 ("Так, зливай"), approved the M8 slice (the lobby and the ship):
   https://github.com/xperiaroco2/prime-game/issues/507#issuecomment-6549409184, and asked for v9's console and boards

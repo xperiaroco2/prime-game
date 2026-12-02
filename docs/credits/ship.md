@@ -11,7 +11,8 @@
   xperiaroco2/prime-game-art#370, the old nozzle look); the files are the package's export `ship/v5/export/v10` from
   the art's raw folder, each matching the SHA-256 its `package.json` lists but `levels/ship/ship.tscn`, which
   `colliders` points at the `levels/kit/ship` wrappers and which keeps the node ids of the game's v9 copy (v10 gives
-  every node a new id; the lobby hall's and the estate lot's overrides stay on the old ones, #1667). The lobby
+  every node a new id; the lobby hall's and the estate lot's overrides stay on the old ones, #1667) and whose root carries the footstep tag
+  `metadata/surface = "metal"` (#1746). The lobby
   hall instances its `levels/ship/ship.tscn` (#1451), the estate's ship lot too (#1499). The art manifest's
   `approved_by` is still empty; the engineer picked v8 on prime-game-art#370 ("Так, зливай"), approved the M8 slice (the lobby and the ship):
   https://github.com/xperiaroco2/prime-game/issues/507#issuecomment-6549409184, and asked for v9's console and boards

@@ -1076,6 +1076,7 @@ rings = 48
 script = ExtResource("1_jnxvs")
 ship_free = Array[NodePath]([NodePath("Ship/Environment"), NodePath("Ship/Lights/@DirectionalLight3D@3"), NodePath("Ship/Lights/@DirectionalLight3D@4"), NodePath("Ship/Clearing")])
 metadata/art_issue = "prime-game-art#356"
+metadata/surface = "metal"
 metadata/credit = "Earth imagery: NASA"
 metadata/ship_scene = "res://levels/ship/ship.tscn"
 metadata/camera_far_m = 548.3775226487097

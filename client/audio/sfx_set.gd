@@ -129,8 +129,12 @@ const FILES: Dictionary[StringName, Array] = {
 	ENGINE_CHARGED: [M8 + "engine_charged.wav"],
 	TIMER_TICK: [M8 + "timer_tick.wav"],
 }
-## The variants of a footstep on each surface: footstep_<surface>_000 to _004 (Impact Sounds).
+## The variants of a footstep on each surface: footstep_<surface>_000 to _004 (Impact Sounds'
+## OGGs; WAVs in prime_m8/ for OWN_STEPS).
 const FOOTSTEP_VARIANTS := 5
+## The surfaces whose steps are M8's own synthesis (#1746: assets/audio/prime_m8/, WAV), not
+## Impact Sounds.
+const OWN_STEPS: Array[StringName] = [&"metal", &"soft"]
 ## The random pitch (a scale: from 1/PITCH to PITCH) and volume (± dB) of every play.
 ## Placeholders, "not a decision".
 const PITCH := 1.06
@@ -160,7 +164,10 @@ static func paths_for(id: StringName) -> PackedStringArray:
 	for surface: StringName in FootstepSurface.SURFACES:
 		if id == footstep(surface):
 			for i: int in FOOTSTEP_VARIANTS:
-				paths.append(IMPACT + "footstep_%s_%03d.ogg" % [surface, i])
+				if surface in OWN_STEPS:
+					paths.append(M8 + "footstep_%s_%03d.wav" % [surface, i])
+				else:
+					paths.append(IMPACT + "footstep_%s_%03d.ogg" % [surface, i])
 	return paths
 
 

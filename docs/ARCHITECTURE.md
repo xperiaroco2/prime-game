@@ -4132,8 +4132,8 @@ same place after it; the own raise's `Raising` bar replaces it; the downed and t
 #### 4.7.43 Basic sound from Kenney's CC0 packs (#525)
 No new event, row or rule: a client plays a sound only for the events and the snapshots it already receives, and
 nothing for a door (there is none).
-- **The files** (§11.1): `assets/audio/kenney_impact_sounds/` (footsteps on concrete, wood, carpet and grass, five
-  each), `kenney_rpg_audio/` (`pick_up_1..3`, `put_down_1..3`, renamed), `kenney_interface_sounds/` (`click_1..3`;
+- **The files** (§11.1): `assets/audio/kenney_impact_sounds/` (footsteps on concrete, wood, carpet and grass,
+  five each; metal and soft are M8's own synthesis in `assets/audio/prime_m8/`, `SfxSet.OWN_STEPS`, #1746), `kenney_rpg_audio/` (`pick_up_1..3`, `put_down_1..3`, renamed), `kenney_interface_sounds/` (`click_1..3`;
   `ui_outro`; `ui_role_engineers`, `ui_role_dissidents`), Ogg Vorbis through LFS, one `docs/credits/` entry per pack;
   and the project's own `prime_task_feedback/` (`task_success.wav`, `task_error.wav`, mono WAV through LFS, §4.7.60),
   `prime_engine/` (the ship engine's, §4.7.64) and `prime_m8/` (the M8 sounds, §4.7.70, the swing's file among them),
@@ -4181,8 +4181,11 @@ nothing for a door (there is none).
     speed is at most `crouch_speed_mps` plus `FootstepCadence.SNEAK_SPEED_MARGIN_MPS` plays nothing for every listener
     (`FootstepCadence.silent_of`); a flag with a faster step is heard as the speed says.
   - **Surface:** `FootstepSurface`: one ray down from 0.3 m above to 0.5 m below the feet on the world layer; the hit
-    collider's or its nearest ancestor's metadata `surface` (concrete, wood, carpet, grass) picks the set, untagged or
-    unknown is concrete (the greybox tags nothing). No floor under the feet (a jump) plays no step. The House's floors
+    collider's or its nearest ancestor's metadata `surface` (concrete, wood, carpet, grass, metal, soft) picks the set,
+    untagged or unknown is concrete (the greybox tags nothing). M8's floors carry theirs (#1746): `metal` on the
+    `LobbyHall` and `DeadHall` roots, the art ship's root and the estate ship's `Hull` (its decks, grates and ramp;
+    a sofa or a bench mat in the ship is metal too), `soft` on the clearing map's `Ground` (the landing pad);
+    `tests/integration/levels/m8_footstep_surface_test.gd` holds them. No floor under the feet (a jump) plays no step. The House's floors
     carry their tags (the art's Shell pieces and the plot's Ground);
     `tests/integration/levels/house_footstep_surface_test.gd` casts this ray on a 1 m grid over every piece's floor in
     the client's world of the House and asks for a tag on every floor hit (the garage too).

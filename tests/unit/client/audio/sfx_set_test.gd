@@ -84,6 +84,9 @@ func test_every_surface_has_its_five_footsteps() -> void:
 		assert_int(paths.size()).is_equal(SfxSet.FOOTSTEP_VARIANTS)
 		for path: String in paths:
 			assert_str(path).contains("/footstep_%s_" % surface)
+		# M8's own steps (#1746) are the synthesis' WAVs, the others Impact Sounds' OGGs.
+		var own := surface in SfxSet.OWN_STEPS
+		assert_str(paths[0]).starts_with(SfxSet.M8 if own else SfxSet.IMPACT)
 
 
 func test_an_id_with_no_file_that_loads_has_no_stream() -> void:
