@@ -383,6 +383,15 @@ class GithubWorkflowsTest(unittest.TestCase):
             self.assertIn(f"assets/environment/{package}/{package}.glb", pull)
         self.assertIn('[ "$count" -lt 8 ]', pull)
 
+    def test_the_lfs_job_pulls_the_docked_ship_s_art_and_runs_the_lobby_ship_block_suite(self) -> None:
+        # #1751: the check that the committed plan is still the ship's art prints "skip" in CI; this job runs it.
+        job = load(GITHUB / "workflows" / "nightly.yml")["jobs"]["lfs"]
+        self.assertIn("assets/environment/ship/**", job["env"]["LFS_INCLUDE"].split(","))
+        self.assertIn("tests/unit/levels/lobby_ship_block_test.gd", job["env"]["LFS_SUITES"].split())
+        pull = next(step["run"] for step in job["steps"] if step.get("name") == "Pull only the LFS files of the suites")
+        self.assertIn("assets/environment/ship -type f", pull)
+        self.assertTrue((ROOT / "assets/environment/ship/skin_belly.glb").is_file())
+
     def test_perf_compares_with_the_last_nights_report_kept_in_the_cache(self) -> None:
         steps = load(GITHUB / "workflows" / "nightly.yml")["jobs"]["perf"]["steps"]
         names = [step.get("name", step.get("uses", "")) for step in steps]

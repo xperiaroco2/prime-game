@@ -9498,7 +9498,11 @@ levels/
     end at (0, 1). Being layer 1, it also muffles voices and hides name plates across the ship. Test:
     `lobby_ship_block_test.gd` (from the spawns a stepping, jumping and crouching capsule reaches no floor inside the
     outline; the block's edges within 0.3 m of it; the floor it takes lies by the ship, every spawn and station
-    reached still).
+    reached still). The outline is the ship's art, kept as data out of Git LFS: the fixture also writes
+    `tests/fixtures/lobby_ship_plan.json` (rows every 5 cm of z, samples every 2.5 cm of x, the lowest face's height
+    to 0.5 m), which the checks read everywhere, CI too; with the art here (the nightly `lfs` job pulls
+    `assets/environment/ship/`) a check measures the art again and fails where a sample's value is the plan's
+    neither there nor at a neighbouring sample, or the ship reaches the plan's bounds.
   - PlacePlayers sets positions only, so a player in the lobby (before a round, and after End -> Lobby) looks along
     the yaw it had: the lobby as the client loads it is lit (an environment with ambient light, and a light), and the
     test holds the view from each spawn open (no collider within 4 m in any heading, a test bound, not a layout rule

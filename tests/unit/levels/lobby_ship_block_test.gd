@@ -4,15 +4,21 @@ extends GdUnitTestSuite
 ## legs, its wing edges 1.2 to 2.7 m over the floor. The engineer's (a): the walkable hall ends at
 ## the ship's outline. `ShipBlock` (tests/fixtures/lobby_ship_block.gd writes its prisms) closes it.
 ## Checked in the host's collision world (LevelWorld, invariant 7: the player walks on the same
-## colliders) against the ship's footprint, the plan of its shown meshes: from the lobby's spawns a
-## capsule that steps, jumps and crouches across the hall's floor (a fill of CELL_M cells) reaches
-## no floor under the ship; the block's edges keep within OUTLINE_M of the ship's outline; and the
-## only floor it takes from the hall lies under the ship or beside it, the bar, the pinball, the
-## mirror and the paths round the ship as walkable as before.
+## colliders) against the ship's footprint, the plan of its shown meshes, kept as data out of Git
+## LFS (the fixture's PLAN), so CI, with no LFS content, checks the same outline: from the lobby's
+## spawns a capsule that steps, jumps and crouches across the hall's floor (a fill of CELL_M cells)
+## reaches no floor under the ship; the block's edges keep within OUTLINE_M of the ship's outline;
+## and the only floor it takes from the hall lies under the ship or beside it, the bar, the
+## pinball, the mirror and the paths round the ship as walkable as before. With the ship's art here
+## (not in CI: its GLBs are LFS pointers there; the nightly lfs job pulls them) the plan is checked
+## to be the art's.
 
 const LOBBY := "res://levels/lobby/lobby.tscn"
 const BASE_MODE := "res://content/modes/base_mode.tres"
 const ShipBlock := preload("res://tests/fixtures/lobby_ship_block.gd")
+const Check := preload("res://tools/assets/asset_check.gd")
+## The belly's skin, the widest part of the footprint: an LFS pointer where the art is not here.
+const SKIN := "res://assets/environment/ship/skin_belly.glb"
 ## The fill's cells and its bounds: the hall's floor inside its walls, the window's bow to z 16.
 const CELL_M := 0.25
 const FILL := Rect2(-20.0, -30.0, 40.0, 46.0)
@@ -28,7 +34,7 @@ var _rules: PlayerRules
 var _lobby: Node3D
 var _host: LevelWorld
 var _open: LevelWorld
-var _foot: ShipBlock.Footprint
+var _plan: ShipBlock.Plan
 ## The fills, made once: the hall as shipped, and the hall without the block.
 var _reached: Dictionary[Vector2i, float] = {}
 var _reached_open: Dictionary[Vector2i, float] = {}
@@ -38,7 +44,7 @@ func before() -> void:
 	_rules = (load(BASE_MODE) as GameMode).player_rules
 	_lobby = (load(LOBBY) as PackedScene).instantiate() as Node3D
 	_host = LevelWorld.build(LOBBY)
-	_foot = ShipBlock.footprint(_lobby)
+	_plan = ShipBlock.Plan.read()
 	# The hall as it was without the block: the same scene read with ShipBlock taken out.
 	var bare := (load(LOBBY) as PackedScene).instantiate()
 	var block := bare.get_node_or_null(ShipBlock.BLOCK)
@@ -53,7 +59,7 @@ func before() -> void:
 
 func after() -> void:
 	_lobby.free()
-	_foot = null
+	_plan = null
 	_host = null
 	_open = null
 
@@ -100,7 +106,7 @@ func test_no_player_reaches_the_floor_under_the_ship() -> void:
 	var under: Array[String] = []
 	for cell: Vector2i in _reached:
 		var at := _centre(cell, _reached[cell])
-		if _foot.over(at.x, at.z):
+		if _plan.over(at.x, at.z):
 			under.append("(%.2f, %.2f)" % [at.x, at.z])
 	(
 		assert_array(under)
@@ -120,9 +126,35 @@ func test_without_the_block_a_player_reaches_under_the_ship() -> void:
 	var under := 0
 	for cell: Vector2i in _reached_open:
 		var at := _centre(cell, _reached_open[cell])
-		if _foot.clearance(at + Vector3.UP * 0.02, _rules.capsule_height_m) < INF:
+		if _plan.clearance(at + Vector3.UP * 0.02, _rules.capsule_height_m) < INF:
 			under += 1
 	assert_int(under).is_greater(1000)
+
+
+## The plan is the art's: measured again from the ship's shown meshes, each sample's value (off the
+## ship, or its height step) is the plan's there or at a neighbouring sample (2.5 cm of x, 5 cm of
+## z), and the ship stays inside the plan's bounds. Red after a new ship package or a moved ship:
+## run the fixture again.
+func test_the_plan_is_the_ship_s_art() -> void:
+	assert_int(_plan.rows.size()).is_greater(0)
+	assert_bool(_plan.clipped()).override_failure_message("the plan reaches its bounds").is_false()
+	if Check.is_lfs_pointer(SKIN):
+		print("skip: %s is a Git LFS pointer (no LFS content here): the plan is unchecked" % SKIN)
+		assert_bool(FileAccess.get_file_as_string(SKIN).contains("oid sha256:")).is_true()
+		return
+	var fresh := ShipBlock.Plan.measured(ShipBlock.footprint(_lobby))
+	assert_bool(fresh.clipped()).override_failure_message("the ship outgrew the plan").is_false()
+	var off := _plan.differences(fresh)
+	(
+		assert_array(Array(off))
+		. override_failure_message(
+			(
+				"the plan differs from the art at %d samples, such as %s: run %s again"
+				% [off.size(), off.slice(0, 5), "tests/fixtures/lobby_ship_block.gd"]
+			)
+		)
+		. is_empty()
+	)
 
 
 func test_the_block_keeps_to_the_ship_s_outline() -> void:
@@ -141,7 +173,7 @@ func test_the_block_keeps_to_the_ship_s_outline() -> void:
 			var steps := maxi(1, ceili(ring[i].distance_to(ring[i + 1]) / 0.1))
 			for s: int in steps + 1:
 				var p := ring[i].lerp(ring[i + 1], float(s) / steps)
-				if _foot.stray(p.x, p.y, OUTLINE_M) == INF:
+				if _plan.stray(p.x, p.y, OUTLINE_M) == INF:
 					off.append("%s (%.2f, %.2f)" % [piece.name, p.x, p.y])
 	(
 		assert_array(off)
@@ -166,7 +198,7 @@ func test_the_block_takes_only_the_floor_by_the_ship() -> void:
 		if after_block.has(cell):
 			continue
 		var at := _centre(cell, before_block[cell])
-		if _foot.stray(at.x, at.z, near) == INF:
+		if _plan.stray(at.x, at.z, near) == INF:
 			far.append("(%.2f, %.2f)" % [at.x, at.z])
 	(
 		assert_array(far)
