@@ -123,7 +123,9 @@ extends RefCounted
 ## `skill_lane` (none: 255), `drops`, `multiplier` and `bonus`, and the flags `dock_lit`, `saving`
 ## and `multiball`; the Snapshot's ball block becomes `has_balls`, then `balls`, up to two records
 ## of a ball's id (`ball`, u16) and its table-local place (`at`); both in WirePinballRows.
-const VERSION := 60
+## 61 since #1738 (the look, PlayerLooks): SetProfile (16), ProfileChanged (66) and Welcome's
+## roster rows (33) gain the u8 `body`, `lips` and `detail`.
+const VERSION := 61
 
 ## MoveClaim's RELIABLE twin (§4.3, #429): the claims a client must not lose (an epoch's first, and
 ## its last claim again right before a player action) go on it; the host hands it to core/ as the
@@ -374,8 +376,7 @@ static func _intents() -> Array[WireRow]:
 		_up(13, &"Swap", 4, [_seq()]),
 		twin,
 		_up(15, &"NextStage", 4, [_seq()]),
-		# seq 4, name 81 (its length byte and 80 bytes), colour 1.
-		_up(16, &"SetProfile", 86, [_seq(), _name("name"), _of("colour", WireField.Type.U8)]),
+		WireProfileRows.set_profile(),
 		_up(17, &"Throw", 16, [_seq(), _vec3("facing")]),
 		# seq 4, station 2, item 2: exactly one names something, the other 0xFFFF, none (#770).
 		_up(
@@ -439,9 +440,7 @@ static func _debug_commands() -> Array[WireRow]:
 
 
 static func _events() -> Array[WireRow]:
-	var roster_entry := WireField.record(
-		"", [_peer("peer"), _name("name"), _bool("ready"), _of("colour", WireField.Type.U8)]
-	)
+	var roster_entry := WireProfileRows.roster_entry()
 	var numbers := _numbers("settings")
 	# Welcome's item rows (#1404): `where` is the rest state (0 on the floor, 1 hand, 2 locked at a
 	# station, 3 belt), `holder` 0 for none (so u32, not peer), `place` 0..2.
@@ -622,12 +621,7 @@ static func _events() -> Array[WireRow]:
 			38,
 			[_of("task", WireField.Type.U8), _id("type"), _u16("done"), _u16("total")]
 		),
-		_down(
-			66,
-			&"ProfileChanged",
-			86,
-			[_peer("peer"), _name("name"), _of("colour", WireField.Type.U8)]
-		),
+		WireProfileRows.profile_changed(),
 		_down(
 			67,
 			&"ZoneProgress",

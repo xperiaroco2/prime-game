@@ -113,3 +113,20 @@ func test_a_colour_change_after_walking_off_the_place_is_refused() -> void:
 	FixtureItemModes.stand(game, P1, FixtureMirror.PLACES[0] + Vector3(3, 0, 0))
 	FixtureModes.send(game, Intents.SET_PROFILE, P1, {"name": "", "colour": FREE}, 2)
 	assert_array(FixtureModes.rejections(game, P1)).is_equal([Mirror.NOT_AT_MIRROR])
+
+
+## #1738: the look changes at the mirror as the colour does: away from a place a body type or a
+## detail pick is not_at_mirror; at a place it is applied.
+func test_a_look_change_away_from_the_mirror_is_refused_and_at_a_place_applied() -> void:
+	var game := FixtureMirror.joined(FixtureMirror.mode(), [P1, P2])
+	var colour := game.state.player(P1).colour
+	var fields := {"name": "", "colour": colour, "body": PlayerLooks.BODY_B, "detail": 2}
+	FixtureModes.send(game, Intents.SET_PROFILE, P1, fields, 1)
+	assert_array(FixtureModes.rejections(game, P1)).is_equal([Mirror.NOT_AT_MIRROR])
+	assert_int(game.state.player(P1).body).is_equal(PlayerLooks.BODY_A)
+	FixtureMirror.use(game, P1, 0)
+	FixtureModes.send(game, Intents.SET_PROFILE, P1, fields, 2)
+	assert_array(FixtureModes.rejections(game, P1)).is_equal([Mirror.NOT_AT_MIRROR])
+	assert_int(game.state.player(P1).body).is_equal(PlayerLooks.BODY_B)
+	assert_int(game.state.player(P1).detail).is_equal(2)
+	assert_int(game.view_of(P2).events_named(&"ProfileChanged").size()).is_equal(1)

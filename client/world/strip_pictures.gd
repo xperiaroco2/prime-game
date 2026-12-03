@@ -169,13 +169,21 @@ func _start(job: Job) -> void:
 	var rules: PlayerRules = avatars.rules if avatars != null else null
 	if rules == null and mode != null:
 		rules = mode.player_rules
-	var character: CharacterSet = avatars.character if avatars != null else null
 	var rows := job.session.record_of(job.index)
 	var view := StripLayout.view_of(rows)
 	for row: Dictionary in rows:
 		var local := StripLayout.local_row(row, view)
 		var colour := BodyColours.of(row.get("colour", 0) as int)
-		job.puppets.append(PuppetBodies.make(local, viewport, rules, character, colour))
+		# The row's colour, the peer's body type and detail slots now (#1738: a record row has no
+		# look), as the photo's puppets have them.
+		var peer := row.get("peer", 0) as int
+		var character: CharacterSet = avatars.character_for(peer) if avatars != null else null
+		var puppet := PuppetBodies.make(local, viewport, rules, character, colour)
+		if avatars != null:
+			var member := ProfileLook.of(avatars.model, peer)
+			var lips := LookDress.slot_colour(member.lips)
+			puppet.set_details(lips, LookDress.slot_colour(member.detail))
+		job.puppets.append(puppet)
 	job.viewport = viewport
 	_finish(job, viewport)
 

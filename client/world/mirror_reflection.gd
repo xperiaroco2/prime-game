@@ -52,6 +52,8 @@ var model: ClientModel
 ## The client's own copy of the mode: the player rules and the items' kinds.
 var mode: GameMode
 var character: CharacterSet
+## The characters by body type (#1738), as AvatarViews' `characters`: the stand-in wears the own.
+var characters: Array[CharacterSet] = []
 ## The local player: the stand-in follows it (ItemWorld.set_player).
 var player: PlayerController
 ## The camera the window shows now, or null: () -> Camera3D. Unset: this viewport's current one.
@@ -309,7 +311,6 @@ func _show_self(delta: float) -> void:
 		# Never in the live physics: no device ray, sight cast or push search finds it.
 		self_body.collision_layer = 0
 		self_body.collision_mask = 0
-		self_body.set_character(character)
 		# No shadow: the own view has none of its own body.
 		PhotoLayers.assign(self_body, PhotoLayers.MIRROR_SELF, false)
 	if not _self_shown:
@@ -319,7 +320,9 @@ func _show_self(delta: float) -> void:
 	_self_shown = true
 	self_body.visible = true
 	pose.posed = model.posed
-	self_body.set_colour(BodyColours.of(model.colour_of(own)))
+	# The own body type, colour and detail slots, as every peer sees them (#1738).
+	if LookDress.dress(self_body, model, own, characters, character):
+		PhotoLayers.assign(self_body, PhotoLayers.MIRROR_SELF, false)
 	self_body.set_crouched(pose.crouched, INF if first else delta)
 	self_body.set_sneaking(pose.sneaking)
 	# The move it plans with: walking forward the body eases toward it, as others draw it (#1712).

@@ -18,7 +18,7 @@ extends RefCounted
 ## (set_profile). The joiner's spot is a placeholder, "not a decision".
 
 ## The protocol version this build speaks; a Hello with another gets DisconnectPeer (§4.1).
-const PROTOCOL_VERSION := 60
+const PROTOCOL_VERSION := 61
 ## A joiner takes the first lobby marker, in level order, with no other player within this many
 ## metres; when every marker is taken, the first one: placeholder, "not a decision".
 const SPOT_CLEARANCE_M := 1.0
@@ -189,8 +189,11 @@ static func set_ready(ctx: MatchContext, command: MatchCommand, ready: bool) -> 
 ## keeps the current one, never Rejected for the name (so a player without an own name re-sends
 ## its Player<n> with a new colour), and never counts a join (MatchState.joins numbers joins
 ## only). The colour as asked when no other present player has it, else the first free one
-## (the engineer's answer on #73). Both as they are: Rejected (`unchanged`). Otherwise both are set
-## and ProfileChanged goes to everyone. The ready flag is untouched.
+## (the engineer's answer on #73). The look (#1738, PlayerLooks): `body`, `lips` and `detail`, each
+## optional (left out: kept); one that is not an int is `bad_args`, out of its range
+## `out_of_bounds`; a change to any of them is gated by the mirror as the colour is. All as they
+## are: Rejected (`unchanged`). Otherwise they are set and ProfileChanged goes to everyone. The
+## ready flag is untouched.
 static func set_profile(ctx: MatchContext, command: MatchCommand) -> bool:
 	var wanted_name: Variant = command.field("name")
 	var wanted_colour: Variant = command.field("colour")
@@ -201,8 +204,20 @@ static func set_profile(ctx: MatchContext, command: MatchCommand) -> bool:
 		ctx.reject(command, RejectReasons.OUT_OF_BOUNDS)
 		return false
 	var player := ctx.state.player(command.peer)
+	var look := _wanted_look(command, player)
+	if look.is_empty():
+		ctx.reject(command, RejectReasons.BAD_ARGS)
+		return false
+	if not (
+		PlayerLooks.is_valid_body(look[0])
+		and PlayerLooks.is_valid_slot(look[1])
+		and PlayerLooks.is_valid_slot(look[2])
+	):
+		ctx.reject(command, RejectReasons.OUT_OF_BOUNDS)
+		return false
+	var look_changes := look != [player.body, player.lips, player.detail]
 	if (
-		wanted_colour != player.colour
+		(wanted_colour != player.colour or look_changes)
 		and Mirror.gates_colour(ctx)
 		and not Mirror.at_place(ctx.state, command.peer)
 	):
@@ -217,13 +232,32 @@ static func set_profile(ctx: MatchContext, command: MatchCommand) -> bool:
 				taken.append(ctx.state.players[peer].name)
 		player_name = PlayerNames.unique(cleaned, taken)
 	var colour := PlayerColours.resolve(wanted_colour as int, _colours_of_others(ctx, command.peer))
-	if player_name == player.name and colour == player.colour:
+	if player_name == player.name and colour == player.colour and not look_changes:
 		ctx.reject(command, RejectReasons.UNCHANGED)
 		return false
 	player.name = player_name
 	player.colour = colour
-	ctx.emit(ProfileChangedEvent.new(command.peer, player_name, colour))
+	player.body = look[0]
+	player.lips = look[1]
+	player.detail = look[2]
+	ctx.emit(ProfileChangedEvent.of(player))
 	return true
+
+
+## SetProfile's look as [body, lips, detail], each the command's or, left out, `player`'s own;
+## empty when one given is not an int (#1738).
+static func _wanted_look(command: MatchCommand, player: PlayerState) -> Array[int]:
+	var out: Array[int] = []
+	for pair: Array in [["body", player.body], ["lips", player.lips], ["detail", player.detail]]:
+		var key: String = pair[0]
+		if not command.has_field(key):
+			out.append(pair[1] as int)
+			continue
+		var given: Variant = command.field(key)
+		if not given is int:
+			return []
+		out.append(given as int)
+	return out
 
 
 ## The colours of the present players other than `peer`.
@@ -274,8 +308,20 @@ static func _welcome(
 	var welcome := WelcomeEvent.new(joined.peer, joined.position, joined.epoch, facing)
 	for peer: int in ctx.state.present_peers():
 		var player := ctx.state.players[peer]
-		welcome.roster.append(
-			{"peer": peer, "name": player.name, "ready": player.ready, "colour": player.colour}
+		(
+			welcome
+			. roster
+			. append(
+				{
+					"peer": peer,
+					"name": player.name,
+					"ready": player.ready,
+					"colour": player.colour,
+					"body": player.body,
+					"lips": player.lips,
+					"detail": player.detail,
+				}
+			)
 		)
 		if peer != joined.peer:
 			welcome.positions[peer] = player.position

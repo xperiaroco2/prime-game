@@ -115,13 +115,19 @@ static func _welcome(content: _Content) -> WireMessage:
 	var roster: Array[Dictionary] = []
 	var spots := content.spots(content.mode.max_players)
 	for peer: int in spots:
-		roster.append(
-			{
-				"peer": peer,
-				"name": "P".repeat(NAME_BYTES),
-				"ready": true,
-				"colour": PlayerColours.COUNT - 1
-			}
+		(
+			roster
+			. append(
+				{
+					"peer": peer,
+					"name": "P".repeat(NAME_BYTES),
+					"ready": true,
+					"colour": PlayerColours.COUNT - 1,
+					"body": PlayerLooks.BODIES - 1,
+					"lips": PlayerLooks.SLOT_VALUES - 1,
+					"detail": PlayerLooks.SLOT_VALUES - 1,
+				}
+			)
 		)
 	var others := content.spots(content.mode.max_players - 1)
 	var fields := {

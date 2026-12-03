@@ -21,7 +21,8 @@ func intent_kind() -> StringName:
 
 
 func intent_args() -> Dictionary:
-	return {"name": "", "colour": colour}
+	# The look (#1738) as a bot has it: the default, which scenarios never change.
+	return {"name": "", "colour": colour, "body": 0, "lips": 0, "detail": 0}
 
 
 func done_event() -> StringName:

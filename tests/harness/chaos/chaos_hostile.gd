@@ -253,9 +253,15 @@ func _args_of(intent: StringName, phase: StringName) -> Dictionary:
 ## elsewhere), which no race can turn into a change: nobody else renames it.
 func _profile_args(phase: StringName) -> Dictionary:
 	var me: ClientModel.Member = _client.model.roster.get(_bot.peer)
+	# The own look whole (#1738): the wire carries it; the chaos peers never change it.
+	var look := {"body": me.body, "lips": me.lips, "detail": me.detail}
 	if NO_LOBBY_PHASES.has(phase) and rng.randf() < 0.5:
-		return {"name": HACKED_NAME, "colour": (me.colour + 1) % PlayerColours.COUNT}
-	return {"name": me.name, "colour": me.colour}
+		var hacked := {"name": HACKED_NAME, "colour": (me.colour + 1) % PlayerColours.COUNT}
+		hacked.merge(look)
+		return hacked
+	var own := {"name": me.name, "colour": me.colour}
+	own.merge(look)
+	return own
 
 
 ## A chaos seq: mostly the next one; sometimes one sent before (replayed), or one below the last

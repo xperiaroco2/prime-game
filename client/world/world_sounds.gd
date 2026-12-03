@@ -521,10 +521,19 @@ func _plan_of(peer: int, moved: Vector3, delta: float, rules: PlayerRules) -> Av
 		)
 	# The clips the others' clients draw it with (the character set's), so it hears its steps so.
 	var extras: Array[StringName] = []
-	if avatars != null and avatars.character != null:
-		extras = avatars.character.extra_clips()
+	var own := _own_character()
+	if own != null:
+		extras = own.extra_clips()
 	_own_plan = AvatarClips.plan_by(state, rules, extras)
 	return _own_plan
+
+
+## The character the others' clients draw the own player with: its body type's (#1738,
+## AvatarViews.character_for), null without avatars or a character.
+func _own_character() -> CharacterSet:
+	if avatars == null:
+		return null
+	return avatars.character_for(model.own_peer) if model != null else avatars.character
 
 
 ## The cycle of `plan`'s base clip in seconds as drawn: `peer`'s character's own length when it has
@@ -544,13 +553,10 @@ func _cycle_of(peer: int, plan: AvatarClips.Plan) -> float:
 			plan
 		)
 		profile = body.character().profile
-	elif peer == 0 and avatars != null and avatars.character != null:
-		cycle = _blended_cycle(
-			avatars.character.cycle_of(plan.base),
-			avatars.character.cycle_of(AvatarClips.WALK_DRUNK),
-			plan
-		)
-		profile = avatars.character.profile
+	elif peer == 0 and _own_character() != null:
+		var own := _own_character()
+		cycle = _blended_cycle(own.cycle_of(plan.base), own.cycle_of(AvatarClips.WALK_DRUNK), plan)
+		profile = own.profile
 	else:
 		return Locomotion.cycle_s(plan.base)
 	if profile == null:

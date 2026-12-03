@@ -61,6 +61,9 @@ var clock := Callable()
 ## The character the bodies wear, or null: the greybox capsules. The game sets it
 ## (CharacterSet.load_default()); tests leave it null unless they test the character.
 var character: CharacterSet
+## The characters by body type (#1738, PlayerLooks: A, B), or empty: every body wears `character`.
+## The game sets them; a body type with none wears `character` too.
+var characters: Array[CharacterSet] = []
 ## The client's own copy of the mode: which item kinds take both hands (the carry layer).
 var mode: GameMode
 
@@ -173,6 +176,11 @@ func clear() -> void:
 	_level = -1
 
 
+## The character `peer`'s body type wears (#1738), or `character` (null: the capsule).
+func character_for(peer: int) -> CharacterSet:
+	return LookDress.character_for(ProfileLook.of(model, peer), characters, character)
+
+
 ## The session's events that move the others without a snapshot telling it (connected by the
 ## game to ClientSession.event_received).
 func on_event(event_name: StringName, fields: Dictionary) -> void:
@@ -239,12 +247,13 @@ func _physics_process(delta: float) -> void:
 			_bodies[peer] = body
 			body.add_to_group(SightHider.GROUP)
 			add_child(body)
-			body.set_character(character)
 			PhotoLayers.assign(body, PhotoLayers.LIVE_AVATAR)
 		body.set_living(model.is_alive(peer))
 		body.set_downed(downed)
 		body.set_invulnerable(model.is_invulnerable(peer))
-		body.set_colour(BodyColours.of(model.colour_of(peer)))
+		# Its body type's character, colour and detail slots, live (#1738: a change at the mirror).
+		if LookDress.dress(body, model, peer, characters, character):
+			PhotoLayers.assign(body, PhotoLayers.LIVE_AVATAR)
 		# Before set_pose places it: the push search of this frame reads the crouched capsule.
 		body.set_crouched(pose.crouched, ease_s)
 		body.set_sneaking(pose.sneaking)
@@ -384,7 +393,10 @@ func _hold_ragdoll(peer: int, pose: SnapshotBuffer.Pose) -> void:
 	var ragdoll: RagdollView = _ragdolls.get(peer)
 	if ragdoll == null:
 		ragdoll = RagdollView.new()
-		ragdoll.setup(rules, peer, colour, character)
+		ragdoll.setup(rules, peer, colour, character_for(peer))
+		var member := ProfileLook.of(model, peer)
+		var lips := LookDress.slot_colour(member.lips)
+		ragdoll.set_details(lips, LookDress.slot_colour(member.detail))
 		# Turned as the living character was drawn (its body lags the aim), not by the aim.
 		var body: RemotePlayerBody = _bodies.get(peer)
 		ragdoll.start(

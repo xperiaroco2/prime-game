@@ -96,6 +96,10 @@ var _carry_point := Node3D.new()
 var _mouth_point := Node3D.new()
 ## The animated character (set_character, #522), or null: then the greybox capsule and visor.
 var _rig: CharacterRig
+## The set the rig was made of, and the detail slots' colours it wears (#1738; a=0: the art's own).
+var _set: CharacterSet
+var _lips := Color(0.0, 0.0, 0.0, 0.0)
+var _detail := Color(0.0, 0.0, 0.0, 0.0)
 ## Whether body_yaw holds a drawn pose's yaw yet: the first pose (and snap_look) seeds it.
 var _body_seeded := false
 
@@ -126,16 +130,36 @@ func set_rules(value: PlayerRules) -> void:
 
 
 ## Gives the body `with_set`'s animated character (#522, §4.7.53) in place of the greybox capsule
-## and visor, once; null keeps the capsule. The collision capsule, the head, the mouth and the sight
-## point stay as they are; the hand, belt and carry points become the rig's sockets, which follow
-## its bones. Call it once the body is in the tree.
+## and visor; null keeps what it wears. Another set swaps the rig (#1738: a body type changed at the
+## mirror), its colours kept. The collision capsule, the head, the mouth and the sight point stay as
+## they are; the hand, belt and carry points become the rig's sockets, which follow its bones (the
+## item views read them each frame). Call it once the body is in the tree.
 func set_character(with_set: CharacterSet) -> void:
-	if with_set == null or _rig != null:
+	if with_set == null or with_set == _set:
 		return
+	if _rig != null:
+		# Hidden and renamed (the new rig takes "Character"), it stays in the tree until the frame
+		# ends and frees it: never a node out of the tree (an orphan) in between.
+		_rig.visible = false
+		_rig.name = "Retired"
+		_rig.queue_free()
+	_set = with_set
 	_rig = CharacterRig.make(with_set, true)
 	add_child(_rig)
 	_rig.set_tint(color)
+	_rig.set_details(_lips, _detail)
 	_show_looks()
+
+
+## The detail slots' colours (#1738, LookDress.slot_colour: a=0 the art's own paint), on the
+## character's look; only a change touches it. The capsule has no slots.
+func set_details(lips: Color, detail: Color) -> void:
+	if lips == _lips and detail == _detail:
+		return
+	_lips = lips
+	_detail = detail
+	if _rig != null:
+		_rig.set_details(_lips, _detail)
 
 
 ## The animated character, or null (the greybox capsule).

@@ -6,7 +6,10 @@ extends "res://client/dev/lobby_hud_preview.gd"
 ## HUD and the mirror's colour menu at the right, the own colour's swatch pressed. The glass shows
 ## the game's reflection (MirrorReflection, #1395): Taras, and the own player's stand-in at the
 ## first place, facing the glass. With `menu_closed` the own player holds no place, so the menu is
-## hidden. Dev only: nothing here reaches the game.
+## hidden. With `looks` (#1738) the players wear the shipped characters: Taras body B (its stand-in,
+## the slice character) and the own player body A with picked lips and detail (they show nothing
+## until the art ships the head's accent mask), and the menu shows its look rows. Dev only: nothing
+## here reaches the game.
 
 const LOBBY := "res://levels/lobby/lobby.tscn"
 const PLACE_TAG := &"spawn_mirror"
@@ -15,6 +18,8 @@ const PLAYER := preload("res://client/player/player.tscn")
 
 ## The own player at no mirror place: the lobby as before the mirror.
 @export var menu_closed := false
+## The characters and the look (#1738).
+@export var looks := false
 
 
 func _ready() -> void:
@@ -25,6 +30,14 @@ func _ready() -> void:
 	room.name = "Level"
 	add_child(room)
 	_model = _fake_lobby(mode)
+	if looks:
+		for peer: int in [TARAS, OWN]:
+			var member := ProfileLook.of(_model, peer)
+			var changed := ProfileChangedEvent.new(peer, member.name, member.colour)
+			changed.body = PlayerLooks.BODY_B if peer == TARAS else PlayerLooks.BODY_A
+			changed.lips = 0 if peer == TARAS else 4
+			changed.detail = 0 if peer == TARAS else 7
+			_model.fold(&"ProfileChanged", changed.to_dict())
 	var places: Array[Vector3] = []
 	for node: Node in room.find_children("*", "Marker3D", true, false):
 		if node.is_in_group(PLACE_TAG):
@@ -54,6 +67,9 @@ func _ready() -> void:
 	_avatars.buffer = SnapshotBuffer.new()
 	_avatars.rules = rules
 	_avatars.clock = func() -> int: return _now
+	if looks:
+		_avatars.character = CharacterSet.load_default()
+		_avatars.characters = CharacterSet.load_body_types(_avatars.character)
 	add_child(_avatars)
 	for tick: int in 6:
 		_place_snapshot(tick + 1, places[1])
@@ -72,6 +88,8 @@ func _ready() -> void:
 	mirror.model = _model
 	mirror.mode = mode
 	mirror.player = own
+	mirror.character = _avatars.character
+	mirror.characters = _avatars.characters
 	add_child(mirror)
 	mirror.level = room
 	var ui := GameUi.new()

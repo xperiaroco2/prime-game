@@ -155,6 +155,7 @@ func show_screen(which: GameFlow.Screen) -> void:
 	# hides it and gives the mouse back (refresh() shows it only while a session draws the lobby).
 	if which != GameFlow.Screen.LOBBY and mirror.visible:
 		mirror.visible = false
+		mirror.asked.clear()
 		mirror_toggled.emit(false)
 	if which != GameFlow.Screen.ROUND:
 		close_map()

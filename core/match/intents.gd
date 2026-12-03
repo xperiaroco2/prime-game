@@ -208,7 +208,14 @@ const FIELDS: Dictionary[StringName, Dictionary] = {
 	GIVE_UP: {},
 	SWAP: {},
 	NEXT_STAGE: {},
-	SET_PROFILE: {"name": TYPE_STRING, "colour": TYPE_INT},
+	SET_PROFILE:
+	{
+		"name": TYPE_STRING,
+		"colour": TYPE_INT,
+		"body": TYPE_INT,
+		"lips": TYPE_INT,
+		"detail": TYPE_INT,
+	},
 	THROW: {"facing": TYPE_VECTOR3},
 	INTERACT: {"station": TYPE_INT, "item": TYPE_INT},
 	DRAW: {"place": TYPE_INT},

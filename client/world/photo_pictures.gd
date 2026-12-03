@@ -250,10 +250,12 @@ func _puppet(row: Dictionary) -> RemotePlayerBody:
 	if rules == null and mode != null:
 		rules = mode.player_rules
 	var peer := row.get("peer", 0) as int
-	var character: CharacterSet = avatars.character if avatars != null else null
-	# The roster's colour now (PuppetBodies; the booth's strip passes the row's own instead).
+	var character: CharacterSet = avatars.character_for(peer) if avatars != null else null
+	# The roster's colour and look now (PuppetBodies; the booth's strip passes the row's colour).
 	var colour := BodyColours.of(model.colour_of(peer))
 	var body := PuppetBodies.make(row, self, rules, character, colour)
+	var member := ProfileLook.of(model, peer)
+	body.set_details(LookDress.slot_colour(member.lips), LookDress.slot_colour(member.detail))
 	_hold(body, row.get("held_item", -1) as int, false)
 	# The row's belt places are not compacted (a belt item may sit in the higher one alone), the
 	# live view's are (ClientModel.belt_item2): the picture shows the belt as the live view does.

@@ -50,8 +50,24 @@ func test_welcome_holds_the_joiner_spot_epoch_and_the_public_lobby() -> void:
 		assert_array(welcome.roster)
 		. is_equal(
 			[
-				{"peer": P1, "name": "Ann", "ready": true, "colour": 0},
-				{"peer": P2, "name": "Bob", "ready": false, "colour": 1},
+				{
+					"peer": P1,
+					"name": "Ann",
+					"ready": true,
+					"colour": 0,
+					"body": 0,
+					"lips": 0,
+					"detail": 0
+				},
+				{
+					"peer": P2,
+					"name": "Bob",
+					"ready": false,
+					"colour": 1,
+					"body": 0,
+					"lips": 0,
+					"detail": 0
+				},
 			]
 		)
 	)
