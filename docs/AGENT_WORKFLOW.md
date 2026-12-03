@@ -218,6 +218,9 @@ taste.
 - **Every reply** ends with "Працює зараз:" (each session, what it does, a link) and "Чекає на вас:" (numbered,
   concrete), or "Зараз нічого не працює" and what restarts it. Every status comes from a page or note it has just
   read; what it has not checked it calls unknown.
+- **Heartbeat** (his rule, 2026-12-03): a session-only `CronCreate` job every 10 minutes, re-created after each start
+  or clear, checks the sessions, the open PRs and their CI and `wave --stalled`, acts on the director's own duties
+  and reports in Ukrainian ("Без змін" and the time when nothing changed), so he never has to ask for status.
 - **Night work:** before the engineer leaves the PC working, the director calls `request_keep_awake` (until the
   session is idle) and asks him to keep the laptop on mains power with the lid open and sleep set to never; a
   verify that saw the machine sleep says so and is run again.

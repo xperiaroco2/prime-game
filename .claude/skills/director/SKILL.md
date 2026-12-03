@@ -31,6 +31,9 @@ allowed-tools:
   - mcp__ccd_session_mgmt__archive_session
   - mcp__ccd_session_mgmt__set_remote_control
   - mcp__ccd_sidebar__set_pinned
+  - CronCreate
+  - CronList
+  - CronDelete
 ---
 
 # Director (docs/AGENT_WORKFLOW.md §7 and §7.2)
@@ -45,8 +48,21 @@ Read the newest "Handover to a fresh director" comment on #507 and every comment
 yourself: the release's epics and approved cards (`docs/ROADMAP.md`, `tools\run.cmd board`), open PRs and their CI,
 `tools\run.cmd inbox`, `list_sessions {"linked": true}`, `tools\run.cmd wave --in-flight`. Give him a short plan:
 which cards run next, in which sessions, and what waits for him. Load the session tools when you plan (ToolSearch:
-`start_session`, `SendMessage`, `list_sessions`, `clear_session`, `archive_session`); one that does not load goes
-under "Чекає на вас:".
+`start_session`, `SendMessage`, `list_sessions`, `clear_session`, `archive_session`, `CronCreate`, `CronList`); one
+that does not load goes under "Чекає на вас:". Then `CronList`, and create the heartbeat if it is missing.
+
+## Heartbeat
+His rule (2026-12-03): he never has to ask "що там?". Keep one recurring `CronCreate` job, every 10 minutes at
+off-minutes (`4,14,24,34,44,54 * * * *`), prompt "Director heartbeat: run the Heartbeat section of the director
+skill". It is session-only: it dies with a clear or restart and expires after 30 days, so the start step re-creates
+it; never a second one. It replaces the background `watch_green` scripts. Each run checks live:
+- `list_sessions {"linked": true}` and `list_events` of each working session (one stuck: as below);
+- the open PRs and their CI (`gh pr list`, `gh pr checks <n>`); `tools\run.cmd wave --stalled`.
+
+It acts only on your own duties: merges a PR he already approved once it is green and up to date, sends a red run's
+link to its session, asks a session for the rebase the gate needs, relays notes. It never starts a session or
+decides taste without his word. It reports in Ukrainian: something changed or new for him, a short status ending as
+below; nothing, one line, "Без змін, <HH:MM>".
 
 ## Card sessions
 - **Only approved cards**, the next ones of the release. At most three sessions at once, never two of one kind (code,
