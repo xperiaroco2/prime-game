@@ -28,8 +28,24 @@ func test_welcome_and_player_joined_carry_the_colours() -> void:
 		assert_array(welcome.roster)
 		. is_equal(
 			[
-				{"peer": P1, "name": "Ann", "ready": false, "colour": 4},
-				{"peer": P2, "name": "Bob", "ready": false, "colour": 0},
+				{
+					"peer": P1,
+					"name": "Ann",
+					"ready": false,
+					"colour": 4,
+					"body": 0,
+					"lips": 0,
+					"detail": 0
+				},
+				{
+					"peer": P2,
+					"name": "Bob",
+					"ready": false,
+					"colour": 0,
+					"body": 0,
+					"lips": 0,
+					"detail": 0
+				},
 			]
 		)
 	)
@@ -64,7 +80,7 @@ func test_a_profile_change_goes_to_everyone() -> void:
 		var changed := game.view_of(peer).events_named(&"ProfileChanged")
 		assert_int(changed.size()).is_equal(1)
 		assert_dict((changed[0] as ProfileChangedEvent).to_dict()).is_equal(
-			{"peer": P2, "name": "Dima", "colour": 7}
+			{"peer": P2, "name": "Dima", "colour": 7, "body": 0, "lips": 0, "detail": 0}
 		)
 	assert_array(FixtureModes.rejections(game, P2)).is_empty()
 	assert_str(game.phase_id()).is_equal("lobby")
@@ -80,7 +96,9 @@ func test_a_taken_colour_gives_the_first_free_one() -> void:
 	FixtureBaseMode.profile(game, P3, "Player3", 1)
 	assert_int(game.state.player(P3).colour).is_equal(0)
 	var changed := game.view_of(P2).events_named(&"ProfileChanged")[1] as ProfileChangedEvent
-	assert_dict(changed.to_dict()).is_equal({"peer": P3, "name": "Player3", "colour": 0})
+	assert_dict(changed.to_dict()).is_equal(
+		{"peer": P3, "name": "Player3", "colour": 0, "body": 0, "lips": 0, "detail": 0}
+	)
 	# Its own colour is no clash: P2 asks for P3's 0, the others hold 5 and 0, so the first free
 	# one is P2's own 1: unchanged.
 	FixtureBaseMode.profile(game, P2, "Player2", 0)
@@ -143,7 +161,9 @@ func test_a_reserved_name_keeps_the_current_name_and_is_never_rejected_for_it() 
 	assert_str(game.state.player(P2).name).is_equal("Player2")
 	assert_int(game.state.player(P2).colour).is_equal(7)
 	var changed := game.view_of(P1).events_named(&"ProfileChanged")[1] as ProfileChangedEvent
-	assert_dict(changed.to_dict()).is_equal({"peer": P2, "name": "Player2", "colour": 7})
+	assert_dict(changed.to_dict()).is_equal(
+		{"peer": P2, "name": "Player2", "colour": 7, "body": 0, "lips": 0, "detail": 0}
+	)
 	# Another player's fallback is no name for P2 either.
 	FixtureBaseMode.profile(game, P2, "Player1", 7)
 	assert_str(game.state.player(P2).name).is_equal("Player2")
@@ -246,3 +266,64 @@ func test_colours_and_names_survive_the_way_back_to_the_lobby() -> void:
 	# Back in the lobby, SetProfile is accepted again.
 	FixtureBaseMode.profile(game, P2, "Bob", 2)
 	assert_int(game.state.player(P2).colour).is_equal(2)
+
+
+## #1738: the look (PlayerLooks): SetProfile's body type and detail picks, each optional (left
+## out: kept), go to everyone in ProfileChanged; a look change alone is a change.
+func test_the_look_changes_and_goes_to_everyone() -> void:
+	var game := FixtureBaseMode.started()
+	for peer: int in [P1, P2]:
+		FixtureBaseMode.join(game, peer)
+	var fields := {"name": "", "colour": 0, "body": PlayerLooks.BODY_B, "lips": 10, "detail": 1}
+	FixtureModes.send(game, Intents.SET_PROFILE, P1, fields)
+	assert_array(FixtureModes.rejections(game, P1)).is_empty()
+	var ann := game.state.player(P1)
+	assert_array([ann.body, ann.lips, ann.detail]).is_equal([PlayerLooks.BODY_B, 10, 1])
+	for peer: int in [P1, P2]:
+		var changed := game.view_of(peer).events_named(&"ProfileChanged")
+		assert_int(changed.size()).is_equal(1)
+		var told: Dictionary = changed[0].to_dict()
+		assert_array([told["body"], told["lips"], told["detail"]]).is_equal([1, 10, 1])
+	# Left out: kept. Only the lips change here.
+	FixtureModes.send(game, Intents.SET_PROFILE, P1, {"name": "", "colour": 0, "lips": 3})
+	assert_array([ann.body, ann.lips, ann.detail]).is_equal([PlayerLooks.BODY_B, 3, 1])
+	# The same look again is unchanged.
+	FixtureModes.send(game, Intents.SET_PROFILE, P1, {"name": "", "colour": 0, "lips": 3})
+	assert_array(FixtureModes.rejections(game, P1)).is_equal([&"unchanged"])
+
+
+func test_a_look_out_of_its_range_is_out_of_bounds_and_not_an_int_bad_args() -> void:
+	var game := FixtureBaseMode.started()
+	FixtureBaseMode.join(game, P1)
+	for wrong: Dictionary in [{"body": 2}, {"body": -1}, {"lips": 11}, {"detail": -1}]:
+		var fields := {"name": "", "colour": 0}
+		fields.merge(wrong)
+		FixtureModes.send(game, Intents.SET_PROFILE, P1, fields)
+	FixtureModes.send(game, Intents.SET_PROFILE, P1, {"name": "", "colour": 0, "lips": "red"})
+	FixtureModes.send(game, Intents.SET_PROFILE, P1, {"name": "", "colour": 0, "body": 1.0})
+	assert_array(FixtureModes.rejections(game, P1)).is_equal(
+		[
+			&"out_of_bounds",
+			&"out_of_bounds",
+			&"out_of_bounds",
+			&"out_of_bounds",
+			&"bad_args",
+			&"bad_args"
+		]
+	)
+	var ann := game.state.player(P1)
+	assert_array([ann.body, ann.lips, ann.detail]).is_equal([0, 0, 0])
+
+
+func test_welcome_carries_every_present_player_s_look() -> void:
+	var game := FixtureBaseMode.started()
+	FixtureBaseMode.join(game, P1)
+	var fields := {"name": "", "colour": 0, "body": 1, "lips": 4, "detail": 5}
+	FixtureModes.send(game, Intents.SET_PROFILE, P1, fields)
+	FixtureBaseMode.join(game, P2)
+	var welcome := game.view_of(P2).events_named(&"Welcome")[0] as WelcomeEvent
+	for row: Dictionary in welcome.roster:
+		if row["peer"] == P1:
+			assert_array([row["body"], row["lips"], row["detail"]]).is_equal([1, 4, 5])
+		else:
+			assert_array([row["body"], row["lips"], row["detail"]]).is_equal([0, 0, 0])

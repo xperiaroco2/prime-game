@@ -292,15 +292,18 @@ counts, time up with 0 dissidents, no crew present only once every crew member l
   only (the base mode's accept row; the other phases answer `not_accepted`; the tutorial accepts it nowhere). The
   host's rule, `JoinRules.set_profile`:
   - a `name` that is not text or a `colour` that is not an int: `bad_args`; a colour outside 0..9: `out_of_bounds`;
-  - where the phase has the mirror (it lists `MirrorTicks`: `Mirror.gates_colour`, §7.1.24), another colour than the
-    own asked anywhere but a place the player holds and stands at: `not_at_mirror`, after `out_of_bounds` (GDD §3: the
+  - where the phase has the mirror (it lists `MirrorTicks`: `Mirror.gates_colour`, §7.1.24), another colour or look than
+    the own asked anywhere but a place the player holds and stands at: `not_at_mirror`, after `out_of_bounds` (GDD §3: the
     look changes at the mirror, never in the Esc menu; the name alone changes anywhere);
   - the name goes through `PlayerNames.clean` and `PlayerNames.unique` against the **other** present players
     (re-sending one's own "Dima 2" keeps it); an unusable or reserved name keeps the current one, never `Rejected` (so
     a player with its fallback name changes colour by re-sending it), and never counts a join;
   - the colour asked is taken when no other present player has it, else the **first free** one (its own counts as
     free, so a clash can leave the sender where it was);
-  - both unchanged: `unchanged`; else both change, `ProfileChanged` goes to everyone, the ready flag stays.
+  - the look (#1738, `PlayerLooks`: the body type and the two detail slots' picks, public like the colour, kept for the
+    session, no uniqueness): a field that is not an int `bad_args`, a body past 1 or a pick past 10 `out_of_bounds`, a
+    field left out keeps the player's;
+  - all unchanged: `unchanged`; else they change, `ProfileChanged` goes to everyone, the ready flag stays.
 
   `ResetMatch` keeps colours and names. `GameMode.check` refuses `max_players` over the 10 colours, so a free colour
   always exists (`first_free` of ten taken would give 0, unreachable). Tests: `player_colours_test.gd`,
@@ -686,7 +689,7 @@ Round names `DEAD` for `MoveClaim`, `PickUp`, `PutDown`, `Use`, `UseSecondary`, 
 | `Raise(target)` | a living player; Round (sent on pressing E over a downed player) | the base mode's raise rule (§9.5), its conditions at the start and again every tick: the target is downed (`not_downed`) and its body at rest (`moving` while the host's physics moves it); neither the sender nor the target is in a running channel (`busy`: one raiser at a time); the target lies within the pick-up's 2 m of the sender's last accepted position (`out_of_reach`) and in its line of sight (`blocked`). A raiser may hold the package. Accepted, the raise runs until it completes or stops (§9.4 `RaiseDowned`) |
 | `StopRaise()` | a living player; Round (sent on releasing E) | the sender runs a channel (`not_channeling`: a late one after it completed or stopped): a raise, or a hold at a station (`HoldStation`); applied, that channel stops (releasing E ends a hold too) |
 | `NextStage()` | the host (peer 1) only, `AcceptSpec` HOST; only a scripted mode's phase that lists it (the tutorial's `lessons` and `raise_stage`, `docs/design/tutorial.md` §2.4). The base mode lists it in no phase: `not_accepted` | nothing more: the phase's rule reports `next` (§9.4 `ReportOutcome`) and its one `next` row runs. A session control like `ReturnToLobby` (not in `Intents.PLAYER_ACTIONS`), so the client does not resend it; as every applied intent it stops the sender's own channel first |
-| `SetProfile(name, colour)` | a player; Lobby only (the base mode's accept row; the tutorial lists it nowhere): elsewhere `not_accepted` | `name` text and `colour` an int (`bad_args`); `colour` one of the 10 (`out_of_bounds`); another colour than the own needs a held mirror place the player stands at, in a phase with the mirror (`not_at_mirror`, §7.1.24); the name cleaned and made unique against the other players (§3.5; nothing usable left keeps the current name), a colour another player has replaced by the first free one; both as they are: `unchanged`. Applied: `ProfileChanged` to everyone; the ready flag stays. A session control, not in `Intents.PLAYER_ACTIONS` |
+| `SetProfile(name, colour, body, lips, detail)` | a player; Lobby only (the base mode's accept row; the tutorial lists it nowhere): elsewhere `not_accepted` | `name` text and `colour`, `body`, `lips`, `detail` ints (`bad_args`); `colour` one of the 10, `body` 0 or 1, `lips` and `detail` 0 (the art's own paint) to 10 (`out_of_bounds`, #1738); another colour or look than the own needs a held mirror place the player stands at, in a phase with the mirror (`not_at_mirror`, §7.1.24); the name cleaned and made unique against the other players (§3.5; nothing usable left keeps the current name), a colour another player has replaced by the first free one; all as they are: `unchanged`. Applied: `ProfileChanged` to everyone; the ready flag stays. A session control, not in `Intents.PLAYER_ACTIONS` |
 | `GiveUp()` | a downed player; Round | nothing more: the player dies at once, and a raise of it stops first (§9.4 `Die`) |
 | `Swap()` | a living player; Round (X), Lobby and Countdown; the downed and the dead get `not_accepted` | an item in one of the three places (`nothing_to_swap`); no two-handed item in the hand (`two_handed`: a package carrier cannot draw a belted knife by X). Applied, the place held last comes into the hand (GDD §6: `PlayerState.last_place`, 0 to 2, at first 1: a first X hangs the hand item on the belt), the place left becomes the place held last, and a raise the sender runs stops (§9.2) |
 | `Draw(place)` | a living player; Round (GDD §6: the keys 1, 2, 3 and the mouse wheel), Lobby and Countdown, and the tutorial's stages that take `Swap`; the downed and the dead get `not_accepted` | `place` an int 0 to 2 (`no_such_place`; a missing or non-int one reads -1); not the place in the hand (`same_place`). An empty place is allowed: an empty hand. Applied, a two-handed hand item is first put down at the feet (`ItemPlaced` `put_down`, no refusal), then `place` comes into the hand (`Swapped`), the place left becomes the place held last, and a raise the sender runs stops (§9.2) |
@@ -718,7 +721,7 @@ wire schemas of the events and the snapshot are §4.3.
 | `PlayerJoined` | peer, name (the host's final name, §3.5), spawn point, body colour (an index 0..9) | everyone | its `Hello` is accepted, after its `Welcome` |
 | `PlayerLeft` | peer | everyone | a player leaves in any phase, or misses the loading deadline |
 | `ReadyChanged` | peer, ready | everyone | `SetReady`; everyone un-ready on `End → Lobby` |
-| `ProfileChanged` | peer, name and body colour as the host settled them (§3.5) | everyone | an accepted `SetProfile` in the lobby |
+| `ProfileChanged` | peer, name and body colour as the host settled them (§3.5), and the look (`body`, `lips`, `detail`, #1738) | everyone | an accepted `SetProfile` in the lobby |
 | `MirrorPlaces` | the lobby mirror's places in use (§7.1.24): `stations` (the held places' stations, in station order) and `peers` (the peer holding each), both empty when every place is free | everyone: public (§5) | a place is taken, given up or moved (`UseMirror`, `MirrorTicks`, `EndMirror`); and to everyone once a present player was not told the places (a joiner), only while a place is held (`MirrorTicks`) |
 | `SettingsChanged` | settings (the whole numbers, and the banned task types) and map; the player count; the derived demands per spawn tag (§9.4: in the MVP packages, circles, knives, player spawns, for any draw of the task types) against the map's markers, the package count among them; colours per station kind against its palette; every shortfall that holds `all_ready` back, as host text (an id, its subject ids and whole-number arguments, which each client words in its own language); the lobby's name ("" while it is the default) | everyone | `ChangeSettings`, a join or leave in Lobby or Countdown (the demands change), and `End → Lobby` (`ResetMatch`: the players who left mid-match are dropped, so the shortfalls of before the countdown are stale) |
 | `PhaseChanged` | phase; the countdown's or the match clock's end as a host tick, if it runs | everyone | every transition |
@@ -882,7 +885,7 @@ not accept `MoveClaim` (§3.1).
 | 13 | `Swap` | RELIABLE | `seq: u32` (back to the place held last) | 4; 4 |
 | 14 | `MoveClaimReliable` | RELIABLE | the fields of `MoveClaim` (5), in its order; no `seq`. `MoveClaim`'s RELIABLE twin: the client sends every epoch's first claim on it, and its last sent claim again, exactly as sent, right before a player action (§7.1.15 Lost claims). The host hands it to `core/` as the `MoveClaim` command (`WireRow.command`), so it passes the same checks and gets no `Rejected` (the silent drop kept) | 55; 55 |
 | 15 | `NextStage` | RELIABLE | `seq: u32` (the tutorial's stages) | 4; 4 |
-| 16 | `SetProfile` | RELIABLE | `seq: u32`, `name: name`, `colour: u8` (core refuses a colour past 9, `out_of_bounds`) | 6 to 86; 86 |
+| 16 | `SetProfile` | RELIABLE | `seq: u32`, `name: name`, `colour: u8` (core refuses a colour past 9, `out_of_bounds`), `body: u8`, `lips: u8`, `detail: u8` (#1738, `WireProfileRows`; core refuses a body past 1 and a pick past 10) | 9 to 89; 89 |
 | 17 | `Throw` | RELIABLE | `seq: u32`, `facing: vec3` | 16; 16 |
 | 18 | `Interact` | RELIABLE | `seq: u32`, `station: station` (optional), `item: item` (optional) (a placed station's id from its `StationPlaced`; an item's id from its `ItemSpawned`; 0xFFFF is none, and core refuses both or neither `bad_args`). A player action: the client sends its reliable claim twin first (§4.5.6) | 8; 8 |
 | 19 | `Draw` | RELIABLE | `seq: u32`, `place: u8` (GDD §6: the place 0 to 2 to draw into the hand; core refuses one past 2 `no_such_place` and the place in the hand `same_place`). A player action: the claim twin first (§4.5.6) | 5; 5 |
@@ -913,7 +916,7 @@ because it reaches no peer.
 | Kind | Event | Fields | Bytes; cap |
 |---|---|---|---|
 | 32 | `Rejected` | `seq: u32`, `reason: id` | 17; 37 |
-| 33 | `Welcome` | `peer: peer`, `spot: vec3`, `facing: vec3`, `epoch: u32`, `roster: list<peer: peer, name: name, ready: bool, colour: u8>`, `settings: map<id, s32>`, `map: path`, `phase: id`, `positions: map<peer, vec3>`, `lobby_name: name`, `items: list<item: item, kind: id, where: u8, holder: u32, place: u8, position: vec3>` (at most 96) | 184; 8192 |
+| 33 | `Welcome` | `peer: peer`, `spot: vec3`, `facing: vec3`, `epoch: u32`, `roster: list<peer: peer, name: name, ready: bool, colour: u8, body: u8, lips: u8, detail: u8>`, `settings: map<id, s32>`, `map: path`, `phase: id`, `positions: map<peer, vec3>`, `lobby_name: name`, `items: list<item: item, kind: id, where: u8, holder: u32, place: u8, position: vec3>` (at most 96) | 184; 8192 |
 | 34 | `PlayerJoined` | `peer: peer`, `name: name`, `spot: vec3`, `colour: u8` | 26; 98 |
 | 35 | `PlayerLeft` | `peer: peer` | 4; 4 |
 | 36 | `ReadyChanged` | `peer: peer`, `ready: bool` | 5; 5 |
@@ -946,7 +949,7 @@ because it reaches no peer.
 | 63 | `Revived` | `peer: peer` | 4; 4 |
 | 64 | `Swapped` | `peer: peer`, `place: u8` (the place now in the hand, 0 to 2) | 5; 5 |
 | 65 | `TaskState` | `task: u8`, `type: id`, `done: u16`, `total: u16` | 14 for `delivery`; 38 |
-| 66 | `ProfileChanged` | `peer: peer`, `name: name`, `colour: u8` | 6 to 86; 86 |
+| 66 | `ProfileChanged` | `peer: peer`, `name: name`, `colour: u8`, `body: u8`, `lips: u8`, `detail: u8` (#1738) | 9 to 89; 89 |
 | 67 | `ZoneProgress` | `station: station`, `ticks: u16`, `needed: u16`, `counting: bool`, `tick: tick` ([zone task ADR](decisions/2026-10-09-m7-zone-task.md); `needed` is at most 12,000, 600 s) | 11; 11 |
 | 68 | `ItemThrown` | `item: item`, `peer: peer`, `origin: vec3`, `velocity: vec3`, `gravity: vec3`, `tick: tick` (the vec3s are exactly the flight's, so a decoded event rebuilds the host's points bit for bit, `wire_throw_test`) | 46; 46 |
 | 69 | `ItemVanished` | `item: item` | 2; 2 |
@@ -2046,13 +2049,14 @@ its unassigned kind to the next free one).
 - `ChangeSettings`: the hostile's carries a `lobby_name`; a non-host rename is caught by the oracle's `not_accepted`
   check of `ChangeSettings` (`From.HOST`), and `ChaosRun` also fails a run that ends with the lobby named (only the host
   may name it, and the host's bot never does), a backstop not yet seen failing.
-- Kind 16, `SetProfile`: the oracle's lobby row (`From.PLAYER`); the hostile sends its own name and colour in any phase
+- Kind 16, `SetProfile`: the oracle's lobby row (`From.PLAYER`); the hostile sends its own name, colour and look (#1738, as its roster copy has them) in any phase
   (`unchanged` in the lobby, `not_accepted` elsewhere: no race can make it a change, since nobody else renames it), and
   "Hacked" with the next colour only while its client is in loading or pregame, where the host cannot be in the lobby
-  (not in the round: its last frames could meet the lobby after End); its malformed shapes `SET_PROFILE_NO_COLOUR`,
+  (not in the round: its last frames could meet the lobby after End); its malformed shapes `SET_PROFILE_SHORT`,
   `SET_PROFILE_TRAILING` and `SET_PROFILE_BAD_NAME` (not UTF-8) are each under the cap, so the codec refuses them
   (`BAD_PAYLOAD`). `ChaosRun` fails a run that ends with a player named "Hacked" or two players sharing a colour (seen
-  failing with `Match._accepts` taking `SetProfile` everywhere).
+  failing with `Match._accepts` taking `SetProfile` everywhere). The chaos run fuzzes no look value; a body past the two
+  or a slot past the ten over the raw wire is `host_session_profile_test`'s (`out_of_bounds`).
 - Kind 18, `Interact`: Lobby, Countdown and Round of `ACCEPTS` list it from the living, as the base mode does, with
   `PickUp`, `PutDown`, `Swap`, `Draw` and `Use` (Round's refusals: with no item or station in the hall each is
   `unavailable`, `empty_hand`, `nothing_to_swap` or a Draw's; a living sender's `Use` is `?`, never sent there: every
@@ -4551,9 +4555,26 @@ M8's only choice, so no tabs), a `ToyPanelMenu` at the right with one `ToyRoster
 no text (the copy deck has no mirror key), shows on the lobby screen, in a phase that takes `SetProfile` (not the
 countdown), while the own player holds a place as `ClientModel.mirror` (`ClientMirror`, folding `MirrorPlaces` whole;
 `clear_match` forgets it) says; `GameUi.frees_mouse` frees the mouse under it and `Game` captures it again when it
-hides (`mirror_toggled`; Esc's close leaves it free). A click sends the colour with the own roster name
+hides (`mirror_toggled`; Esc's close leaves it free). A click sends the colour with the own roster name and look
 (`MirrorMenu.profile_of`, `Game.choose_colour`); the pressed swatch is the own colour from the host's `ProfileChanged`,
-nothing predicted. The own body is drawn only in the mirror (§4.7.68), where the own player sees the change. The Toy
+nothing predicted. Since #1738 (the engineer's word on #1095, issuecomment-7293021986) it also has a row per look field
+under the colour (`LOOK_ROWS`), each row under a `ToyKicker` label (`ROW_LABELS`: Skin, Body, Lips, Detail; English
+placeholders until the UI deck has mirror keys, the engineer's word on #1763): `Bodies` (A and B, placeholder labels the deck has no key for), `Lips` and `Details`
+(the art's own paint, no dot, then a swatch per body colour); a click sends `look_chosen`, and `Game._choose_look` asks
+with the rest of the own profile kept (`MirrorMenu.ask`: each `SetProfile` carries the whole profile, so the picks of
+asks still waiting for their answer ride along with the next one and two clicks inside one round trip do not undo each
+other; the host answers each ask that reaches core once, in order, with the own `ProfileChanged` or a `Rejected` of its
+seq; with none waiting, or the roster holding every pick (an ask dropped over `PeerBudget` gets no answer), the roster
+is the truth again; hiding the menu drops the picks, a new session the waits too). The pressed buttons follow
+`ProfileChanged` alone. The whole look is the plainest placeholder until the engineer chooses how the picks are made.
+**Every body drawn as its player's look** (#1738): `ProfileLook` (`client/net/`, view-free: bots run it) reads a
+roster member's look (Welcome's rows, `ProfileChanged`) and `LookDress` (`client/world/`) dresses a body: its body
+type's character (`AvatarViews.characters`, `CharacterSet.load_body_types`: A the shipped alien, B a stand-in, the
+slice character, until the art lane packs body B), its colour and its detail slots (`CharacterRig.set_details`, the
+art's colour slots through `AlienStatic.set_colours`; the shipped alien has no accent mask yet, so lips and detail show
+nothing until the art ships it). Remote bodies are dressed every frame, so a change at the mirror shows live; a new rig
+goes on its photo layer again. The knocked-down ragdoll, a fresh dead body (`BodyViews`), the mirror's stand-in
+(`MirrorReflection.characters`), a picture's puppets and the own footsteps follow the peer's body type too. The own body is drawn only in the mirror (§4.7.68), where the own player sees the change. The Toy
 lobby HUD (§4.7.47) shows no colour: its handoff (s04) draws none. Dev previews:
 `tools\run.cmd shot client/dev/colours_preview.tscn` (ten bodies, the last two downed) and
 `tools\run.cmd shot client/dev/mirror_preview.tscn` (the menu). Tests: `body_colours_test.gd`, `client_model_test.gd`,
@@ -7239,7 +7260,8 @@ body shapes come later (#1394 stays open). The menu and the reflection: §4.7.50
   every phase that lists `MirrorTicks` (`Mirror.gates_colour`: phase data, so the first Lobby tick, before the places
   stand, is no gap). A place past `Mirror.MAX_PLACES` in use (more markers than the wire's cap) is a match error and
   takes nothing. Colour rules: one of the ten, no two players share one (a taken colour gives the first free one), kept
-  from match to match. The name alone changes anywhere.
+  from match to match. The name alone changes anywhere. The look (#1738: the body type, the lips and the detail) is
+  gated the same way: a change to any of it needs the place.
 - Tests: `tests/unit/mirror/mirror_places_test.gd`, `mirror_colour_test.gd`,
   `tests/unit/content/mode_check_mirror_test.gd` (each refusal of `UseMirror.check` and `MirrorTicks.problems`),
   `tests/unit/client/net/client_model_mirror_test.gd`, the wire's samples, the chaos suite (§4.6; `MirrorPlaces` sent

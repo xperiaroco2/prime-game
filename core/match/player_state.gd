@@ -28,6 +28,11 @@ var number := 0
 ## The body colour, an index into PlayerColours (#551): public, kept for the session (ResetMatch
 ## leaves it), set at the join and by SetProfile in the lobby.
 var colour := 0
+## The look (#1738, PlayerLooks): the body type and the two detail slots' picks; public, kept for
+## the session like the colour, set by SetProfile at the mirror.
+var body := PlayerLooks.BODY_A
+var lips := PlayerLooks.OWN_PAINT
+var detail := PlayerLooks.OWN_PAINT
 var ready := false
 ## A GameRole id, or empty before the deal.
 var role: StringName

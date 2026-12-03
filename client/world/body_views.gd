@@ -101,7 +101,11 @@ func _ragdoll_for(peer: int, point: Vector3) -> RagdollView:
 	var ragdoll := avatars.release_ragdoll(peer) if avatars != null else null
 	if ragdoll == null:
 		ragdoll = RagdollView.new()
-		ragdoll.setup(rules, peer, BodyColours.of(model.colour_of(peer)), character)
+		var wears := avatars.character_for(peer) if avatars != null else character
+		ragdoll.setup(rules, peer, BodyColours.of(model.colour_of(peer)), wears)
+		var member := ProfileLook.of(model, peer)
+		var lips := LookDress.slot_colour(member.lips)
+		ragdoll.set_details(lips, LookDress.slot_colour(member.detail))
 		ragdoll.lie_at_rest(point, 0.0)
 	ragdoll.name = "Ragdoll"
 	ragdoll.make_dead(point)

@@ -403,6 +403,12 @@ func _pull_rig(delta: float) -> void:
 	global_transform = pelvis_state.transform
 
 
+## The detail slots' colours (#1738) on the character's look; nothing on the capsule.
+func set_details(lips: Color, detail: Color) -> void:
+	if _rig != null:
+		_rig.set_details(lips, detail)
+
+
 func _paint(tint: Color) -> void:
 	if _rig != null:
 		if _rig.tint() != tint:

@@ -44,6 +44,19 @@ static func load_default() -> CharacterSet:
 	return from_scene(packed, read_ragdoll(own.ragdoll), own)
 
 
+## The characters by body type (#1738, PlayerLooks): A, `a` (the shipped alien, load_default); B, a
+## stand-in until the art lane packs the female body B (art#199, art#393): the slice character
+## (CharacterProfile.slice_m1), the other one the game wears. Null where one is missing (no LFS).
+static func load_body_types(a: CharacterSet) -> Array[CharacterSet]:
+	var b_profile := CharacterProfile.slice_m1()
+	var b: CharacterSet = null
+	if ResourceLoader.exists(b_profile.glb):
+		var packed := load(b_profile.glb) as PackedScene
+		b = from_scene(packed, read_ragdoll(b_profile.ragdoll), b_profile)
+	var out: Array[CharacterSet] = [a, b]
+	return out
+
+
 ## The set of `packed` with `data` (in the art's sizes: scaled here by the profile), or null when
 ## `packed` is not a character (problems_of()). `own`: its profile; null: the first of profiles()
 ## whose bones the scene has.

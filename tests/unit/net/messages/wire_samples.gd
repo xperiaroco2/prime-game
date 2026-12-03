@@ -22,8 +22,24 @@ static func events() -> Dictionary[String, Array]:
 		. roster
 		. assign(
 			[
-				{"peer": 1, "name": "Player1", "ready": true, "colour": 0},
-				{"peer": 3, "name": "Діма 2", "ready": false, "colour": 9},
+				{
+					"peer": 1,
+					"name": "Player1",
+					"ready": true,
+					"colour": 0,
+					"body": 0,
+					"lips": 0,
+					"detail": 0,
+				},
+				{
+					"peer": 3,
+					"name": "Діма 2",
+					"ready": false,
+					"colour": 9,
+					"body": 1,
+					"lips": 10,
+					"detail": 3,
+				},
 			]
 		)
 	)
@@ -44,6 +60,7 @@ static func events() -> Dictionary[String, Array]:
 	found["ProfileChangedEvent"] = [
 		ProfileChangedEvent.new(0x7FFFFFFF, "Ж".repeat(40), 9),
 		ProfileChangedEvent.new(2, "Ann " + String.chr(0x1F600), 0),
+		ProfileChangedEvent.new(5, "Bea", 4, PlayerLooks.BODY_B, 10, 1),
 	]
 	found["SettingsChangedEvent"] = [_settings_changed()]
 	found["PhaseChangedEvent"] = [
@@ -394,9 +411,20 @@ static func intents() -> Array[WireMessage]:
 		WireMessage.new(&"WheelPose", {"legs": 255, "arms": 255}, 0xFFFFFFFF),
 		WireMessage.new(&"NextStage", {}, 18),
 		WireMessage.new(&"NextStage", {}, 0xFFFFFFFF),
-		WireMessage.new(&"SetProfile", {"name": "Діма", "colour": 9}, 19),
-		WireMessage.new(&"SetProfile", {"name": "P".repeat(80), "colour": 255}, 0xFFFFFFFF),
-		WireMessage.new(&"SetProfile", {"name": "", "colour": 0}, 20),
+		WireMessage.new(
+			&"SetProfile", {"name": "Діма", "colour": 9, "body": 0, "lips": 0, "detail": 0}, 19
+		),
+		WireMessage.new(
+			&"SetProfile",
+			{"name": "P".repeat(80), "colour": 255, "body": 255, "lips": 255, "detail": 255},
+			0xFFFFFFFF
+		),
+		WireMessage.new(
+			&"SetProfile", {"name": "", "colour": 0, "body": 0, "lips": 0, "detail": 0}, 20
+		),
+		WireMessage.new(
+			&"SetProfile", {"name": "Bea", "colour": 4, "body": 1, "lips": 10, "detail": 0}, 21
+		),
 		WireMessage.new(&"Throw", {"facing": Vector3(0, 0.6, -0.8)}, 21),
 		WireMessage.new(&"Throw", {"facing": Vector3(1e-30, 0, 0)}, 0xFFFFFFFF),
 		WireMessage.new(&"Interact", {"station": 0, "item": -1}, 22),

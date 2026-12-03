@@ -46,7 +46,7 @@ enum Shape {
 	DEBUG_CLOCK,
 	NEXT_STAGE_NO_SEQ,
 	NEXT_STAGE_TRAILING,
-	SET_PROFILE_NO_COLOUR,
+	SET_PROFILE_SHORT,
 	SET_PROFILE_TRAILING,
 	SET_PROFILE_BAD_NAME,
 	INTERACT_TRUNCATED,
@@ -488,7 +488,7 @@ static func _bad_payload(
 			# NextStage without its whole seq: NetFrame takes the frame, the codec cannot read it.
 			var short := _random_bytes(rng, rng.randi_range(0, 3))
 			packet = framed(schema.kind_of(&"NextStage"), short, NetKindTable.Lane.RELIABLE)
-		Shape.SET_PROFILE_NO_COLOUR, Shape.SET_PROFILE_TRAILING, Shape.SET_PROFILE_BAD_NAME:
+		Shape.SET_PROFILE_SHORT, Shape.SET_PROFILE_TRAILING, Shape.SET_PROFILE_BAD_NAME:
 			packet = _bad_profile(shape, rng, schema)
 		_:
 			# DEBUG_KIND: a well-formed ForceRole from a peer other than 1 (E17).
@@ -522,13 +522,15 @@ static func _interact_fields(rng: RandomNumberGenerator) -> Dictionary:
 	return {"station": station, "item": item}
 
 
-## A SetProfile the codec refuses (#551), under its cap so NetFrame takes it: without its colour
-## byte, with bytes after it, or with a name that is not UTF-8 (a lone continuation byte).
+## A SetProfile the codec refuses (#551), under its cap so NetFrame takes it: short of its last
+## byte (the colour's before #1738, now the detail's), with bytes after it, or with a
+## name that is not UTF-8 (a lone continuation byte).
 static func _bad_profile(shape: Shape, rng: RandomNumberGenerator, schema: WireSchema) -> Packet:
 	var fields := {"name": "Hostile", "colour": rng.randi_range(0, 9)}
+	fields.merge({"body": 0, "lips": 0, "detail": 0})
 	var payload := schema.encode(WireMessage.new(&"SetProfile", fields, CHAOS_SEQ))
 	match shape:
-		Shape.SET_PROFILE_NO_COLOUR:
+		Shape.SET_PROFILE_SHORT:
 			payload = payload.slice(0, payload.size() - 1)
 		Shape.SET_PROFILE_TRAILING:
 			payload.append_array(_random_bytes(rng, rng.randi_range(1, 4)))

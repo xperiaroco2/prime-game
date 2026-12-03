@@ -79,6 +79,8 @@ var _is_skin: Array[bool] = []
 var _names_skin := false
 ## The look's skin materials (a profile with a look, #1693: the alien's), tinted through the look.
 var _skins: Array[ShaderMaterial] = []
+## The look's detail picks (#1738, set_details): `lips`, `detail` and `detail_on`, or none.
+var _details: Dictionary = {}
 var _has_carry := false
 var _has_shot := false
 ## AvatarClips.EXTRA_CLIPS the character has (read once).
@@ -216,16 +218,44 @@ func set_tint(colour: Color) -> void:
 	for i: int in _materials.size():
 		var paint := colour if _is_skin[i] or not _names_skin else Color.WHITE
 		_materials[i].albedo_color = _albedo[i] * paint
+	_paint_look()
+
+
+## The look's detail slots (#1738; the art's colour slots, AlienStatic.set_colours): `lips` and
+## `detail`, each a colour or, with alpha 0, the art's own paint. Nothing on a character without a
+## look, and nothing visible on a look without its accent mask (the shipped alien has none yet).
+func set_details(lips: Color, detail: Color) -> void:
+	_details = {}
+	if lips.a > 0.0:
+		_details["lips"] = lips
+	if detail.a > 0.0:
+		_details["detail"] = detail
+		_details["detail_on"] = true
+	_paint_look()
+
+
+## The look's colours now: the skin (the tint; white leaves the art's) and the detail picks.
+func _paint_look() -> void:
 	if _skins.is_empty():
 		return
-	if colour == Color.WHITE:
-		AlienStatic.set_colours(_skins, {})
-	else:
-		AlienStatic.set_skin(_skins, colour)
+	if _details.is_empty() and _tint != Color.WHITE:
+		# The skin alone, as before #1738 (set_skin also serves the merged #288 shader).
+		AlienStatic.set_skin(_skins, _tint)
+		return
+	var picks := _details.duplicate()
+	if _tint != Color.WHITE:
+		picks["skin"] = _tint
+	AlienStatic.set_colours(_skins, picks)
 
 
 func tint() -> Color:
 	return _tint
+
+
+## The detail slots set_details() last took (#1738): `lips`, `detail` (and `detail_on`), each
+## left out for the art's own paint; a copy.
+func details() -> Dictionary:
+	return _details.duplicate()
 
 
 ## The bones the carry layer moves: the profile's carry root and every bone below it.

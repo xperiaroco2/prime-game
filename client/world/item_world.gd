@@ -195,6 +195,7 @@ func setup(client: ClientSession, game_mode: GameMode, views: AvatarViews) -> vo
 	mirror.model = _model
 	mirror.mode = game_mode
 	mirror.character = views.character
+	mirror.characters = views.characters
 	hums.model = _model
 	hums.mode = game_mode
 	hums.host_tick = views.host_tick

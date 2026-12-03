@@ -77,8 +77,24 @@ func welcome(phase := &"lobby", epoch := 1, facing := Vector3.ZERO) -> WelcomeEv
 		. roster
 		. assign(
 			[
-				{"peer": 1, "name": "Player1", "ready": true, "colour": 0},
-				{"peer": peer, "name": "Player2", "ready": false, "colour": 1},
+				{
+					"peer": 1,
+					"name": "Player1",
+					"ready": true,
+					"colour": 0,
+					"body": 0,
+					"lips": 0,
+					"detail": 0
+				},
+				{
+					"peer": peer,
+					"name": "Player2",
+					"ready": false,
+					"colour": 1,
+					"body": 0,
+					"lips": 0,
+					"detail": 0
+				},
 			]
 		)
 	)

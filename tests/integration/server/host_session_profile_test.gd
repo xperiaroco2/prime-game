@@ -26,9 +26,13 @@ func test_the_clash_rule_and_every_clients_roster() -> void:
 	assert_dict(_colours(_h.own)).is_equal({1: 0, _h.peer_of(first): 1, _h.peer_of(second): 2})
 	# A free colour is taken as asked; a taken one (the host's 0) gives the first free one: 1,
 	# which Dima left.
-	first.send_intent(Intents.SET_PROFILE, {"name": "Dima", "colour": 7})
+	first.send_intent(
+		Intents.SET_PROFILE, {"name": "Dima", "colour": 7, "body": 0, "lips": 0, "detail": 0}
+	)
 	_h.pump_frames(4)
-	second.send_intent(Intents.SET_PROFILE, {"name": "dima", "colour": 0})
+	second.send_intent(
+		Intents.SET_PROFILE, {"name": "dima", "colour": 0, "body": 0, "lips": 0, "detail": 0}
+	)
 	_h.pump_frames(4)
 	var third := _h.join(null, "Taras")
 	assert_bool(_h.welcome_all()).is_true()
@@ -49,8 +53,18 @@ func test_the_clash_rule_and_every_clients_roster() -> void:
 	for client: ClientSession in [_h.own, first, second]:
 		var changed := client.view.events_named(&"ProfileChanged")
 		assert_int(changed.size()).is_equal(2)
-		assert_dict(changed[1].fields).is_equal(
-			{"peer": _h.peer_of(second), "name": "dima 2", "colour": 1}
+		(
+			assert_dict(changed[1].fields)
+			. is_equal(
+				{
+					"peer": _h.peer_of(second),
+					"name": "dima 2",
+					"colour": 1,
+					"body": PlayerLooks.BODY_A,
+					"lips": PlayerLooks.OWN_PAINT,
+					"detail": PlayerLooks.OWN_PAINT,
+				}
+			)
 		)
 	# The late joiner learned every colour from its Welcome.
 	var welcome := third.view.events_named(&"Welcome")[0]
@@ -68,7 +82,9 @@ func test_outside_the_lobby_a_profile_is_refused_to_its_sender_alone() -> void:
 	assert_bool(_h.welcome_all()).is_true()
 	_h.ready_all()
 	assert_bool(_h.run_until_phase(&"countdown", 30)).is_true()
-	var seq := first.send_intent(Intents.SET_PROFILE, {"name": "Hacked", "colour": 5})
+	var seq := first.send_intent(
+		Intents.SET_PROFILE, {"name": "Hacked", "colour": 5, "body": 0, "lips": 0, "detail": 0}
+	)
 	_h.pump_frames(4)
 	var rejected := first.view.events_named(&"Rejected")
 	assert_int(rejected.size()).is_equal(1)
@@ -87,7 +103,9 @@ func test_a_colour_past_the_ten_or_a_name_that_is_not_utf8() -> void:
 	assert_int(raw.hello(_h.session.content_hash, WireSchema.VERSION, "Ann")).is_equal(OK)
 	_h.pump_frames(4)
 	# The wire takes any u8; core refuses what is not one of the ten.
-	var profile := WireMessage.new(&"SetProfile", {"name": "Ann", "colour": 200}, 5)
+	var profile := WireMessage.new(
+		&"SetProfile", {"name": "Ann", "colour": 200, "body": 0, "lips": 0, "detail": 0}, 5
+	)
 	assert_int(raw.send(profile)).is_equal(OK)
 	_h.pump_frames(4)
 	var rejected := raw.named(&"Rejected")
@@ -106,6 +124,38 @@ func test_a_colour_past_the_ten_or_a_name_that_is_not_utf8() -> void:
 	assert_array(_h.own.view.events_named(&"ProfileChanged")).is_empty()
 	assert_str(_h.session.game.state.player(raw.peer).name).is_equal("Ann")
 	assert_int(_h.session.game.state.player(raw.peer).colour).is_equal(1)
+
+
+## #1738: the look's u8 fields over the raw wire. The wire takes any u8; core refuses a body past
+## the two and a slot past the ten, and nothing of the look changes.
+func test_a_look_past_its_values_over_the_wire() -> void:
+	_h = Harness.new()
+	var raw := _h.raw()
+	_h.pump()
+	assert_int(raw.hello(_h.session.content_hash, WireSchema.VERSION, "Ann")).is_equal(OK)
+	_h.pump_frames(4)
+	var looks: Array[Dictionary] = [
+		{"body": PlayerLooks.BODIES, "lips": 0, "detail": 0},
+		{"body": 0, "lips": PlayerLooks.SLOT_VALUES, "detail": 0},
+		{"body": 0, "lips": 255, "detail": 0},
+		{"body": 0, "lips": 0, "detail": PlayerLooks.SLOT_VALUES},
+	]
+	var seq := 5
+	for look: Dictionary in looks:
+		var fields := {"name": "Ann", "colour": 1}
+		fields.merge(look)
+		assert_int(raw.send(WireMessage.new(&"SetProfile", fields, seq))).is_equal(OK)
+		_h.pump_frames(4)
+		var rejected := raw.named(&"Rejected")
+		assert_int(rejected.size()).is_equal(seq - 4)
+		assert_dict(rejected[-1].fields).is_equal({"seq": seq, "reason": &"out_of_bounds"})
+		seq += 1
+	assert_array(_h.own.view.events_named(&"ProfileChanged")).is_empty()
+	assert_array(raw.named(&"ProfileChanged")).is_empty()
+	var player := _h.session.game.state.player(raw.peer)
+	assert_int(player.body).is_equal(PlayerLooks.BODY_A)
+	assert_int(player.lips).is_equal(PlayerLooks.OWN_PAINT)
+	assert_int(player.detail).is_equal(PlayerLooks.OWN_PAINT)
 
 
 ## Each peer of `client`'s roster to its colour.

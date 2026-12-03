@@ -120,6 +120,7 @@ var _join := GameJoin.new()
 ## The character the avatars wear (null: the greybox capsules), loaded once, at the first session.
 var _character: CharacterSet
 var _character_loaded := false
+var _body_types: Array[CharacterSet] = []
 var _client: ClientSession
 var _session_node: SessionNode
 var _buffer: SnapshotBuffer
@@ -180,6 +181,7 @@ func _ready() -> void:
 	ui.map_closed.connect(_on_map_closed)
 	ui.mirror_toggled.connect(_on_mirror_toggled)
 	ui.mirror.colour_chosen.connect(choose_colour)
+	ui.mirror.look_chosen.connect(_choose_look)
 	GameHowto.setup(self)
 	_world.add_child(_bodies)
 	_world.add_child(_prints)
@@ -492,11 +494,20 @@ func _on_mirror_toggled(on: bool) -> void:
 	GamePlayer.apply_flags(self, screen())
 
 
-## The mirror's swatch `colour` (#1394): SetProfile asks the host for it, the own name kept; the
-## host's ProfileChanged repaints the body, nothing is predicted.
+## The mirror's swatch `colour` (#1394): SetProfile asks the host for it, the own name and look
+## kept (MirrorMenu.ask); the host's ProfileChanged repaints the body, nothing is predicted.
 func choose_colour(colour: int) -> void:
 	if _client != null:
-		_client.send_intent(Intents.SET_PROFILE, MirrorMenu.profile_of(_client.model, colour))
+		var fields := ui.mirror.ask(_client.model, &"colour", colour)
+		ui.mirror.sent(_client.send_intent(Intents.SET_PROFILE, fields))
+
+
+## The mirror's look button (#1738): SetProfile asks the host for `field` = `value` (PlayerLooks),
+## the own name, colour and the other look fields kept (MirrorMenu.ask); ProfileChanged redraws.
+func _choose_look(field: StringName, value: int) -> void:
+	if _client != null:
+		var fields := ui.mirror.ask(_client.model, field, value)
+		ui.mirror.sent(_client.send_intent(Intents.SET_PROFILE, fields))
 
 
 ## The Ready key (`ready`, F, #169): the Ready toggle's SetReady, with the own ready flag flipped.
@@ -718,6 +729,7 @@ func _start_client(transport: NetTransport, key := "") -> void:
 	_client.map_loaded.connect(_on_map_loaded)
 	_client.event_received.connect(_on_event)
 	_client.ended.connect(_end_session)
+	ui.mirror.reset()
 	_session_node = SessionNode.new(_client)
 	_session_node.real_clock = clock
 	_session_node.name = "SessionNode"
@@ -733,6 +745,7 @@ func _start_client(transport: NetTransport, key := "") -> void:
 	_avatars.clock = clock
 	_avatars.mode = mode
 	_avatars.character = _character_set()
+	_avatars.characters = _character_sets()
 	_bodies.setup(_client.model, mode.player_rules, _avatars)
 	_bodies.character = _avatars.character
 	_life.setup(_client, mode, _avatars)
@@ -795,6 +808,7 @@ func _sync_hall() -> void:
 func _on_event(event_name: StringName, fields: Dictionary) -> void:
 	if event_name == &"PhaseChanged":
 		_sync_level()
+	ui.mirror.answer(event_name, fields, _client.model)
 	# The own swing the host accepted (Swung is public, its peer the swinger's): the hands hit
 	# (#1587). It shows the swing only, never whether it touched anyone.
 	if (
@@ -860,6 +874,15 @@ func _end_session(reason: StringName, detail := "") -> void:
 	ship.end(self)
 	_show_end(reason, detail, versions)
 	_ending = false
+
+
+## The characters by body type (#1738, CharacterSet.load_body_types), loaded once: each null
+## where the build has none (an LFS pointer, CI's stand-in); empty with `load_character` off.
+func _character_sets() -> Array[CharacterSet]:
+	if load_character and _body_types.is_empty():
+		_body_types = CharacterSet.load_body_types(_character_set())
+	var none: Array[CharacterSet] = []
+	return _body_types if load_character else none
 
 
 ## The character the avatars wear: the shipped one, loaded at the first call, unless

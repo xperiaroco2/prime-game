@@ -27,8 +27,11 @@ class Member:
 	extends RefCounted
 	var name := ""
 	var ready := false
-	## The body colour, an index into PlayerColours (#551): public, every player sees it.
+	## The colour (PlayerColours, #551) and the look (#1738: PlayerLooks, ProfileLook), public.
 	var colour := 0
+	var body := PlayerLooks.BODY_A
+	var lips := PlayerLooks.OWN_PAINT
+	var detail := PlayerLooks.OWN_PAINT
 
 
 ## One item as the events describe it.
@@ -452,7 +455,7 @@ func _fold_event(event_name: StringName, fields: Dictionary) -> void:
 			var changed: Member = roster.get(fields["peer"] as int)
 			if changed != null:
 				changed.name = fields["name"]
-				changed.colour = fields["colour"]
+				ProfileLook.take(changed, fields)
 		&"SettingsChanged":
 			settings = fields["settings"]
 			id_sets = fields["id_sets"]
@@ -541,7 +544,7 @@ func _welcome(fields: Dictionary) -> void:
 		var member := Member.new()
 		member.name = entry["name"]
 		member.ready = entry["ready"]
-		member.colour = entry["colour"]
+		ProfileLook.take(member, entry)
 		roster[entry["peer"] as int] = member
 	settings = fields["settings"]
 	map = fields["map"]

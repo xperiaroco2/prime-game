@@ -521,3 +521,43 @@ func test_a_drunk_walker_s_walk_leans_into_the_drunk_walk() -> void:
 	var want := DrunkFeel.strength(40, rules.drunk_too_much_at, body.tuning.drunk_curve)
 	assert_float(want).is_greater(0.0)
 	assert_float(_views.plan_of(PEER).drunk).is_equal_approx(want, 0.0001)
+
+
+## #1738: each peer wears its body type's character (AvatarViews.characters, ProfileLook), live: a
+## ProfileChanged of the body type swaps the rig on the next frame, its colour and detail slots
+## kept, the new rig on the live avatars' photo layer and the old one out of the tree; a knocked-
+## down peer's ragdoll wears it too; a body type with no set wears `character`.
+func test_a_peer_wears_its_body_type_s_character_live() -> void:
+	# B: the dressed fixture, told apart by its garment mesh.
+	var dressed := Fixture.scene(AvatarClips.all_clips(), Fixture.BONES, false, true)
+	var b_set := CharacterSet.from_scene(dressed, Fixture.ragdoll())
+	_views.characters.assign([_views.character, b_set])
+	_model.fold(&"PlayerJoined", {"peer": PEER, "name": "B", "spot": Vector3.ZERO, "colour": 4})
+	await _stand(Vector3.ZERO)
+	assert_object(_rig().model.find_child("Garment", true, false)).is_null()
+	var slots := {"peer": PEER, "name": "B", "colour": 4, "body": 0, "lips": 3, "detail": 6}
+	_model.fold(&"ProfileChanged", slots)
+	await _stand(Vector3.ZERO)
+	assert_object(_rig().details().get("lips")).is_equal(BodyColours.of(2))
+	# By its id: the swap frees the old rig.
+	var old := _rig().get_instance_id()
+	var changed := slots.duplicate()
+	changed["body"] = 1
+	_model.fold(&"ProfileChanged", changed)
+	await _stand(Vector3.ZERO)
+	assert_int(_rig().get_instance_id()).is_not_equal(old)
+	var gone := instance_from_id(old) as Node
+	assert_bool(gone != null and gone.is_inside_tree()).is_false()
+	assert_object(_rig().model.find_child("Garment", true, false)).is_not_null()
+	assert_object(_rig().tint()).is_equal(BodyColours.of(4))
+	assert_object(_rig().details().get("lips")).is_equal(BodyColours.of(2))
+	assert_object(_rig().details().get("detail")).is_equal(BodyColours.of(5))
+	assert_int(PhotoLayers.layers_of(_rig())).is_equal(PhotoLayers.LIVE_AVATAR)
+	assert_object(_views.character_for(PEER)).is_same(b_set)
+	_model.fold(&"KnockedDown", {"peer": PEER, "position": Vector3.ZERO})
+	await _stand(Vector3.ZERO)
+	var ragdoll := _views.ragdoll_of(PEER)
+	assert_object(ragdoll.rig().model.find_child("Garment", true, false)).is_not_null()
+	# A body type with no set: the default character.
+	_views.characters.assign([_views.character])
+	assert_object(_views.character_for(PEER)).is_same(_views.character)
