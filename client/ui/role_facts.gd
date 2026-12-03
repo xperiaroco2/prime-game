@@ -10,8 +10,8 @@ extends RefCounted
 ## The copy deck's goal of each role the base mode has, by role id; a role not named here shows no
 ## goal line.
 const GOAL_KEYS: Dictionary[StringName, String] = {
-	&"crew": "role.goal.engineer",
-	&"dissident": "role.goal.dissident",
+	&"crew": "role.goal.alien",
+	&"dissident": "role.goal.human",
 }
 
 ## The own role's deck key (its display name when the deck has none); "" before RoleAssigned.

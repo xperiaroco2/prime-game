@@ -122,6 +122,8 @@ func test_the_estate_shows_m8s_rows_alone_and_the_house_more() -> void:
 		if (row as Control).visible:
 			shown.append(String(row.name))
 	assert_array(shown).contains_exactly(["Duration", "Tasks", "Dissidents"])
+	# #1747: the dissidents' count reads as the humans in alien masks.
+	assert_str(str(MatchRows.row_of(&"dissidents")[1])).is_equal("lobby.setting.humans")
 	var chips: Array[String] = []
 	for chip: Node in screen.get_node(^"V/Rows/Tasks/H/Allowed").get_children():
 		if (chip as Control).visible:

@@ -3515,11 +3515,11 @@ ToyTitleHeroAlert on the danger band, centred), `Lines` (ToyColumnTwentyFour, to
 (ToyTitleOnDark) and `Reason` (ToyTextMutedOnDark), and `Back` (ToyTextMutedOnDark, bottom wide 72 px up,
 `end.back_to_ship`). Pack variations only, no override. The handoff's `cops` end (ToyBackdropAlert, `end.title.busted`,
 `end.reason.cops`) waits for a mode that ends on the anger (#1312): no reason id names it.
-- **The winner line.** `end.won_engineers` or `end.won_dissidents` by the winning side's id (`SIDE_KEYS`: the base
+- **The winner line.** `end.won_aliens` or `end.won_humans` (#1747: M8's one story, the aliens' party) by the winning side's id (`SIDE_KEYS`: the base
   mode's `crew` and `dissidents`; another side, or no winner, hides it), the same for every player. With no winner the
   reason may name a line instead (`NO_SIDE_KEYS`: `time_up_no_humans` shows `end.lost_aliens`, "The aliens lost", the
-  handoff's s10 `time-no-humans`). The handoff's `end.won_aliens` and `end.won_humans` wait until the content renames
-  the sides. No role is shown.
+  handoff's s10 `time-no-humans`). The sides keep their ids (`crew`, `dissidents`); only the keys changed (#1747). No
+  role is shown.
 - **The reason.** `end.reason.all_tasks` (the round's time as m:ss) or `end.reason.time_up`, by `MatchEnded`'s reason,
   the id of the win condition that ended the round (`REASON_KEYS`: `every_task_done`, `time_up`; `time_up_no_humans`
   takes `time_up`'s line); any other id, `no_crew_present` too (the deck at ui-0.4.0 has no key for it), and a
@@ -3816,7 +3816,7 @@ suit menu").
   (`width`, `height`) are read into `custom_minimum_size` (`UiParts.sized`), again after the large-text swap. Every
   Control ignores the mouse and takes no focus.
 - **What it shows** (`HudText`, pure, from the own `ClientModel`, the own mode and `HudText.Local`): the time left as
-  mm:ss; the own role as its deck key (`ContentNames.role`, §4.7.48: `crew` is `role.engineer`), its tile
+  mm:ss; the own role as its deck key (`ContentNames.role`, §4.7.48: `crew` is `role.alien`, `dissident` `role.human`, #1747), its tile
   ToyStickerAlert when the role's players know each other (`GameRole.knows_teammates`: the dissident); the roster:
   every player with its body colour, the own row first (`hud.roster.self`), the dead dim (`hud.roster.dead`, from the
   public `Died`), a player who left gone, and the own role's tag on the own row and on the rows of the own `Teammates`
@@ -3918,11 +3918,11 @@ dissidents; top wide from 345 to 630) > `Role` (ToyTitleHero, ToyTitleHeroAlert,
 (ToyPlateGoal, 684 px down, its `width`) > `Text` (ToyPlateGoalText, 1080 px, wrapped) and `Team` (ToyRowTwelve, 870 px
 down) > a `Dot` (ToyRosterDot in the body colour) per teammate, then `Text` (ToyTextOnDark). Pack variations only.
 - **What it shows** (the own `ClientModel` and mode only): the own role as its deck key (`HudText.role_key`: `crew` is
-  `role.engineer`, `dissident` `role.dissident`; a role the deck lacks, its display name); its goal,
-  `role.goal.engineer` or `role.goal.dissident` by `GOAL_KEYS` (provisional; another role shows no goal); and
+  `role.alien`, `dissident` `role.human`, #1747; a role the deck lacks, its display name); its goal,
+  `role.goal.alien` or `role.goal.human` by `GOAL_KEYS` (#1747, the engineer's (a): the party's lines; another role shows no goal); and
   `pregame.teammate` with `{names}`, the roster names of the own role's `Teammates` but the own player, in the host's
   order, joined with ", " (`team_of`), set with `tr()` and `format()` (`auto_translate_mode` DISABLED, rebuilt on
-  `NOTIFICATION_TRANSLATION_CHANGED`). The host sends `Teammates` only to a role that knows them (§5), so an Engineer,
+  `NOTIFICATION_TRANSLATION_CHANGED`). The host sends `Teammates` only to a role that knows them (§5), so an alien (`crew`),
   and a dissident with no teammates, get no team line. It reads `model.role`, `model.teammates[model.role]`,
   `model.own_peer` and `model.roster` only (a source test holds it). Before `RoleAssigned` only Night shows. No word
   about the microphone or hearing.
@@ -4455,7 +4455,7 @@ Part (c) of §4.7.26.
   literals with no deck key yet (as are `voice_sender.gd`'s).
 - **Content names** (`client/ui/ContentNames`, pure): a role, item kind or task type shows by its deck key (by the
   convention `role.<id>`, `item.<id>`, `task.<id>` where the deck has the key, so content adding a type the deck names
-  needs no edit; `ROLE_EXCEPTIONS` holds the one id that differs: the base mode's crew are `role.engineer`), else the
+  needs no edit; `ROLE_EXCEPTIONS` holds the ids that differ: the base mode's crew are `role.alien` and its dissidents `role.human`, #1747), else the
   content's display name, else its id; a room by `room.<id>` where the deck has it, else its id; a map by its scene's
   file name ("House"). A Control given one translates it and retranslates on a switch; `text()` gives it in the
   language now. `HudText` (the HUD's role and slots), `RoleFacts`, `PregameScreen`, `MapScreen` (task rows, rooms) and

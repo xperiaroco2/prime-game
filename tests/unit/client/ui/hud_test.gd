@@ -26,7 +26,7 @@ func test_the_hud_shows_the_own_time_role_vitals_and_slots() -> void:
 	local.mic = true
 	var shown := HudText.of(model, _mode, NOW, local)
 	assert_str(shown.time).is_equal("04:31")
-	assert_str(shown.role).is_equal("role.dissident")
+	assert_str(shown.role).is_equal("role.human")
 	assert_bool(shown.vitals).is_true()
 	# SelfStatus's 75 of the mode's 100 health; the predicted 61 of 100 stamina.
 	assert_float(shown.health).is_equal_approx(0.75, 0.0001)
@@ -55,7 +55,7 @@ func test_the_role_is_its_deck_key_and_an_unknown_role_its_id() -> void:
 	var crew := Preview.fake_model(_mode, true)
 	Preview.fold_round(crew, false)
 	crew.fold(&"RoleAssigned", {"role": &"crew"})
-	assert_str(HudText.of(crew, _mode, NOW, HudText.Local.new()).role).is_equal("role.engineer")
+	assert_str(HudText.of(crew, _mode, NOW, HudText.Local.new()).role).is_equal("role.alien")
 	crew.fold(&"RoleAssigned", {"role": &"saboteur"})
 	assert_str(HudText.role_key(crew, _mode)).is_equal("saboteur")
 

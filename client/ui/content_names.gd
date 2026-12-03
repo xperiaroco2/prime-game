@@ -11,12 +11,14 @@ extends RefCounted
 ## name) or the House's rooms (their ids show): no key is invented here, the gaps go to the UI
 ## track (#549's PR lists them).
 
-## A role id whose deck key is not `role.<id>`: the base mode's crew are the deck's Engineers.
+## A role id whose deck key is not `role.<id>`: the base mode's crew are the deck's aliens and its
+## dissidents the humans in alien masks (#1747, the engineer's (a): one story, M8's party).
 ## Every other role, item kind and task type is found by the convention (`role.<id>`, `item.<id>`,
 ## `task.<id>`) where the deck has the key, so content that adds a type the deck already names
 ## needs no edit here (mechanics are data).
 const ROLE_EXCEPTIONS: Dictionary[StringName, String] = {
-	&"crew": "role.engineer",
+	&"crew": "role.alien",
+	&"dissident": "role.human",
 }
 ## A task type id whose deck key is not `task.<id>`: the greybox's Delivery by colours (id
 ## `colour_delivery`, DE15 (i) of the delivery-by-meaning ADR, #828) is the Delivery its players

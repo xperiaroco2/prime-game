@@ -74,6 +74,8 @@ and the leak test still checks it. The pillar is about game design, not about wh
 - Players read the good side as **Engineers**: the role's display name is "Engineer", the side's "Engineers", and the
   end screen says "The Engineers won". The ids in the data stay `crew`. The names are provisional until the game's
   setting is known (V12). The docs say `crew` for the id and Engineers for anything a player reads.
+  Amended by #1747 (the engineer's (a), 2026-12-01): M8 has its setting, the aliens' party; players read the crew as
+  aliens (`role.alien`, "The aliens won") and the dissidents as humans in alien masks (`role.human`); the ids stay.
 - **Dissidents sabotage actively.** In the MVP the sabotage is **hiding packages**: a dissident carries a package
   away and puts it down where the engineers will not find it soon. It needs no new mechanic: anyone may already carry
   any package.
