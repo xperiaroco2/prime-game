@@ -3,10 +3,9 @@ extends RefCounted
 ## The lobbies nearby in the game (#1316; ARCHITECTURE §4.9), out of game.gd: the host of a shared
 ## session answers the finders on the local network (LobbyResponder) while its lobby takes
 ## joiners, and the suit menu's Find a lobby lists what LobbyFinder hears while the page is open
-## (FindPage.show_lobbies). It runs only for the launched game that lives in the ship (`enabled`,
-## Game._ready: GameShip.homes with the command line read) or a test that sets `enabled` itself:
-## a Game with no command line (every other test, runner and playcheck window) opens no
-## discovery socket, a ship_home test Game included.
+## (FindPage.show_lobbies). It runs only for the launched game with no launch option (`enabled`,
+## Game._ready: GameShip.launched_bare) or a test that sets `enabled` itself: a runner's window,
+## a playcheck window and every other test open no discovery socket, a ship_home Game included.
 ##
 ## What an answer says is the own host's lobby as its own ClientModel holds it: the lobby's name,
 ## the host's name, the players and the mode's most, and how to join it: the room's code for a

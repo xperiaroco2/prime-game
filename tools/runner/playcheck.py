@@ -48,10 +48,13 @@ Then a section per window, `window <n>`, and its steps, run in order:
     wait life [<player>] <life>          its own, or that player's, life as its model knows it (LIVES)
     wait ready [<player>] on|off         a roster member's ready flag (its own without a player)
     wait players <n>                     at least n players in its roster
-    wait event <Event> [field=value ...] an event it received since the last one a wait matched; a field
+    wait event <Event> [field=value ...] an event its first session received since the last one a wait matched (the
+                                         own ship after a Leave is another session: its events are not read); a field
                                          that names a player (peer, raiser, target) holds the player's number
     wait esc open|closed                 its Esc menu
     wait pointer free|captured           its pointer as the game asked for it (playcheck never captures the mouse)
+    wait ship on|off                     whether it lives in its own ship (#1745: a window comes back to it after
+                                         its session, as the launched game does)
     wait text <field> is|has|lacks <text ...>
                                          what the window draws in a field (FIELDS): `is` the whole text, `has` a
                                          part of it, `lacks` not a part of it. Runs of whitespace (the roster's
@@ -426,6 +429,8 @@ class _Parser:
             made["value"] = rest[0] == "open"
         elif what == "pointer" and len(rest) == 1 and rest[0] in ("free", "captured"):
             made["value"] = rest[0] == "captured"
+        elif what == "ship" and len(rest) == 1 and rest[0] in ("on", "off"):
+            made["value"] = rest[0] == "on"
         elif what == "text":
             made.update(field=self.field(rest, "text"))
             if len(rest) < 2 or rest[1] not in TEXT_OPS:
@@ -443,7 +448,7 @@ class _Parser:
                 "a wait is `wait phase <id>`, `wait screen <" + "|".join(SCREENS) + ">`, `wait life [<player>] <"
                 + "|".join(LIVES) + ">`, `wait ready [<player>] on|off`, `wait players <n>`, "
                 "`wait event <Event> [field=value ...]`, `wait esc open|closed`, `wait pointer free|captured`, "
-                "`wait text <field> is|has|lacks <text ...>` or `wait shown <field> on|off`"
+                "`wait ship on|off`, `wait text <field> is|has|lacks <text ...>` or `wait shown <field> on|off`"
             )
         return made
 

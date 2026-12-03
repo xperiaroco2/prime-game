@@ -564,6 +564,13 @@ class SupervisionTest(unittest.TestCase):
         ended.lines = ["session: joining 10.0.0.2:24600", "session: ended: wrong version", "session: stopped"]
         hostjoin.check_windowed_parts([ended])
         self.assertEqual(ended.problem, "never welcomed: ended: wrong version")
+        # #1745: after a cancelled or failed join the window lives in its own ship, whose private lobby welcomes
+        # it too; that line is not a session the run formed.
+        shipped = hostjoin.Part("join", [])
+        shipped.proc = mock.MagicMock(returncode=0, poll=mock.MagicMock(return_value=0))
+        shipped.lines = ["session: joining 10.0.0.2:24600", "session: ended: left", "session: in the own ship as Ann [1]"]
+        hostjoin.check_windowed_parts([shipped])
+        self.assertEqual(shipped.problem, "never welcomed: ended: left")
 
     def test_on_hosting_gets_the_host_line(self) -> None:
         got: list[str] = []

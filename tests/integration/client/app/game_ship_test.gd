@@ -131,7 +131,26 @@ func test_a_failures_join_directly_opens_find_s_address_in_the_ship() -> void:
 	await _close(game)
 
 
-func test_only_the_launched_game_or_a_game_asking_lives_in_the_ship() -> void:
+## #1745: a join from the command line that fails (nobody answers) and its Join directly: the
+## ship's Find a lobby holds the address the command line named, as the old menu's Direct panel
+## did (#493: what was typed is kept); a code fills Find's code field.
+func test_a_command_line_join_s_failure_finds_its_target_in_the_ship() -> void:
+	var game := _game(true, ["--join=10.0.0.2:7900"])
+	assert_bool(await _until(func() -> bool: return not game.failure.is_empty())).is_true()
+	game.open_direct()
+	await _frames()
+	assert_bool(game.ship.running).is_true()
+	assert_bool(game.ui.esc.find.direct_open()).is_true()
+	assert_str(game.ui.esc.find.address_edit.text).is_equal("10.0.0.2:7900")
+	GameJoin.fill_menu(game, JoinTarget.of_code("K7M2QX"))
+	assert_str(game.ui.esc.find.code_edit.text).is_equal(MainMenu.code_text("K7M2QX"))
+	game.ui.close_esc()
+	await _close(game)
+
+
+## #1745: a launch option (the runner's host and join windows) no longer keeps the old menu: such a
+## game lives in the ship after its session too; only the bare launch finds the lobbies nearby.
+func test_only_a_launched_game_or_a_game_asking_lives_in_the_ship() -> void:
 	# A Game in the tree (one built off it leaves its parts orphaned), its fields set after.
 	var game := _game(false)
 	game.settings = UserSettings.new()
@@ -140,9 +159,15 @@ func test_only_the_launched_game_or_a_game_asking_lives_in_the_ship() -> void:
 	game.read_command_line = true
 	assert_bool(game.options.given).is_false()
 	assert_bool(GameShip.homes(game)).is_true()
-	# A launch option (the runner's, a playcheck window's), or no settings file: the main menu.
+	assert_bool(GameShip.launched_bare(game)).is_true()
+	# A launch option (the runner's host or join window): the ship too, no lobbies nearby.
 	game.options = LaunchOptions.parse(PackedStringArray(["--host"]))
-	assert_bool(GameShip.homes(game)).is_false()
+	assert_bool(GameShip.homes(game)).is_true()
+	assert_bool(GameShip.launched_bare(game)).is_false()
+	game.options = LaunchOptions.parse(PackedStringArray(["--join=127.0.0.1"]))
+	assert_bool(GameShip.homes(game)).is_true()
+	assert_bool(GameShip.launched_bare(game)).is_false()
+	# No settings file: the main menu.
 	game.options = LaunchOptions.parse(PackedStringArray())
 	game.settings.path = ""
 	assert_bool(GameShip.homes(game)).is_false()
@@ -152,11 +177,13 @@ func test_only_the_launched_game_or_a_game_asking_lives_in_the_ship() -> void:
 	assert_bool(GameShip.homes(game)).is_false()
 	game.ship_home = true
 	assert_bool(GameShip.homes(game)).is_true()
+	assert_bool(GameShip.launched_bare(game)).is_false()
 
 
-func _game(ship_home: bool) -> Game:
+func _game(ship_home: bool, args: Array[String] = []) -> Game:
 	var game := GAME.instantiate() as Game
 	game.read_command_line = false
+	game.launch_args = PackedStringArray(args)
 	game.ship_home = ship_home
 	game.load_character = false
 	game.clock = _clock

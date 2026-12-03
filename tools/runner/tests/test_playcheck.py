@@ -265,6 +265,8 @@ class ParserTest(unittest.TestCase):
             ("players 2\nwindows 2\nwindow 1\nwait event Died peer=2 peer=2", 4, "each name once"),
             ("players 2\nwindows 2\nwindow 1\nwait event Died peer=x", 4, "a player must be a whole number"),
             ("players 2\nwindows 2\nwindow 1\nwait esc shut", 4, "a wait is"),
+            ("players 2\nwindows 2\nwindow 1\nwait ship yes", 4, "a wait is"),
+            ("players 2\nwindows 2\nwindow 1\nwait ship on off", 4, "a wait is"),
             ("players 2\nwindows 2\nwindow 1\nwait phase lobby timeout=0", 4, "timeout= must be seconds above 0"),
             ("players 2\nwindows 2\nwindow 1\nwait phase lobby timeout=601", 4, "at most 600"),
             ("players 2\nwindows 2\nwindow 1\nframes 2 timeout=5", 4, "only a wait takes timeout="),
@@ -372,6 +374,12 @@ class ParserTest(unittest.TestCase):
                 with self.assertRaises(playcheck.Failure) as raised:
                     scenario(with_header(text))
                 self.assertIn(why, str(raised.exception))
+
+    def test_a_ship_wait_reads_on_or_off(self) -> None:
+        # #1745: a window back in its own ship after a Leave.
+        steps = scenario(with_header("window 1\nwait ship on\nwait ship off\nshot a")).steps[1]
+        self.assertEqual(steps[0].args, {"what": "ship", "value": True, "timeout_s": playcheck.DEFAULT_TIMEOUT})
+        self.assertEqual(steps[1].args["value"], False)
 
     def test_every_field_has_a_text_and_a_shown_wait(self) -> None:
         for name in playcheck.FIELDS:

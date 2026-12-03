@@ -78,11 +78,13 @@ GRACE_SECONDS = 10
 HOST_READY_SECONDS = 60
 # The line a host prints once it listens (LaunchOptions.HOSTING in client/app/launch_options.gd).
 HOSTING = "session: hosting"
-# The line a host prints when it cannot listen: the headless session then exits 1, the game shows its menu.
+# The line a host prints when it cannot listen: the headless session then exits 1, the game shows why.
 CANNOT_HOST = "session: cannot host"
-# The line the game prints once its host welcomed it (client/app/game.gd); a fresh host welcomes in its lobby.
+# The line the game prints once its host welcomed it (client/app/game.gd); a fresh host welcomes in its lobby. The own
+# ship's private lobby prints "session: in the own ship as ..." instead (#1745): no session the run formed.
 WELCOMED = re.compile(r"^session: welcomed as \S+ \[\d+\]$")
-# The line the game prints when its session ends, with the reason (client/app/game.gd); it then shows its menu.
+# The line the game prints when its session ends, with the reason (client/app/game.gd); it then goes back to its own
+# ship (#1745), after a failure's Back.
 ENDED = "session: ended:"
 # The line both the game and the headless session print when they stop for the runner.
 STOPPED = "session: stopped"
@@ -657,7 +659,7 @@ def welcomed(part: Part) -> bool:
 
 
 def check_windowed_parts(parts: list[Part]) -> None:
-    """Marks a window that ended well but was never welcomed: the game goes back to its menu instead of exiting when
+    """Marks a window that ended well but was never welcomed: the game goes back to its ship instead of exiting when
     it cannot host or its join fails, so its exit code alone would report a session that never formed as passed."""
     for part in parts:
         if part.problem or welcomed(part):
