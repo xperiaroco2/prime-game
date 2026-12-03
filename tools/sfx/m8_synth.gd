@@ -3,7 +3,8 @@ extends RefCounted
 ## no sample, preset or recording). render_m8_sounds.gd writes them to assets/audio/prime_m8/; each
 ## is mono 44.1 kHz 16-bit PCM, its mean taken out and scaled to its peak. The engineer picked each
 ## by ear on a listening page of 61 takes (2026-11-23, "все по рекомендаціях": every recommended
-## take); the rest were dropped.
+## take); the rest were dropped. The ten footsteps (#1746) are take a of m8_step_takes.gd until
+## he picks between a and b on render_step_takes.gd's page.
 
 const EngineSynth := preload("res://tools/sfx/engine_synth.gd")
 const FOLDER := "res://assets/audio/prime_m8/"
@@ -12,6 +13,7 @@ const TAKES: Array[GDScript] = [
 	preload("res://tools/sfx/m8_life_takes.gd"),
 	preload("res://tools/sfx/m8_lobby_takes.gd"),
 	preload("res://tools/sfx/m8_engine_takes.gd"),
+	preload("res://tools/sfx/m8_step_takes.gd"),
 ]
 
 ## Each sound's file name (without `.wav`, SfxSet's id) and the take it is: the function named
@@ -44,6 +46,17 @@ const PICKS: Dictionary[StringName, StringName] = {
 	&"engine_charging": &"engine_charging_a",
 	&"engine_charged": &"engine_charged_a",
 	&"timer_tick": &"timer_tick_a",
+	# The M8 footsteps (#1746): the metal and the soft set, five variants each (SfxSet's footsteps).
+	&"footstep_metal_000": &"step_metal_a0",
+	&"footstep_metal_001": &"step_metal_a1",
+	&"footstep_metal_002": &"step_metal_a2",
+	&"footstep_metal_003": &"step_metal_a3",
+	&"footstep_metal_004": &"step_metal_a4",
+	&"footstep_soft_000": &"step_soft_a0",
+	&"footstep_soft_001": &"step_soft_a1",
+	&"footstep_soft_002": &"step_soft_a2",
+	&"footstep_soft_003": &"step_soft_a3",
+	&"footstep_soft_004": &"step_soft_a4",
 }
 ## Each sound's peak after the scaling.
 const PEAKS: Dictionary[StringName, float] = {
@@ -74,6 +87,16 @@ const PEAKS: Dictionary[StringName, float] = {
 	&"engine_charging": 0.5,
 	&"engine_charged": 0.5,
 	&"timer_tick": 0.4,
+	&"footstep_metal_000": 0.6,
+	&"footstep_metal_001": 0.6,
+	&"footstep_metal_002": 0.6,
+	&"footstep_metal_003": 0.6,
+	&"footstep_metal_004": 0.6,
+	&"footstep_soft_000": 0.5,
+	&"footstep_soft_001": 0.5,
+	&"footstep_soft_002": 0.5,
+	&"footstep_soft_003": 0.5,
+	&"footstep_soft_004": 0.5,
 }
 ## The sounds that loop (their sum crossfades its end into its start): imported with a forward
 ## loop.

@@ -9,8 +9,9 @@ extends RefCounted
 ## The tag a floor's collider or an ancestor carries.
 const META := &"surface"
 ## The surfaces with sounds (SfxSet's footsteps), and the one an untagged floor is. Which surfaces
-## and which default: placeholders, "not a decision".
-const SURFACES: Array[StringName] = [&"concrete", &"wood", &"carpet", &"grass"]
+## and which default: placeholders, "not a decision". `metal` (the station's plates, the ship's
+## grates and ramp) and `soft` (the landing pad) are M8's own (#1746, the engineer's (a)).
+const SURFACES: Array[StringName] = [&"concrete", &"wood", &"carpet", &"grass", &"metal", &"soft"]
 const DEFAULT := &"concrete"
 ## How far above and below the feet the ray looks for the floor: a step's height up, and a
 ## stair's edge or a slope down.
