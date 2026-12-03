@@ -24,7 +24,8 @@ const AMBIENT_SHARE := 0.8
 
 ## The player camera the hands' camera follows.
 var source: Camera3D
-## Whether the hands are drawn at all (the controller's: the own player living).
+## Whether the hands are drawn at all (the controller's: the own player living, and no suit menu
+## open over the view, FpHands.under_menu, #1749).
 var shown := true
 var container := SubViewportContainer.new()
 var viewport := SubViewport.new()

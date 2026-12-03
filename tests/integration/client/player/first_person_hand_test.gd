@@ -98,3 +98,17 @@ func test_another_item_ends_the_slide_and_an_empty_hand_has_none() -> void:
 	_hand.show_item(&"photo", Color.WHITE, false, 8)
 	assert_bool(_hand.is_sliding()).is_false()
 	assert_that(_hand.view().transform.origin).is_equal(FirstPersonHand.ONE_HANDED)
+
+
+## #1749 (the engineer's (a)): under the suit menu the item in the hand hides with the hands, one
+## shown meanwhile too, and comes back after; the root's own `visible` (the viewfinder's, the
+## pinball close-up's) is left alone.
+func test_the_suit_menu_hides_the_item_in_the_hand() -> void:
+	_hand.show_item(&"photo", Color.WHITE, false, 5)
+	_hand.set_under_menu(true)
+	assert_bool(_hand.view().visible).is_false()
+	assert_bool(_hand.visible).is_true()
+	_hand.show_item(&"package", Color.WHITE, true, 6)
+	assert_bool(_hand.view().visible).is_false()
+	_hand.set_under_menu(false)
+	assert_bool(_hand.view().visible).is_true()

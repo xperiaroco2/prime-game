@@ -84,6 +84,9 @@ var _aim_text := ""
 var _ship := false
 ## The pinball's close-up is up (set_close_up()).
 var _close_up := false
+## Whether the suit menu is open over it (#1749, the engineer's (a)): the bottom-left group (the
+## voice chip, SUIT, the Esc hint, Ready, the mic) hides under it; the top bar stays.
+var _menu_over := false
 
 
 func _init() -> void:
@@ -154,6 +157,14 @@ func set_ship(on: bool) -> void:
 	_show_parts()
 
 
+## Hides the bottom-left group while the suit menu is open over the lobby (#1749).
+func set_menu_over(on: bool) -> void:
+	if on == _menu_over:
+		return
+	_menu_over = on
+	_show_parts()
+
+
 ## The pinball's close-up (#1400; the engineer's M8 review, #1095 c7021998428, answer 7): over the
 ## table only the mic shows; the crosshair, Aim, the ready count, the roster, the Ready plate and
 ## the voice hint hide until the view is back at the eye.
@@ -212,7 +223,7 @@ func show_suit(health_fraction: float, stamina_fraction: float) -> void:
 ## hears there).
 func show_voice_hint(text: String) -> void:
 	voice_label.text = text
-	voice_hint.visible = not text.is_empty() and not _ship and not _close_up
+	voice_hint.visible = not text.is_empty() and not _ship and not _close_up and not _menu_over
 
 
 ## The rows' names as drawn, in order (the own row's "<name> (you)").
@@ -249,12 +260,16 @@ func _show_aim() -> void:
 	aim.visible = not _close_up
 
 
-## Each part's visibility by the own ship (only the hint) and the close-up (only the mic).
+## Each part's visibility by the own ship (only the hint), the close-up (only the mic) and the suit
+## menu over it (none of the bottom-left group, #1749).
 func _show_parts() -> void:
 	for node: Control in [cross, status, players, ready_tile, suit]:
 		node.visible = not _ship and not _close_up
 	mic.visible = not _ship
-	voice_hint.visible = not voice_label.text.is_empty() and not _ship and not _close_up
+	voice_hint.visible = (
+		not voice_label.text.is_empty() and not _ship and not _close_up and not _menu_over
+	)
+	bottom.visible = not _menu_over
 	_show_aim()
 
 

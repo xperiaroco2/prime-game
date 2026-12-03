@@ -3798,7 +3798,8 @@ loading screen and the Esc menu's Guide; nothing on the HUD.
 #### 4.7.37 The round HUD in the Toy style (#489, #1570)
 The round's HUD as prime-game-ui `ui-2.5.4` `docs/handoff/s07-hud.md` draws it, node for node, px at the 1920x1080 base
 (§4.7.24), the pack's variations only (no override, `theme_test.gd`); what the handoff does not draw is not built, or
-keeps what the game had (#507).
+keeps what the game had (#507). Under the suit menu `Vitals` hides (#1749, `Hud.set_menu_over`; §4.7.47's "Under the
+suit menu").
 - **The tree** (`client/ui/Hud`, built in code under `GameUi`; `Plates`, §4.7.29, stays the first child of `Ui`, under
   it): `Edge` ToyScreenEdgeAlert (full rect, first); `Role` ToySticker (top left, 39 px in) > `Text`; `Time` ToyPlate
   (top centre, 36 px down) > `Row` > `Timer` (mm:ss, at least 120 px, never changing width), `Divider` and
@@ -4406,6 +4407,12 @@ match console (`console-host`, `console-guest`) is the ship's console screen (§
 - **The pinball's close-up** (#1400): while `PinballCloseUp.active()` (`HudText.Local.close_up`, from
   `ItemWorld.hud_local`, fed by `GameUi.refresh_round`) `LobbyHud.set_close_up(true)` hides all but the mic: the
   crosshair, `Aim`, `Status`, `Players`, `Ready` and the voice hint come back when the view is at the eye again.
+- **Under the suit menu** (#1749, the engineer's (a)): while the Esc menu is open (`GameUi.show_screen` every frame)
+  `LobbyHud.set_menu_over` hides the bottom-left group (`Bottom`: SUIT, the Esc hint, `Ready`, the mic; and the voice
+  hint) and `Hud.set_menu_over` the round's `Vitals` (SUIT, the mic), so nothing sticks out under the menu's panel;
+  the top bar stays. The first-person hands (`FpHands.under_menu`: their camera draws nothing) and the item in them
+  (`FirstPersonHand.set_under_menu`: its view, the root's `visible` left to the viewfinder and the close-up) hide too
+  (`GamePlayer.apply_flags`).
 - **Beyond the handoff:** the voice hint until a microphone is picked, a `VoiceHint` ToyChipPlate over the bottom row,
   its bottom 16 px over the row's top (the deck's `lobby.voice_hint`, translated by its label). The round HUD's `Aim`
   (#1408): at the round HUD's place under the crosshair (`Hud.AIM_BELOW`), second child after `Cross`, hidden when
@@ -5420,8 +5427,8 @@ its own `Camera3D` at the package's 50 degrees in a screen-sized transparent Sub
 the camera copies the player camera's transform every frame. Its environment copies the live view's (`hands_environment`)
 with a transparent background, no SSAO, SSIL, SDFGI, fog or glow, and no shadow map (`positional_shadow_atlas_size`
 0): the hands receive no shadows. With no package (`FpHands.model` null) there is no view and no pass. `LIVE_VIEW` and
-`PHOTO_VIEW` both leave `HANDS` out. The view shows while the own player is living and the player camera is current
-(not the downed, spectate or viewfinder camera).
+`PHOTO_VIEW` both leave `HANDS` out. The view shows while the own player is living, the player camera is current
+(not the downed, spectate or viewfinder camera) and no suit menu is open (`FpHands.under_menu`, #1749).
 - **Light** (HANDOFF values): a fill on `HANDS` alone (energy 0.3, warm white, from the right and a little above) plus
   the level's lights. `FpView.light_level`, run by `GameLevel.swap` on every level it adds, puts `HANDS` on the
   `layers` and `light_cull_mask` of each light the live view draws (its `layers` in `LIVE_VIEW`), the lobby's own

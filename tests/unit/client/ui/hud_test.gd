@@ -454,3 +454,29 @@ func test_the_zap_notice_follows_the_language() -> void:
 	TranslationServer.set_locale("en")
 	assert_str(HudText.zap_notice_text()).is_equal(HudText.ZAP_NOTICE_EN)
 	TranslationServer.set_locale(was)
+
+
+## #1749 (the engineer's (a)): GameUi hides the HUD's bottom-left group while the suit menu is
+## open, on the lobby screen and in the round, keeps the top bar, and brings the group back once
+## the menu closes.
+func test_the_suit_menu_hides_the_bottom_left_group_of_either_hud() -> void:
+	var ui: GameUi = auto_free(GameUi.new())
+	ui.show_screen(GameFlow.Screen.LOBBY)
+	assert_bool(ui.lobby_hud.bottom.visible).is_true()
+	ui.open_esc(false)
+	ui.show_screen(GameFlow.Screen.LOBBY)
+	assert_bool(ui.lobby_hud.bottom.visible).is_false()
+	assert_bool(ui.lobby_hud.status.visible).is_true()
+	ui.close_esc()
+	ui.show_screen(GameFlow.Screen.LOBBY)
+	assert_bool(ui.lobby_hud.bottom.visible).is_true()
+	ui.show_screen(GameFlow.Screen.ROUND)
+	ui.refresh_round(_round_model(), _mode, NOW, HudText.Local.new())
+	assert_bool(ui.hud.vitals.visible).is_true()
+	ui.open_esc(false)
+	ui.show_screen(GameFlow.Screen.ROUND)
+	assert_bool(ui.hud.vitals.visible).is_false()
+	assert_bool(ui.hud.timer.visible).is_true()
+	ui.close_esc()
+	ui.show_screen(GameFlow.Screen.ROUND)
+	assert_bool(ui.hud.vitals.visible).is_true()

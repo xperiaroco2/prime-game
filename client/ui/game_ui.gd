@@ -146,6 +146,10 @@ func show_screen(which: GameFlow.Screen) -> void:
 	hud.visible = which == GameFlow.Screen.ROUND and not tutorial.invite_shown()
 	end.visible = which == GameFlow.Screen.END
 	life.visible = hud.visible
+	# The suit menu over the lobby or the round hides the HUD's bottom-left group under its panel
+	# and keeps the top bar (#1749, the engineer's (a)).
+	lobby_hud.set_menu_over(esc_open())
+	hud.set_menu_over(esc_open())
 	tutorial.visible = which == GameFlow.Screen.ROUND and esc.state.tutorial
 	# The mirror's colour menu is the lobby's: leaving it (a match, the main menu after a leave)
 	# hides it and gives the mouse back (refresh() shows it only while a session draws the lobby).

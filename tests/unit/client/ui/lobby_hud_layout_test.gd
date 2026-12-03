@@ -541,3 +541,22 @@ static func _short(model: ClientModel, missing: int) -> ClientModel:
 	}
 	model.fold(&"SettingsChanged", fields)
 	return model
+
+
+## #1749 (the engineer's (a)): the suit menu over the lobby hides the bottom-left group (the voice
+## chip, SUIT, the Esc hint, Ready, the mic), also when the voice hint changes under it, and keeps
+## the top bar (the status, the players); everything is back after.
+func test_the_suit_menu_hides_the_bottom_left_group() -> void:
+	var hud := await _hud()
+	hud.show_voice_hint("Pick a microphone")
+	assert_bool(hud.bottom.visible).is_true()
+	assert_bool(hud.voice_hint.visible).is_true()
+	hud.set_menu_over(true)
+	hud.show_voice_hint("Pick a microphone")
+	assert_bool(hud.bottom.visible).is_false()
+	assert_bool(hud.voice_hint.visible).is_false()
+	assert_bool(hud.status.visible).is_true()
+	assert_bool(hud.players.visible).is_true()
+	hud.set_menu_over(false)
+	assert_bool(hud.bottom.visible).is_true()
+	assert_bool(hud.voice_hint.visible).is_true()
