@@ -57,6 +57,39 @@ func test_the_character_draws_the_body_in_the_capsule_s_place() -> void:
 	assert_object(body.mouth_point()).is_not_null()
 
 
+## #1772: a remote jump over a floor plays Jump_Start as the drawn body leaves it and Jump_Land as
+## it comes back, then the ground clip; drawn from the snapshots' positions and a ray to the floor.
+func test_a_drawn_jump_plays_start_then_land() -> void:
+	var clips := AvatarClips.all_clips()
+	clips.append_array(AvatarClips.JUMP_CLIPS)
+	_views.character = CharacterSet.from_scene(Fixture.scene(clips), Fixture.ragdoll())
+	var ground := StaticBody3D.new()
+	ground.collision_layer = PhysicsLayers.WORLD
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	(shape.shape as BoxShape3D).size = Vector3(40.0, 1.0, 40.0)
+	shape.position = Vector3(0.0, -0.5, 0.0)
+	ground.add_child(shape)
+	add_child(ground)
+	auto_free(ground)
+	await _stand(Vector3.ZERO)
+	var seen: Array[StringName] = [_rig().base_slot()]
+	# The mode's 1 m jump: 4.43 m/s up, 9.8 m/s/s down, a snapshot a tick; then two seconds standing.
+	for tick: int in 60:
+		var t := (tick + 1) * TICK_USEC / 1000000.0
+		_arrive(Vector3(0.0, maxf(4.43 * t - 4.9 * t * t, 0.0), 0.0), Vector3.FORWARD)
+		for frame: int in 3:
+			await _frame()
+			var slot := _rig().base_slot()
+			if seen.back() != slot:
+				seen.append(slot)
+	assert_array(seen).contains_exactly(
+		[AvatarClips.IDLE, AvatarClips.JUMP_START, AvatarClips.JUMP_LAND, AvatarClips.IDLE]
+	)
+	assert_float(_views.floor_gap(Vector3(0.0, 0.3, 0.0))).is_equal_approx(0.3, 0.001)
+	assert_float(_views.floor_gap(Vector3(0.0, 2.0, 0.0))).is_equal(INF)
+
+
 func test_watched_or_downed_hides_the_character() -> void:
 	await _stand(Vector3.ZERO)
 	var body := _views.body_of(PEER)

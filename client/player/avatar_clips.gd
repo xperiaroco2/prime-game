@@ -24,6 +24,14 @@ extends RefCounted
 ## two-handed item adds the Carry_Upper layer over any of them (carry idle = Idle + Carry_Upper,
 ## carry walk = Jog_Fwd or Walk + Carry_Upper). Picking up and putting down are one-shots on the
 ## item events (one_shot()), not states.
+##
+## A jump (#1772) is read from the drawn vertical move and the drawn feet's height over the
+## floor (State.floor_gap_m), never a claimed velocity, in phases (jump_phase(), checked after the
+## ragdoll, the seated pose and the crouch): rising faster than TAKEOFF_MPS with the feet LIFT_M
+## off the floor plays JUMP_START; its clip played out (State.start_s), or a fall with no floor
+## within FALL_GAP_M, plays JUMP_AIR (looping); coming down within LAND_GAP_M of the floor plays
+## JUMP_LAND, for its whole clip standing (State.land_s), LAND_MOVING_S moving, then the ground
+## clips again.
 
 enum Shot { PICKUP, PUTDOWN }
 
@@ -45,7 +53,29 @@ const CROUCH_RUN := &"Crouch_Run"
 ## (Plan.drunk), so everyone sees a drunk player stagger. The art lane makes it after the dungarees
 ## and names it: this name is provisional. A character without it walks Walk alone.
 const WALK_DRUNK := &"Walk_Drunk"
-const EXTRA_CLIPS: Array[StringName] = [WALK, CROUCH_RUN, WALK_DRUNK]
+## The jump's clips (#1772; the import contract lists them, both characters have them): a phase
+## plays only where the character has all three (Plan.jump stays NO_JUMP otherwise).
+const JUMP_START := &"Jump_Start"
+const JUMP_AIR := &"Jump_Air"
+const JUMP_LAND := &"Jump_Land"
+const JUMP_CLIPS: Array[StringName] = [JUMP_START, JUMP_AIR, JUMP_LAND]
+## The clips a character may lack (CharacterRig.extra_clips() reads which it has).
+const EXTRA_CLIPS: Array[StringName] = [
+	WALK, CROUCH_RUN, WALK_DRUNK, JUMP_START, JUMP_AIR, JUMP_LAND
+]
+const NO_JUMP := &""
+## The jump's thresholds (#1772), client feel, placeholders, "not a decision": a take-off rises
+## faster than TAKEOFF_MPS (the mode's 1 m jump leaves at 4.4 m/s; a walk up stairs at a sprint
+## rises 3) with the feet LIFT_M over the floor; a fall without a jump has no floor within
+## FALL_GAP_M (a stair's drop never); a landing comes down within LAND_GAP_M of it (Jump_Air's feet
+## hang 0.11 m under the body: they touch about as the body arrives).
+const TAKEOFF_MPS := 3.5
+const LIFT_M := 0.1
+const FALL_GAP_M := 0.5
+const LAND_GAP_M := 0.15
+## A landing while moving plays this long before the move's clip takes over (the landing's
+## absorb, keys 0-6 of the alien's Jump_Land): placeholder, "not a decision".
+const LAND_MOVING_S := 0.3
 ## The seated watcher's clip (#1296; GDD §12): Idle until the art set has a seated clip, which no
 ## character has yet (blocked on art). Not a decision.
 const SEATED := IDLE
@@ -118,6 +148,14 @@ class State:
 	var was_walk := false
 	## How drunk the walker is, 0 sober to 1 (DrunkFeel.strength of the public drunk value, #1730).
 	var drunk := 0.0
+	## The drawn feet's height over the floor under them, metres (#1772): INF with no floor in reach.
+	var floor_gap_m := 0.0
+	## The last plan's jump phase (Plan.jump) and the seconds it has played.
+	var jump := NO_JUMP
+	var jump_s := 0.0
+	## How long JUMP_START and JUMP_LAND play on this character, seconds (CharacterRig.jump_length).
+	var start_s := 0.0
+	var land_s := 0.0
 
 
 ## What to play.
@@ -139,6 +177,8 @@ class Plan:
 	## How far a Walk leans into WALK_DRUNK, 0..1 (#1730): State.drunk while the plan walks and the
 	## character has the clip, else 0.
 	var drunk := 0.0
+	## The jump's phase (#1772): NO_JUMP, or the jump clip playing (then also `base` and `slot`).
+	var jump := NO_JUMP
 
 
 ## The plan for `state`, with the mode's walk and sprint speeds and its crouch's and fast crouch's
@@ -164,6 +204,12 @@ static func plan(
 		return out
 	var flat := Vector3(state.drawn_move.x, 0.0, state.drawn_move.z)
 	var speed := flat.length()
+	if not state.crouched:
+		out.jump = jump_phase(state, speed, extras)
+		if out.jump != NO_JUMP:
+			out.base = out.jump
+			out.slot = out.jump
+			return out
 	if not is_finite(speed) or not is_finite(state.yaw) or speed < MIN_SPEED_MPS:
 		out.base = CROUCH_IDLE if state.crouched else IDLE
 		out.slot = out.base
@@ -202,6 +248,35 @@ static func plan(
 		out.base = JOG_FWD
 		out.rate = _rate(speed, JOG_MPS)
 	return out
+
+
+## The jump phase of `state` moving `speed` m/s across (see the class doc), for a character with
+## the jump clips in `extras`; NO_JUMP on the ground or without them.
+static func jump_phase(state: State, speed: float, extras: Array[StringName]) -> StringName:
+	for clip: StringName in JUMP_CLIPS:
+		if not extras.has(clip):
+			return NO_JUMP
+	var rise := state.drawn_move.y
+	var gap := state.floor_gap_m
+	if not is_finite(rise) or is_nan(gap):
+		return NO_JUMP
+	var takeoff := rise > TAKEOFF_MPS and gap > LIFT_M
+	var landing := rise <= 0.0 and gap <= LAND_GAP_M
+	match state.jump:
+		JUMP_START:
+			if landing:
+				return JUMP_LAND
+			return JUMP_AIR if state.jump_s >= state.start_s else JUMP_START
+		JUMP_AIR:
+			return JUMP_LAND if landing else JUMP_AIR
+		JUMP_LAND:
+			if takeoff:
+				return JUMP_START
+			var hold := LAND_MOVING_S if speed >= MIN_SPEED_MPS else state.land_s
+			return NO_JUMP if state.jump_s >= hold else JUMP_LAND
+	if takeoff:
+		return JUMP_START
+	return JUMP_AIR if rise < 0.0 and gap > FALL_GAP_M else NO_JUMP
 
 
 ## plan() with `rules`' speeds (none: zero, as without a mode) for a character with `extras`.

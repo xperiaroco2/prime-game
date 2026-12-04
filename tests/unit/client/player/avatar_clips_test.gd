@@ -361,3 +361,110 @@ func test_a_walk_leans_into_the_drunk_walk_by_the_drunk_strength() -> void:
 	assert_float(AvatarClips.plan(walking, WALK, SPRINT, 0.0, 0.0, extras).drunk).is_equal(1.0)
 	walking.drunk = NAN
 	assert_float(AvatarClips.plan(walking, WALK, SPRINT, 0.0, 0.0, extras).drunk).is_equal(0.0)
+
+
+## #1772: a state rising `rise` m/s with the feet `gap` m over the floor, moving `speed` across,
+## after `phase` played `seconds`, on a character whose Jump_Start plays 1.17 s and Jump_Land
+## 1.25 s.
+func _jumping(
+	rise: float, gap: float, phase := AvatarClips.NO_JUMP, seconds := 0.0, speed := 0.0
+) -> AvatarClips.State:
+	var state := _moving(speed)
+	state.drawn_move.y = rise
+	state.floor_gap_m = gap
+	state.jump = phase
+	state.jump_s = seconds
+	state.start_s = 1.17
+	state.land_s = 1.25
+	return state
+
+
+func _jump_plan(state: AvatarClips.State) -> AvatarClips.Plan:
+	return AvatarClips.plan(state, WALK, SPRINT, 0.0, 0.0, AvatarClips.JUMP_CLIPS)
+
+
+## The mode's 1 m jump drawn at 60 Hz: Start as the body leaves the floor, Land as it comes back
+## within LAND_GAP_M, the clip's whole length standing, then Idle; each frame the phase and its
+## seconds go into the next state, as AvatarViews keeps them.
+func test_a_jump_plays_start_then_land_then_the_ground() -> void:
+	var takeoff := sqrt(2.0 * 9.8 * 1.0)
+	var phase := AvatarClips.NO_JUMP
+	var seconds := 0.0
+	var seen: Array[StringName] = []
+	var dt := 1.0 / 60.0
+	for i: int in 200:
+		var t := i * dt
+		var height := maxf(takeoff * t - 4.9 * t * t, 0.0)
+		var rise := takeoff - 9.8 * t if height > 0.0 or i == 0 else 0.0
+		var plan := _jump_plan(_jumping(rise, height, phase, seconds))
+		seconds = seconds + dt if plan.jump == phase else 0.0
+		phase = plan.jump
+		if seen.is_empty() or seen.back() != plan.base:
+			seen.append(plan.base)
+		if plan.jump != AvatarClips.NO_JUMP:
+			assert_str(String(plan.slot)).is_equal(String(plan.jump))
+			assert_float(plan.rate).is_equal(1.0)
+	assert_array(seen).contains_exactly(
+		[AvatarClips.IDLE, AvatarClips.JUMP_START, AvatarClips.JUMP_LAND, AvatarClips.IDLE]
+	)
+
+
+func test_stairs_and_a_step_down_are_no_jump() -> void:
+	# Up stairs at a sprint: rising up to 3 m/s, the feet on the steps.
+	var stairs := _jumping(3.0, 0.05, AvatarClips.NO_JUMP, 0.0, SPRINT)
+	assert_str(String(_jump_plan(stairs).base)).is_equal("Sprint_Fwd")
+	# Rising fast only while the feet stay on the floor (a lift, a ramp's top): no take-off.
+	assert_str(String(_jump_plan(_jumping(5.0, 0.05)).jump)).is_empty()
+	# A step down: falling, a floor within FALL_GAP_M.
+	assert_str(String(_jump_plan(_jumping(-2.0, 0.3)).jump)).is_empty()
+
+
+func test_a_fall_without_a_jump_plays_air_then_land() -> void:
+	assert_str(String(_jump_plan(_jumping(-1.0, INF)).jump)).is_equal("Jump_Air")
+	var air := _jumping(-4.0, 1.0, AvatarClips.JUMP_AIR, 0.4)
+	assert_str(String(_jump_plan(air).jump)).is_equal("Jump_Air")
+	var down := _jumping(-4.0, AvatarClips.LAND_GAP_M, AvatarClips.JUMP_AIR, 0.6)
+	assert_str(String(_jump_plan(down).jump)).is_equal("Jump_Land")
+
+
+func test_a_long_jump_plays_air_once_start_has_played_out() -> void:
+	var rising := _jumping(1.0, 0.9, AvatarClips.JUMP_START, 1.16)
+	assert_str(String(_jump_plan(rising).jump)).is_equal("Jump_Start")
+	rising.jump_s = 1.17
+	assert_str(String(_jump_plan(rising).jump)).is_equal("Jump_Air")
+
+
+## A landing while moving gives way to the move after LAND_MOVING_S; standing, after its clip; a new
+## take-off during it starts the jump again.
+func test_a_landing_ends_sooner_while_moving() -> void:
+	var moving := _jumping(0.0, 0.0, AvatarClips.JUMP_LAND, AvatarClips.LAND_MOVING_S - 0.01, WALK)
+	assert_str(String(_jump_plan(moving).jump)).is_equal("Jump_Land")
+	moving.jump_s = AvatarClips.LAND_MOVING_S
+	var plan := _jump_plan(moving)
+	assert_str(String(plan.jump)).is_empty()
+	assert_str(String(plan.base)).is_equal("Jog_Fwd")
+	var standing := _jumping(0.0, 0.0, AvatarClips.JUMP_LAND, 1.0)
+	assert_str(String(_jump_plan(standing).jump)).is_equal("Jump_Land")
+	standing.jump_s = 1.25
+	assert_str(String(_jump_plan(standing).base)).is_equal("Idle")
+	var again := _jumping(4.0, 0.2, AvatarClips.JUMP_LAND, 0.1)
+	assert_str(String(_jump_plan(again).jump)).is_equal("Jump_Start")
+
+
+## No jump without the clips, crouched, downed or seated; a broken pose (NaN) is no jump either.
+func test_no_jump_phase_without_the_clips_or_out_of_reach() -> void:
+	var rising := _jumping(4.0, 0.5)
+	assert_str(String(_plan(rising).base)).is_equal("Idle")
+	var partial: Array[StringName] = [AvatarClips.JUMP_START, AvatarClips.JUMP_AIR]
+	assert_str(String(AvatarClips.plan(rising, WALK, SPRINT, 0.0, 0.0, partial).jump)).is_empty()
+	rising.crouched = true
+	assert_str(String(_jump_plan(rising).base)).is_equal("Crouch_Idle")
+	rising.crouched = false
+	rising.downed = true
+	assert_str(String(_jump_plan(rising).base)).is_equal(String(AvatarClips.RAGDOLL))
+	rising.downed = false
+	rising.posed = true
+	assert_str(String(_jump_plan(rising).jump)).is_empty()
+	var broken := _jumping(NAN, 0.5)
+	assert_str(String(_jump_plan(broken).jump)).is_empty()
+	assert_str(String(_jump_plan(_jumping(4.0, NAN)).jump)).is_empty()

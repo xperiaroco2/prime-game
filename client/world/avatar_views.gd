@@ -85,6 +85,8 @@ var _drunk: Dictionary[int, float] = {}
 ## Each drawn peer's last AvatarClips plan (#1334): its move family's hysteresis, and WorldSounds
 ## times the footsteps by it (plan_of).
 var _plans: Dictionary[int, AvatarClips.Plan] = {}
+## Each drawn peer's jump phase (AvatarClips.Plan.jump) and the seconds it has played (#1772).
+var _jumps: Dictionary[int, Array] = {}
 ## Item -> the peer the last physics frame drew holding it in the hand.
 var _held: Dictionary[int, int] = {}
 ## One-shots waiting for the interpolation delay: [peer, clip, due in clock microseconds].
@@ -169,6 +171,7 @@ func clear() -> void:
 	_parked.clear()
 	_drawn_pos.clear()
 	_plans.clear()
+	_jumps.clear()
 	_held.clear()
 	_shots.clear()
 	_drawn_at = -1.0
@@ -221,6 +224,7 @@ func _physics_process(delta: float) -> void:
 			_drawn_pos.erase(peer)
 			_drunk.erase(peer)
 			_plans.erase(peer)
+			_jumps.erase(peer)
 	_put_away_ragdolls()
 	_drawn_at = buffer.render_tick(now_usec())
 	for key: Variant in model.avatars:
@@ -336,9 +340,37 @@ func _animate(
 	state.was_walk = last != null and last.slot == AvatarClips.WALK
 	state.drawn_move = move
 	_drawn_pos[body.peer] = pose.position
+	# The jump (#1772): the drawn feet over the floor, the last phase and how long it played.
+	var jump: Array = _jumps.get(body.peer, [AvatarClips.NO_JUMP, 0.0])
+	state.jump = jump[0] as StringName
+	state.jump_s = jump[1] as float
+	state.floor_gap_m = floor_gap(pose.position)
+	var rig := body.character()
+	if rig != null:
+		state.start_s = rig.jump_length(AvatarClips.JUMP_START)
+		state.land_s = rig.jump_length(AvatarClips.JUMP_LAND)
 	var plan := AvatarClips.plan_by(state, rules, body.extra_clips())
 	_plans[body.peer] = plan
+	_jumps[body.peer] = [plan.jump, state.jump_s + delta if plan.jump == state.jump else 0.0]
 	body.apply_plan(plan)
+
+
+## How high feet at `feet` are over the floor under them, metres (#1772): one ray down on the world
+## layer from a step's height above them; INF with no floor within AvatarClips.FALL_GAP_M and a
+## margin below, 0 outside the tree.
+func floor_gap(feet: Vector3) -> float:
+	if not is_inside_tree():
+		return 0.0
+	var below := AvatarClips.FALL_GAP_M + FootstepSurface.ABOVE_M
+	var query := PhysicsRayQueryParameters3D.create(
+		feet + Vector3.UP * FootstepSurface.ABOVE_M,
+		feet + Vector3.DOWN * below,
+		PhysicsLayers.WORLD
+	)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return INF
+	return feet.y - (hit["position"] as Vector3).y
 
 
 ## Queues `peer`'s one-shot `shot` for `item` (two-handed or not) to play after the interpolation

@@ -348,6 +348,43 @@ func test_a_diagonal_clip_the_character_has_becomes_a_point() -> void:
 
 
 ## #1334: Walk and Crouch_Run are slots of their own where the character has them; where it lacks
+## #1772: the jump's clips are slots of their own where the character has them: Jump_Start once from
+## the profile's take-off (its length less that), Jump_Air looping, Jump_Land once; a character
+## without them builds Idle there and names none to the plan.
+func test_the_jump_clips_play_as_slots_start_from_the_takeoff() -> void:
+	var clips := Fixture.eight_way_clips()
+	clips.append_array(AvatarClips.JUMP_CLIPS)
+	var character := CharacterSet.from_scene(Fixture.scene(clips), Fixture.ragdoll())
+	character.profile.jump_takeoff_s = 0.25
+	var rig := CharacterRig.make(character)
+	add_child(rig)
+	auto_free(rig)
+	rig.tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	rig.set_physics_process(false)
+	assert_array(rig.extra_clips()).contains_exactly(AvatarClips.JUMP_CLIPS)
+	assert_float(rig.jump_length(AvatarClips.JUMP_START)).is_equal_approx(0.75, 0.0001)
+	assert_float(rig.jump_length(AvatarClips.JUMP_LAND)).is_equal_approx(1.0, 0.0001)
+	var root := rig.tree.tree_root as AnimationNodeBlendTree
+	var start := root.get_node(AvatarClips.JUMP_START) as AnimationNodeAnimation
+	assert_bool(start.use_custom_timeline).is_true()
+	assert_float(start.start_offset).is_equal_approx(0.25, 0.0001)
+	assert_int(start.loop_mode).is_equal(Animation.LOOP_NONE)
+	var air := root.get_node(AvatarClips.JUMP_AIR) as AnimationNodeAnimation
+	assert_int(air.loop_mode).is_equal(Animation.LOOP_LINEAR)
+	for clip: StringName in AvatarClips.JUMP_CLIPS:
+		rig.apply(_plan(clip))
+		_run(rig, 0.5)
+		assert_str(String(rig.base_slot())).is_equal(String(clip))
+		(
+			assert_float(_angle(rig, &"UpperLeg.L"))
+			. override_failure_message(String(clip))
+			. is_equal_approx(Fixture.base_angle(clip), 0.01)
+		)
+	var without := _rig_of(Fixture.eight_way_clips())
+	assert_array(without.extra_clips()).is_empty()
+	assert_float(without.jump_length(AvatarClips.JUMP_START)).is_equal(0.0)
+
+
 ## them their slots play Jog_Fwd and Crouch_Fwd, and the rig names none to the plan.
 func test_walk_and_crouch_run_play_where_the_character_has_them() -> void:
 	var clips := Fixture.eight_way_clips()
