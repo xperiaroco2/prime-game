@@ -53,8 +53,9 @@ func test_it_stands_idle_and_plays_the_planned_base() -> void:
 
 func test_the_rate_scales_the_base() -> void:
 	var rig := _rig()
-	rig.apply(_plan(AvatarClips.JOG_FWD, 1.7))
-	assert_float(rig.tree.get("parameters/rate/scale") as float).is_equal_approx(1.7, 0.0001)
+	var plan := _plan(AvatarClips.JOG_FWD, 1.7)
+	rig.apply(plan)
+	assert_float(rig.slot_rate(plan.slot)).is_equal_approx(1.7, 0.0001)
 
 
 func test_the_carry_layer_moves_the_upper_body_only() -> void:
@@ -532,15 +533,16 @@ func test_without_the_carry_and_shot_clips_the_base_plays_alone() -> void:
 ## m/s at its own size, 1.88 as drawn at 0.94, not 4.5), within AvatarClips' clamp.
 func test_the_tree_plays_at_the_profile_s_rate() -> void:
 	var rig := _rig()
-	rig.apply(_plan(AvatarClips.JOG_BWD, 1.0))
-	assert_float(rig.tree.get("parameters/rate/scale") as float).is_equal_approx(1.0, 0.0001)
+	var slice_plan := _plan(AvatarClips.JOG_BWD, 1.0)
+	rig.apply(slice_plan)
+	assert_float(rig.slot_rate(slice_plan.slot)).is_equal_approx(1.0, 0.0001)
 	rig.profile = CharacterProfile.alien()
 	var plan := _plan(AvatarClips.JOG_BWD, 1.0)
 	plan.slot = Locomotion.BACK
 	plan.blend = Vector2(0.0, -1.0)
 	rig.apply(plan)
 	var want := 4.5 / (2.0 * CharacterProfile.ALIEN_SCALE)
-	assert_float(rig.tree.get("parameters/rate/scale") as float).is_equal_approx(want, 0.0001)
+	assert_float(rig.slot_rate(Locomotion.BACK)).is_equal_approx(want, 0.0001)
 	plan.rate = 3.0
 	assert_float(rig.rate_of(plan)).is_equal(AvatarClips.MAX_RATE)
 
@@ -574,7 +576,7 @@ func test_a_direction_change_turns_the_blend_never_jumps() -> void:
 	)
 
 
-## A family that faded out takes its next direction at once; a picture stands in it at once.
+## A family that faded out takes its next direction at once.
 func test_a_family_entered_again_after_its_fade_takes_the_direction_at_once() -> void:
 	var rig := _rig()
 	_moving(rig, 90.0)
@@ -602,3 +604,100 @@ func test_the_family_and_stance_switches_fade_longer() -> void:
 	assert_float(idle_to_front).is_equal(CharacterRig.XFADE_S)
 	var crouch_moves := CharacterRig.xfade_between(AvatarClips.CROUCH_IDLE, AvatarClips.CROUCH_FWD)
 	assert_float(crouch_moves).is_equal(CharacterRig.XFADE_S)
+
+
+## #1771: a slot asked for again while the fade away from it runs waits for the fade's end: asked
+## at once, the Transition restarted the fade from that slot's zero, dropping the third of it still
+## showing in one frame (the M8 alien's hips turned 24 degrees in one 120 Hz step).
+func test_a_slot_asked_again_mid_fade_never_drops_what_still_shows() -> void:
+	var rig := _rig()
+	rig.apply(_plan(AvatarClips.STRAFE_LEFT))
+	_run(rig, 0.5)
+	rig.apply(_plan(AvatarClips.IDLE))
+	_run(rig, CharacterRig.XFADE_S * 0.6)
+	var faded := _angle(rig, &"UpperLeg.L")
+	rig.apply(_plan(AvatarClips.STRAFE_LEFT))
+	_run(rig, STEP)
+	var asked := _angle(rig, &"UpperLeg.L")
+	var span := absf(Fixture.base_angle(AvatarClips.STRAFE_LEFT) - Fixture.base_angle(&"Idle"))
+	# One step of a fade at most, never the third left.
+	assert_float(absf(asked - faded)).is_less_equal(span * STEP / CharacterRig.XFADE_S * 1.5)
+	_run(rig, CharacterRig.XFADE_S * 2.0)
+	assert_str(String(rig.base_slot())).is_equal(String(Locomotion.FRONT))
+	var strafe := Fixture.base_angle(AvatarClips.STRAFE_LEFT)
+	assert_float(_angle(rig, &"UpperLeg.L")).is_equal_approx(strafe, 0.01)
+
+
+## #1771: each slot plays at its own rate, so the slot fading out keeps the one it had.
+func test_each_slot_keeps_its_own_rate() -> void:
+	var rig := _rig()
+	var run := _plan(AvatarClips.CROUCH_RUN, 0.9)
+	rig.apply(run)
+	_run(rig, 0.5)
+	var walk := _plan(AvatarClips.SPRINT_FWD, 1.9)
+	rig.apply(walk)
+	assert_float(rig.slot_rate(run.slot)).is_equal_approx(0.9, 0.0001)
+	assert_float(rig.slot_rate(walk.slot)).is_equal_approx(1.9, 0.0001)
+
+
+## #1771: a third slot asked for during the fade to a second waits until that fade is played out,
+## so no step of the three drops a part of the pose: every step moves at most one fade step's worth.
+func test_a_held_slot_waits_for_the_whole_fade() -> void:
+	var rig := _rig()
+	rig.apply(_plan(AvatarClips.STRAFE_LEFT))
+	_run(rig, 0.5)
+	rig.apply(_plan(AvatarClips.IDLE))
+	_run(rig, CharacterRig.XFADE_S * 0.5)
+	rig.apply(_plan(AvatarClips.SPRINT_FWD))
+	var clips: Array[StringName] = [AvatarClips.STRAFE_LEFT, &"Idle", AvatarClips.SPRINT_FWD]
+	var span := 0.0
+	for a: StringName in clips:
+		for b: StringName in clips:
+			span = maxf(span, absf(Fixture.base_angle(a) - Fixture.base_angle(b)))
+	var was := _angle(rig, &"UpperLeg.L")
+	for i: int in roundi(CharacterRig.XFADE_S * 3.0 / STEP):
+		_run(rig, STEP)
+		var now := _angle(rig, &"UpperLeg.L")
+		assert_float(absf(now - was)).override_failure_message("step %d" % i).is_less_equal(
+			span * STEP / CharacterRig.XFADE_S * 1.01 + 0.0001
+		)
+		was = now
+	assert_str(String(rig.base_slot())).is_equal(String(AvatarClips.SPRINT_FWD))
+
+
+## A picture's rig stands in its last plan at once: a held slot and a turning blend are flushed.
+func test_pose_now_stands_in_the_last_plan_at_once() -> void:
+	var rig := _rig()
+	rig.apply(_plan(AvatarClips.STRAFE_LEFT))
+	_run(rig, 0.5)
+	rig.apply(_plan(AvatarClips.IDLE))
+	var plan := _plan(AvatarClips.STRAFE_RIGHT)
+	rig.apply(plan)
+	rig.pose_now()
+	assert_str(String(rig.base_slot())).is_equal(String(Locomotion.FRONT))
+	assert_float(rig.blend_now(Locomotion.FRONT).distance_to(plan.blend)).is_less(0.0001)
+	var right := Fixture.base_angle(AvatarClips.STRAFE_RIGHT)
+	assert_float(_angle(rig, &"UpperLeg.L")).is_equal_approx(right, 0.01)
+
+
+## A held slot is asked for only after the tree has played every step of the running fade: never
+## before its last step, which the old count (by the clock, ahead of the tree) cut short. A step
+## that does not divide the fade (0.02 s into 0.15) shows it beyond float rounding.
+func test_a_held_slot_is_asked_for_after_the_last_fade_step() -> void:
+	var rig := _rig()
+	rig.apply(_plan(AvatarClips.STRAFE_LEFT))
+	_run(rig, 0.5)
+	rig.apply(_plan(AvatarClips.IDLE))
+	rig.apply(_plan(AvatarClips.SPRINT_FWD))
+	var odd := 0.02
+	var fade_steps := ceili(CharacterRig.XFADE_S / odd)
+	for i: int in fade_steps:
+		rig.step(odd)
+		(
+			assert_str(String(rig.base_slot()))
+			. override_failure_message("step %d of %d" % [i + 1, fade_steps])
+			. is_equal("Idle")
+		)
+		rig.tree.advance(odd)
+	rig.step(odd)
+	assert_str(String(rig.base_slot())).is_equal(String(AvatarClips.SPRINT_FWD))
