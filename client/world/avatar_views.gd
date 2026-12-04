@@ -43,8 +43,9 @@ const SEE_THROUGH := 0.5
 const BODY := preload("res://client/player/remote_player_body.tscn")
 ## The floor under a drawn body (#1772, floor_gap_in()): FLOOR_PROBES rays on a ring at this share
 ## of the capsule's radius besides the centre's (the stairs' sweep of #1772's review: every tread
-## from 0.2 m, any angle, a walk to a sprint, leaves at most a riser and 0.01 m under the feet), and
-## the base mode's capsule for a client without rules.
+## from 0.2 m, any angle, a walk to a sprint, leaves at most a riser and 0.01 m under the feet;
+## avatar_views_jump_test climbs two flights with the real controller), and the base mode's capsule
+## for a client without rules.
 const FLOOR_PROBES := 8
 const FLOOR_PROBE_SHARE := 0.875
 const FLOOR_RADIUS_M := 0.4
@@ -307,13 +308,15 @@ static func _apply_see_through(node: Node, amount: float) -> void:
 		_apply_see_through(child, amount)
 
 
-## Whether `pose` jumped from `peer`'s last drawn place faster than anyone moves: a placement (a
-## respawn, a snap), no move.
+## Whether `pose` jumped from `peer`'s last drawn place faster than anyone moves, across or (a
+## teleport straight up or down, #1772's review) vertically: a placement (a respawn, a snap), no
+## move.
 func _is_placement(peer: int, pose: SnapshotBuffer.Pose, delta: float) -> bool:
 	if not _drawn_pos.has(peer) or delta <= 0.0:
 		return false
 	var moved := pose.position - _drawn_pos[peer]
-	return Vector2(moved.x, moved.z).length() > SnapshotBuffer.SNAP_SPEED_MPS * delta
+	var most := SnapshotBuffer.SNAP_SPEED_MPS * delta
+	return Vector2(moved.x, moved.z).length() > most or absf(moved.y) > most
 
 
 ## `peer`'s drawn move to `pose`, `delta` seconds after its last drawn place, in metres a second:
@@ -354,8 +357,11 @@ func _animate(
 	var jump: Array = _jumps.get(body.peer, [AvatarClips.NO_JUMP, 0.0])
 	state.jump = jump[0] as StringName
 	state.jump_s = jump[1] as float
-	state.floor_gap_m = floor_gap(pose.position)
 	var rig := body.character()
+	# The rays only where a phase can follow (#1772's review: they cost).
+	var jumps := rig != null and body.extra_clips().has(AvatarClips.JUMP_START)
+	if jumps and not (state.downed or state.posed or state.crouched):
+		state.floor_gap_m = floor_gap(pose.position)
 	if rig != null:
 		state.start_s = rig.jump_length(AvatarClips.JUMP_START)
 		state.land_s = rig.jump_length(AvatarClips.JUMP_LAND)
@@ -366,7 +372,10 @@ func _animate(
 	# (#1771), and Jump_Start's and Jump_Land's lengths are the clip's, not the plan's.
 	var showing := rig != null and rig.base_slot() == plan.jump
 	var played := state.jump_s + (delta if showing else 0.0)
-	_jumps[body.peer] = [plan.jump, played if plan.jump == state.jump else 0.0]
+	# A crouch in the air (the controller allows one) plays the crouch's clips and keeps the
+	# phase, so standing up again goes on with it and the landing still plays.
+	if not state.crouched:
+		_jumps[body.peer] = [plan.jump, played if plan.jump == state.jump else 0.0]
 
 
 ## How high feet at `feet` are over the floor under the body, metres (#1772); see floor_gap_in(),
@@ -394,8 +403,7 @@ static func floor_gap_in(
 		return least
 	for i: int in FLOOR_PROBES:
 		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / FLOOR_PROBES)
-		var probe := feet + way * radius * FLOOR_PROBE_SHARE
-		least = minf(least, _floor_drop(space, probe, above))
+		least = minf(least, _floor_drop(space, feet + way * radius * FLOOR_PROBE_SHARE, above))
 	return least
 
 

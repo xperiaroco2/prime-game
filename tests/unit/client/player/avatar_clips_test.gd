@@ -432,8 +432,10 @@ func test_stairs_and_a_step_down_are_no_jump() -> void:
 	var plan := AvatarClips.plan(low, WALK, SPRINT, 0.0, 0.0, AvatarClips.JUMP_CLIPS, 0.1)
 	assert_str(String(plan.jump)).is_equal("Jump_Start")
 	assert_str(String(_jump_plan(low).jump)).is_empty()
-	# A step down: falling, a floor within FALL_GAP_M.
+	# A step down, or the fall along stairs going down them (up to 0.56 m over the floor): a floor
+	# within FALL_GAP_M.
 	assert_str(String(_jump_plan(_jumping(-2.0, 0.3)).jump)).is_empty()
+	assert_str(String(_jump_plan(_jumping(-4.0, 0.6)).jump)).is_empty()
 
 
 func test_a_fall_without_a_jump_plays_air_then_land() -> void:
@@ -482,6 +484,13 @@ func test_no_jump_phase_without_the_clips_or_out_of_reach() -> void:
 	rising.downed = false
 	rising.posed = true
 	assert_str(String(_jump_plan(rising).jump)).is_empty()
+	# Without a mode there is no step height to tell a jump from stairs: none.
+	(
+		assert_str(
+			String(AvatarClips.plan_by(_jumping(4.0, 0.5), null, AvatarClips.JUMP_CLIPS).jump)
+		)
+		. is_empty()
+	)
 	var broken := _jumping(NAN, 0.5)
 	assert_str(String(_jump_plan(broken).jump)).is_empty()
 	assert_str(String(_jump_plan(_jumping(4.0, NAN)).jump)).is_empty()

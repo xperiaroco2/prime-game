@@ -122,6 +122,24 @@ func test_a_placement_ends_a_drawn_jump() -> void:
 	assert_str(String(_rig().base_slot())).is_equal(String(AvatarClips.IDLE))
 
 
+## #1772's review: a teleport straight up (a correction, a placement on a higher floor) is a
+## placement too: no move, no jump.
+func test_a_vertical_placement_is_no_jump() -> void:
+	_jumper(0.0)
+	_box(Vector3(0.0, -0.5, 0.0), Vector3(40.0, 1.0, 40.0), PhysicsLayers.WORLD)
+	_box(Vector3(5.0, 1.5, 0.0), Vector3(4.0, 1.0, 4.0), PhysicsLayers.WORLD)
+	await _stand(Vector3(5.0, 0.0, 0.0))
+	var seen: Array[StringName] = [_rig().base_slot()]
+	for tick: int in 20:
+		_arrive(Vector3(5.0, 2.0, 0.0), Vector3.FORWARD)
+		for frame: int in 3:
+			await _frame()
+			var slot := _rig().base_slot()
+			if seen.back() != slot:
+				seen.append(slot)
+	assert_array(seen).contains_exactly([AvatarClips.IDLE])
+
+
 ## The views' character with the jump clips, Jump_Start played from `takeoff_s`.
 func _jumper(takeoff_s: float) -> void:
 	var clips := AvatarClips.all_clips()

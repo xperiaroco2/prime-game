@@ -71,12 +71,14 @@ const NO_JUMP := &""
 ## gap tells a jump from stairs: a step up lifts the body a whole riser in one tick, which the
 ## 20 Hz snapshots draw at 4-6 m/s, but the floor under the feet is then at most the step height
 ## (and the controller's 0.01 clearance) below them. A 1 m jump passes the gap about 0.09 s after it
-## leaves, rising at about 3.6 m/s. A fall without a jump has no floor within FALL_GAP_M (a
-## stair's drop never); a landing comes down within LAND_GAP_M of it (Jump_Air's feet hang 0.11 m
-## under the body: they touch about as the body arrives).
+## leaves, rising at about 3.6 m/s. A fall without a jump has no floor within FALL_GAP_M: walking
+## down stairs the controller leaves the treads and falls along them, up to 0.56 m over the floor
+## under the capsule (avatar_views_jump_test), which is no fall to draw. A landing comes down
+## within LAND_GAP_M of it (Jump_Air's feet hang 0.11 m under the body: they touch about as the
+## body arrives).
 const TAKEOFF_MPS := 1.0
 const STEP_MARGIN_M := 0.05
-const FALL_GAP_M := 0.5
+const FALL_GAP_M := 0.8
 const LAND_GAP_M := 0.15
 ## A landing while moving plays this long before the move's clip takes over (the landing's
 ## absorb, keys 0-6 of the alien's Jump_Land): placeholder, "not a decision".
@@ -290,11 +292,15 @@ static func jump_phase(
 	return JUMP_AIR if rise < 0.0 and gap > FALL_GAP_M else NO_JUMP
 
 
-## plan() with `rules`' speeds and step height (none: zero, as without a mode) for a character
-## with `extras`.
+## plan() with `rules`' speeds and step height (none: zero, as without a mode, and no jump: no step
+## height tells it from stairs) for a character with `extras`.
 static func plan_by(state: State, rules: PlayerRules, extras: Array[StringName] = []) -> Plan:
 	if rules == null:
-		return plan(state, 0.0, 0.0, 0.0, 0.0, extras)
+		var grounded: Array[StringName] = []
+		for clip: StringName in extras:
+			if not JUMP_CLIPS.has(clip):
+				grounded.append(clip)
+		return plan(state, 0.0, 0.0, 0.0, 0.0, grounded)
 	return plan(
 		state,
 		rules.walk_speed_mps,
