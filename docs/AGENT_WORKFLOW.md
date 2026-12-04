@@ -400,6 +400,14 @@ edit <n> --base <its base>`).
   a merge commit pinned to the checked head, and prints the commit. If `main` breaks after a merge: a revert PR
   (`git revert -m 1 <merge>` on a task branch) through the same gate. `merge-check [<pr>...]` lists textual conflicts
   and symbol overlaps between open PRs; `--trial` merges them in a scratch worktree and verifies.
+- **Art PRs: `tools\run.cmd merge <pr> --repo art --base main [--dry-run]`** merges a PR of
+  `xperiaroco2/prime-game-art` the same way (#1775), read from GitHub alone, with a merge commit pinned to the checked
+  head. Its gate: open into `main`, not a draft, the engineer's account; the checks the art repo's active workflows,
+  branch protection and rulesets ask for, read live (it has none today: the verdict says so, and the PR's own
+  `verify` tail is the lane's claim); `mergeable` CONFLICTING; behind `main` only with no overlapping path and
+  MERGEABLE; `.claude/settings*.json`, `.claude/githooks/`, `tools/githooks/` (always his); "Needs the engineer" as
+  above. Log: `tools/out/logs/merge-art-<pr>-output.log`. A stacked art PR merges after its parent, once GitHub
+  retargets it to `main`.
 - **Board:** [Project 1](https://github.com/users/xperiaroco2/projects/1) "prime-game", Backlog → Ready → In
   progress → In review → Done; its built-in workflows set Backlog on add and Done on close or merge. Agents set only
   In progress and In review: `tools\run.cmd board move <issue> in-progress|in-review`.

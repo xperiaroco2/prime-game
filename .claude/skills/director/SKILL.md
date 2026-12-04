@@ -99,7 +99,7 @@ changed or new for him, a short status ending as below; nothing, one line, "Бе
 
 ## Merges
 Only on his word, PR by PR: `tools\run.cmd merge <pr> --base main --dry-run`, then without `--dry-run`, from
-`<main>`. A PR that changes what a player sees or hears merges only after he saw its shots or clip, in a batch at a
+`<main>`; an art PR the same way with `--repo art` (`merge <pr> --repo art --base main`), never by hand. A PR that changes what a player sees or hears merges only after he saw its shots or clip, in a batch at a
 review sit-down. A refusal goes to him as the gate prints it; you never fix a PR. One line per merge with its commit.
 
 ## Every reply ends with
