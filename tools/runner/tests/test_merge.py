@@ -1570,6 +1570,9 @@ class TypedCommandsTest(unittest.TestCase):
         ("PowerShell", f"cd {MAIN.replace('/', chr(92))}; tools\\run.cmd merge 154 --base main"),
         ("PowerShell", r"tools\run.cmd merge 154 --base main --dry-run"),
         ("Bash", "tools/run.sh merge 154 --base main --dry-run"),
+        ("PowerShell", r"tools\run.cmd merge 415 --repo art --base main --dry-run"),
+        ("PowerShell", r"tools\run.cmd merge 415 --repo art --base main"),
+        ("Bash", "tools/run.sh merge 415 --repo art --base main"),
     ]
 
     def test_from_the_main_checkout_and_from_a_worktree(self) -> None:
@@ -1587,7 +1590,11 @@ class TypedCommandsTest(unittest.TestCase):
     def test_a_typed_gh_pr_merge_stays_denied(self) -> None:
         # Only the runner's own subprocess merges through GitHub, after the gate (#300).
         for tool in ("PowerShell", "Bash"):
-            for command in ("gh pr merge 154 --merge --match-head-commit abc", "gh pr merge 154 --admin"):
+            for command in (
+                "gh pr merge 154 --merge --match-head-commit abc",
+                "gh pr merge 154 --admin",
+                "gh pr merge 415 --repo xperiaroco2/prime-game-art --merge",
+            ):
                 for mode in permissions.MODES:  # a deny rule holds in every mode
                     with self.subTest(tool=tool, command=command, mode=mode):
                         verdict = permissions.verdict(

@@ -189,6 +189,7 @@ class PullRequest:
     owner: str = ""
     draft: bool = False
     state: str = "OPEN"
+    repo: str = ""  # "art": a PR of the art repository (merge_art.py), "" the game's
 
     @classmethod
     def of(cls, data: dict[str, Any]) -> PullRequest:
@@ -201,7 +202,7 @@ class PullRequest:
 
     @property
     def label(self) -> str:
-        return f"#{self.number}"
+        return f"{self.repo}#{self.number}"
 
 
 def gh(*args: str) -> Result:
@@ -1566,10 +1567,23 @@ def _confirm(number: int) -> bool:
 
 
 @in_one_run
-def merge(number: int | None, base: str, sync_main: bool = False, dry_run: bool = False) -> int:
-    say(f"merge {'--sync-main' if sync_main else f'#{number}'} --base {base}" + (" --dry-run" if dry_run else ""))
+def merge(number: int | None, base: str, sync_main: bool = False, dry_run: bool = False, repo: str = "game") -> int:
+    say(f"merge {'--sync-main' if sync_main else f'#{number}'}" + (f" --repo {repo}" if repo != "game" else "")
+        + f" --base {base}" + (" --dry-run" if dry_run else ""))  # fmt: skip
     if (number is None) == (not sync_main):
         raise Failure("name one PR (merge 154 --base release/m5) or --sync-main, not both or neither")
+    if repo == "art":
+        if sync_main or base != "main":
+            raise Failure("--repo art merges one PR into the art repo's main only (merge 415 --repo art --base main). "
+                          "Nothing was changed.")  # fmt: skip
+        if not dry_run:
+            refuse_task_checkout()
+        assert number is not None
+        from . import merge_art
+
+        return merge_art.merge_pr(number, dry_run)
+    if repo != "game":
+        raise Failure(f"--repo is game or art, not {repo}. Nothing was changed.")
     refuse_base(base, sync_main)
     if not dry_run:
         refuse_task_checkout()  # a dry run changes nothing but the remote-tracking refs
@@ -1626,13 +1640,24 @@ def merge(number: int | None, base: str, sync_main: bool = False, dry_run: bool 
 
 
 def merge_command(
-    number: int | None, base: str, sync_main: bool = False, dry_run: bool = False, verbose: bool = False
+    number: int | None,
+    base: str,
+    sync_main: bool = False,
+    dry_run: bool = False,
+    verbose: bool = False,
+    repo: str = "game",
 ) -> int:
     """`merge`: merge, quiet unless verbose (#572): without its `ok` progress lines; the `wave:` line always, then the
-    path of the log (merge-<pr>-output.log: managers merging at once each keep their own)."""
-    log_name = f"merge-{number}" if number is not None else "merge-sync"
+    path of the log (merge-<pr>-output.log, an art PR's merge-art-<pr>-output.log: managers merging at once each keep
+    their own)."""
+    log_name = f"merge-{'art-' if repo == 'art' else ''}{number}" if number is not None else "merge-sync"
     return quiet(
-        "merge", lambda: merge(number, base, sync_main, dry_run), verbose, brief=without_ok, keep_end=1, log_name=log_name
+        "merge",
+        lambda: merge(number, base, sync_main, dry_run, repo),
+        verbose,
+        brief=without_ok,
+        keep_end=1,
+        log_name=log_name,
     )
 
 

@@ -441,17 +441,27 @@ def build_parser() -> argparse.ArgumentParser:
         description="The director's merge, on the engineer's word (docs/AGENT_WORKFLOW.md §10). --base release/<x>: the PR merged "
         "through GitHub when CI is green on a head that contains the branch; with --sync-main, origin/main merged "
         "into it and pushed by hash. --base main: the PR merged through GitHub when its gate passes. No local verify: "
-        "CI tests the merged tree (it runs on pushes to release/**).",
+        "CI tests the merged tree (it runs on pushes to release/**). --repo art --base main: a PR of the art repo "
+        "merged through GitHub with a merge commit when its gate passes (its checks as its workflows and branch "
+        "protection require, an up-to-date head or no overlap, no safety file, nothing open under 'Needs the "
+        "engineer'); its log is tools/out/logs/merge-art-<pr>-output.log.",
     )
     p.add_argument("pr", nargs="?", type=int, help="the PR to merge")
     p.add_argument("--base", required=True, help="release/<x>, or main (a PR through the gate, #300)")
     p.add_argument("--sync-main", action="store_true", help="merge origin/main into the base instead of a PR")
+    p.add_argument(
+        "--repo",
+        choices=("game", "art"),
+        default="game",
+        help="art: a PR of xperiaroco2/prime-game-art into its main (--base main) through its gate, read from GitHub "
+        "(default game: this repository)",
+    )
     p.add_argument("--dry-run", action="store_true", help="print the gate's verdict and merge nothing")
     p.add_argument(
         "--verbose",
         action="store_true",
         help="print the progress lines too (default: the gate's notes, refusals and verdict, the wave: line, then the "
-        "log's path: tools/out/logs/merge-<pr>-output.log, all of the output)",
+        "log's path: tools/out/logs/merge-<pr>-output.log, an art PR's merge-art-<pr>-output.log, all of the output)",
     )
     p = sub.add_parser(
         "merge-train",
@@ -1004,7 +1014,12 @@ def main(argv: list[str] | None = None) -> int:
             from . import merge
 
             return merge.merge_command(
-                args.pr, base=args.base, sync_main=args.sync_main, dry_run=args.dry_run, verbose=args.verbose
+                args.pr,
+                base=args.base,
+                sync_main=args.sync_main,
+                dry_run=args.dry_run,
+                verbose=args.verbose,
+                repo=args.repo,
             )
         if args.command == "merge-train":
             from . import train
