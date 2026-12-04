@@ -14,6 +14,8 @@ objects into the game repository. The gate collects every refusal (a dry run pri
   then (named) or the comparison is too large to read, the same rule as the game's gate (#632);
 - the permission and safety files (`.claude/settings*.json`, `.claude/githooks/`, `tools/githooks/`, the art repo's
   hooks): the engineer merges these;
+- a file list GitHub cut short (fewer than its `changedFiles`, or its 3000-file cap); an answer of the wrong shape
+  (files, compare) fails rather than reading as "nothing changed";
 - an item under "Needs the engineer" without "Answered: <GitHub link>" (merge.open_needs, the game's rule).
 PRs stacked on it are notes that never refuse: GitHub retargets them to `main` when the merge deletes the head branch.
 
@@ -38,6 +40,8 @@ API = f"repos/{ART_REPO}"
 BASE = "main"
 # GitHub's compare lists at most 300 files: a full list may be cut, so the overlap check cannot trust it.
 COMPARE_FILES_CAP = 300
+# A PR's file list (`pulls/<n>/files`) stops at 3000 files without saying so.
+PR_FILES_CAP = 3000
 SAFETY_PREFIXES = (".claude/githooks/", "tools/githooks/")
 NO_CHECKS_RE = re.compile(r"(?i)no checks reported")
 
@@ -48,7 +52,8 @@ def gh_json(*args: str) -> Any:
 
 
 def pr_view(number: int) -> tuple[merge.PullRequest, dict[str, Any]]:
-    data = gh_json("pr", "view", str(number), "--repo", ART_REPO, "--json", f"{merge.PR_FIELDS},{merge.GATE_FIELDS}")
+    data = gh_json("pr", "view", str(number), "--repo", ART_REPO, "--json",
+                   f"{merge.PR_FIELDS},{merge.GATE_FIELDS},changedFiles")  # fmt: skip
     return replace(merge.PullRequest.of(data), repo="art"), data
 
 
@@ -100,7 +105,8 @@ def ci_gate(number: int, branch: dict[str, Any]) -> tuple[list[str], str]:
         return [f"could not read its checks: {answer}"], ""
     active, required = required_ci(branch)
     failing = [f"{c.get('name')}: {c.get('state')}" for c in found if c.get("bucket") not in ("pass", "skipping")]
-    passed = {str(c.get("name")) for c in found if c.get("bucket") == "pass"}
+    # A skipped required check counts as passed, as GitHub's branch protection counts it.
+    passed = {str(c.get("name")) for c in found if c.get("bucket") in ("pass", "skipping")}
     missing = [name for name in required if name not in passed]
     reasons = []
     if failing:
@@ -130,27 +136,35 @@ def mergeable_state(number: int, known: str) -> str:
     return state
 
 
-def pr_paths(number: int) -> list[str]:
-    """Every path the PR changes since its fork (a rename: both paths), all pages."""
+def pr_paths(number: int) -> tuple[list[str], int]:
+    """(every path the PR changes since its fork, a rename's both paths; how many files GitHub listed), all pages. An
+    answer that is not a list of pages of files fails: a short list would pass the checks that read it."""
     pages = gh_json("api", f"{API}/pulls/{number}/files?per_page=100", "--paginate", "--slurp")
-    paths: list[str] = []
-    for page in pages if isinstance(pages, list) else []:
-        for f in page if isinstance(page, list) else []:
-            paths += [str(f[k]) for k in ("filename", "previous_filename") if f.get(k)]
-    return list(dict.fromkeys(paths))
+    if not isinstance(pages, list) or not all(isinstance(page, list) for page in pages):
+        raise Failure(f"could not read art#{number}'s files: GitHub's answer is not a list of pages")
+    files = [f for page in pages for f in page if isinstance(f, dict)]
+    paths = [str(f[k]) for f in files for k in ("filename", "previous_filename") if f.get(k)]
+    return list(dict.fromkeys(paths)), len({str(f.get("filename")) for f in files})
 
 
 def compare(base: str, head: str) -> dict[str, Any]:
-    return dict(gh_json("api", f"{API}/compare/{base}...{head}"))
+    """GitHub's compare of base...head; an answer without `behind_by` or a `files` list fails (it would read as up to
+    date, or as nothing changed)."""
+    data = gh_json("api", f"{API}/compare/{base}...{head}")
+    if not (isinstance(data, dict) and isinstance(data.get("behind_by"), int) and isinstance(data.get("files"), list)):
+        raise Failure(
+            f"could not compare {base[:10]}...{head[:10]} in the art repo: GitHub's answer lacks behind_by or files"
+        )
+    return data
 
 
 def place_gate(pr: merge.PullRequest, tip: str, mergeable: str, paths: list[str]) -> tuple[list[str], str]:
     """(refusals, the gate's words) for the head's place against main's tip: up to date, or behind with no overlap
     and MERGEABLE (#632's rule)."""
-    behind = int(compare(tip, pr.oid).get("behind_by") or 0)
+    behind = int(compare(tip, pr.oid)["behind_by"])
     if not behind:
         return [], "an up-to-date head"
-    since = compare(pr.oid, tip).get("files") or []
+    since = compare(pr.oid, tip)["files"]
     head = (
         f"behind {BASE} ({BASE} {tip[:10]} is not in its head, so what CI or verify tested is not the tree that "
         "would land)"
@@ -192,7 +206,11 @@ def gate(pr: merge.PullRequest, view: dict[str, Any]) -> tuple[list[str], list[s
     mergeable = str(view.get("mergeable") or "")
     if mergeable == "CONFLICTING":
         reasons.append(f"GitHub says it is not mergeable (a conflict with {BASE}): rebase it")
-    paths = pr_paths(pr.number)
+    paths, listed = pr_paths(pr.number)
+    changed = int(view.get("changedFiles") or 0)
+    if listed < changed or listed >= PR_FILES_CAP:
+        reasons.append(f"GitHub listed {listed} of its {changed} changed files (it lists at most {PR_FILES_CAP}): the "
+                       "gate cannot check them all; split the PR")  # fmt: skip
     place_reasons, place_words = place_gate(pr, tip, mergeable, paths)
     reasons += place_reasons
     safety = [p for p in paths if p.startswith(SAFETY_PREFIXES) or merge.SAFETY_RE.match(p)]

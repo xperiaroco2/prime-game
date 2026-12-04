@@ -41,6 +41,11 @@ class FakeArtGitHub:
         self.merges: list[tuple[str, ...]] = []
         self.merge_rc = 0
         self.mergeable_answers: list[str] = []  # GitHub's answers to a later `--json mergeable`
+        self.compare_answer: object = None  # replaces GitHub's compare answers when set
+        self.since_answer: object = None
+        self.files_answer: object = None  # replaces the PR's pages of files when set
+        self.changed_files: int | None = None  # GitHub's `changedFiles` (default: the files listed)
+        self.merged_anyway = False  # `pr merge` exits 1 but GitHub merged it
 
     def add(self, number: int, base: str = "main", head: str = "fix/a", **extra: object) -> None:
         self.prs[number] = {
@@ -71,15 +76,19 @@ class FakeArtGitHub:
             return _gh_result({"total_count": len(self.workflows), "workflows": self.workflows})
         if what.startswith("pulls/") and what.endswith("/files?per_page=100"):
             self.assert_art(rest == ("--paginate", "--slurp"), rest)
+            if self.files_answer is not None:
+                return _gh_result(self.files_answer)
             files = self.files[int(what.split("/")[1])]
             return _gh_result([files[:100], files[100:]] if len(files) > 100 else [files])
         if what.startswith("compare/"):
             base, head = what[len("compare/"):].split("...")
-            if (base, head) == (TIP, HEAD):  # the head against main
-                return _gh_result({"status": "diverged" if self.behind_by else "ahead", "behind_by": self.behind_by,
-                                   "ahead_by": 1, "files": self.files[next(iter(self.files))]})  # fmt: skip
+            if (base, head) == (TIP, HEAD):  # the head against main (its files: the gate reads the PR's own)
+                return _gh_result(self.compare_answer or {
+                    "status": "diverged" if self.behind_by else "ahead", "behind_by": self.behind_by, "ahead_by": 1,
+                    "files": [],
+                })  # fmt: skip
             if (base, head) == (HEAD, TIP):  # what main changed since the fork
-                return _gh_result({"behind_by": 1, "files": self.main_files})
+                return _gh_result(self.since_answer or {"behind_by": 1, "files": self.main_files})
         raise AssertionError(f"unexpected gh api {path} {rest}")
 
     def assert_art(self, condition: bool, what: object) -> None:
@@ -95,6 +104,7 @@ class FakeArtGitHub:
             data = dict(self.prs[number])
             if args[-1] == "mergeable" and self.mergeable_answers:
                 data["mergeable"] = self.mergeable_answers.pop(0)
+            data["changedFiles"] = len(self.files[number]) if self.changed_files is None else self.changed_files
             return _gh_result(data)
         if args[:2] == ("pr", "list"):
             return _gh_result([v for v in self.prs.values() if v["state"] == "OPEN"])
@@ -106,8 +116,11 @@ class FakeArtGitHub:
             data = self.prs[number]
             expected = ("pr", "merge", str(number), "--repo", ART, "--merge", "--match-head-commit", data["headRefOid"])
             self.assert_art(args == expected, args)
-            if self.merge_rc:
+            if self.merge_rc and not self.merged_anyway:
                 return _gh_result("GraphQL: Pull Request is not mergeable", self.merge_rc)
+            if self.merge_rc:
+                data.update(state="MERGED", mergeCommit={"oid": MERGED})
+                return _gh_result("HTTP 502: Bad Gateway", self.merge_rc)
             data.update(state="MERGED", mergeCommit={"oid": MERGED})
             return _gh_result("")
         raise AssertionError(f"unexpected gh {args}")
@@ -222,6 +235,8 @@ class ArtGateTest(unittest.TestCase):
         self.gh.protection = {"required_status_checks": {"contexts": ["verify"], "checks": [{"context": "lint"}]}}
         self.gh.checks[415] = green
         self.assert_refused("required check not passed on its head: lint")
+        self.gh.checks[415] = [*green, {"name": "lint", "state": "SKIPPED", "bucket": "skipping"}]
+        self.assertEqual(self.verdict()[0], 0)  # skipped counts as passed, as on GitHub
         self.gh.protection = None
         self.gh.rules = [{"type": "required_status_checks",
                           "parameters": {"required_status_checks": [{"context": "verify"}, {"context": "nightly"}]}}]  # fmt: skip
@@ -251,6 +266,43 @@ class ArtGateTest(unittest.TestCase):
     def test_every_page_of_the_prs_files_counts(self) -> None:
         self.gh.files[415] = [{"filename": f"assets/{i}.glb"} for i in range(100)] + [{"filename": ".claude/settings.json"}]
         self.assert_refused("permission and safety files (.claude/settings.json)")
+
+    def test_a_short_or_odd_list_of_files_refuses(self) -> None:
+        self.gh.changed_files = 2  # GitHub listed one of its two files
+        self.assert_refused("GitHub listed 1 of its 2 changed files (it lists at most 3000): the gate cannot check")
+        self.gh.changed_files = None
+        self.gh.files[415] = [{"filename": f"assets/{i}.glb"} for i in range(merge_art.PR_FILES_CAP)]
+        self.assert_refused("GitHub listed 3000 of its 3000 changed files")
+        self.gh.files[415] = [{"filename": "assets/a.glb"}]
+        for answer in ({"message": "Not Found"}, [{"filename": "assets/a.glb"}]):
+            with self.subTest(answer=answer):
+                self.gh.files_answer = answer
+                with self.assertRaises(Failure) as caught:
+                    merge.merge(415, base="main", repo="art")
+                self.assertIn("could not read art#415's files", str(caught.exception))
+        self.assertEqual(self.gh.merges, [])
+
+    def test_an_odd_compare_answer_refuses(self) -> None:
+        for name, setting, answer in (
+            ("no behind_by", "compare_answer", {"status": "ahead", "files": []}),
+            ("no files on a head behind main", "since_answer", {"behind_by": 1}),
+        ):
+            with self.subTest(name):
+                self.gh.behind_by = 1
+                setattr(self.gh, setting, answer)
+                with self.assertRaises(Failure) as caught:
+                    merge.merge(415, base="main", repo="art")
+                self.assertIn("lacks behind_by or files", str(caught.exception))
+                setattr(self.gh, setting, None)
+        self.assertEqual(self.gh.merges, [])
+
+    def test_merged_although_gh_pr_merge_failed(self) -> None:
+        self.gh.merge_rc, self.gh.merged_anyway = 1, True
+        rc, text = self.verdict(dry_run=False)
+        self.assertEqual(rc, 0, text)
+        self.assertIn("gh pr merge exited 1, but GitHub shows art#415 merged", text)
+        self.assertTrue(self.printed[-1].startswith(f"wave: merged art#415 (feat/body-b-m8) into the art repo's main as "
+                                                    f"{MERGED[:12]}"), self.printed[-1])  # fmt: skip
 
     def test_stacked_prs_are_notes(self) -> None:
         self.gh.add(425, base="feat/body-b-m8", head="fix/b")
