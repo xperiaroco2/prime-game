@@ -65,6 +65,27 @@ static func blend_position(heading: float) -> Vector2:
 	return Vector2(-sin(heading), cos(heading))
 
 
+## The heading of the blend position `at` (blend_position()'s inverse), radians, -PI..PI.
+static func heading_at(at: Vector2) -> float:
+	return atan2(-at.x, at.y)
+
+
+## `from` turned toward `to` by at most `max_turn` radians, both blend positions of `family`
+## (#1771): the heading moves, the length stays 1, so a direction change sweeps through the points
+## between and never cuts across the space. It turns about the family's middle, never through its
+## far side: the front family's left-right swing goes through ahead, the back family's through
+## straight back. A zero `to` (standing) leaves `from`.
+static func turn_blend(family: StringName, from: Vector2, to: Vector2, max_turn: float) -> Vector2:
+	if to == Vector2.ZERO:
+		return from
+	var middle := PI if family == BACK else 0.0
+	var off_to := wrapf(heading_at(to) - middle, -PI, PI)
+	if from == Vector2.ZERO:
+		return blend_position(middle + off_to)
+	var off := wrapf(heading_at(from) - middle, -PI, PI)
+	return blend_position(middle + move_toward(off, off_to, max_turn))
+
+
 ## Whether a move at `heading` plays the back family, given whether the last one did.
 static func family_of(heading: float, was_back: bool) -> StringName:
 	var off := rad_to_deg(absf(wrapf(heading, -PI, PI)))

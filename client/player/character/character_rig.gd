@@ -3,7 +3,7 @@ extends Node3D
 ## One avatar's character (#522, ARCHITECTURE §4.7.53): an instance of a CharacterSet's scene,
 ## turned to face -Z (the art faces +Z), playing AvatarClips' plan on an AnimationTree:
 ##
-##   base (a Transition of SLOTS, cross-faded) -> rate (TimeScale) -> carry (Blend2 with
+##   base (a Transition of SLOTS, each through its own TimeScale, cross-faded) -> carry (Blend2 with
 ##   Carry_Upper, filtered to the profile's carry root and every bone below it) -> shot (a OneShot
 ##   of the pick-up or put-down clip) -> output; the carry and the shot only with their clips
 ##   (#1693)
@@ -15,9 +15,16 @@ extends Node3D
 ## clip the character has, at the plan's direction, its clips kept in step
 ## (SYNC_MODE_CYCLIC_MUTABLE: the art MVP set's clips differ in length); a family with fewer than
 ## three such points plays its main clip (Jog_Fwd, Jog_Bwd) alone. The two families are never
-## blended into each other: the Transition cross-fades between them as between any two slots. A rig
-## made `with_look` also has a HeadLook on its skeleton (when it has the Neck and Head bones),
-## turned by set_look().
+## blended into each other: the Transition cross-fades between them as between any two slots, for
+## FAMILY_XFADE_S (between standing and crouching too: those poses differ most). A family's blend
+## position does not jump to the plan's direction: step() turns it there at BLEND_TURN_DPS through
+## the points between (Locomotion.turn_blend; #1771: set at once, a strafe changing side spun the
+## hips half round in one frame); a family that has faded out takes the new direction at once. A
+## slot asked for while a cross-fade runs waits for its end (a new request restarts the fade from
+## the new slot's zero, dropping the rest of the old one at once), and each slot plays at its own
+## rate, so a clip fading out keeps the rate it had (one shared rate sped up a crouch run fading
+## into a walk twofold, #1771). A rig made `with_look` also has a HeadLook on its skeleton (when it
+## has the Neck and Head bones), turned by set_look().
 ##
 ## The tree runs in the physics callback (PHYSICS); the skeleton applies the pose in its deferred
 ## update, so a socket (and an item view on it) may show the previous step's bone pose: a one-step
@@ -30,6 +37,13 @@ extends Node3D
 ## The base clips' cross-fade, the carry layer's fade and the one-shot's fades, in seconds:
 ## placeholders, "not a decision".
 const XFADE_S := 0.15
+## The cross-fade between the front and back families and between a standing and a crouching slot,
+## seconds (#1771): their poses differ most (a strafe's hips turned 60 degrees one way, a back
+## diagonal's the other), so XFADE_S turned the hips 50 degrees a frame.
+const FAMILY_XFADE_S := 0.3
+## How fast a family's blend position turns toward the plan's direction, degrees a second (#1771):
+## a strafe's left-right swing (180 degrees through ahead) takes a quarter second.
+const BLEND_TURN_DPS := 720.0
 ## The Transition's inputs, in order.
 const SLOTS: Array[StringName] = [
 	AvatarClips.IDLE,
@@ -63,6 +77,17 @@ var profile: CharacterProfile
 
 var _base: StringName = AvatarClips.IDLE
 var _slot: StringName = AvatarClips.IDLE
+## Per family slot: the blend position the plan asks for and the one playing (#1771).
+var _blend_want: Dictionary[StringName, Vector2] = {}
+var _blend_now: Dictionary[StringName, Vector2] = {}
+## Per slot: the clock when it was last left; the clock counts step()'s seconds.
+var _left_at: Dictionary[StringName, float] = {}
+var _clock := 0.0
+## The slot the plan asks for while a cross-fade runs (empty: none), and the seconds of that fade
+## the tree has still to play: counted down by step() for the advance that follows it, so a held
+## request never cuts the fade's last step.
+var _pending: StringName = &""
+var _fade_left := 0.0
 ## The slots built as blend spaces.
 var _spaces: Array[StringName] = []
 var _look: HeadLook
@@ -124,15 +149,41 @@ func apply(plan: AvatarClips.Plan) -> void:
 		return
 	if plan.base != _base and player.has_animation(plan.base):
 		_base = plan.base
-	if plan.slot != _slot and SLOTS.has(plan.slot):
-		_slot = plan.slot
-		tree.set("parameters/base/transition_request", String(plan.slot))
+	if SLOTS.has(plan.slot):
+		_pending = plan.slot if plan.slot != _slot else &""
+		_switch_when_faded()
 	if _spaces.has(plan.slot):
-		tree.set("parameters/%s/blend_position" % plan.slot, plan.blend)
+		_blend_want[plan.slot] = plan.blend
+		if not _blend_now.has(plan.slot):
+			_set_blend(plan.slot, Locomotion.turn_blend(plan.slot, Vector2.ZERO, plan.blend, 0.0))
 	if _drunk_walk and plan.slot == AvatarClips.WALK:
 		tree.set("parameters/%s/blend_position" % AvatarClips.WALK, plan.drunk)
-	tree.set("parameters/rate/scale", rate_of(plan))
+	if SLOTS.has(plan.slot):
+		tree.set("parameters/%s_rate/scale" % plan.slot, rate_of(plan))
 	_carry_target = 1.0 if plan.carry and _has_carry else 0.0
+
+
+## The cross-fade from slot `from` to slot `to`, seconds: FAMILY_XFADE_S between the two families
+## and between standing and crouching, else XFADE_S.
+static func xfade_between(from: StringName, to: StringName) -> float:
+	var families: Array[StringName] = [Locomotion.FRONT, Locomotion.BACK]
+	if families.has(from) and families.has(to):
+		return FAMILY_XFADE_S
+	var crouched: Array[StringName] = [
+		AvatarClips.CROUCH_IDLE, AvatarClips.CROUCH_FWD, AvatarClips.CROUCH_RUN
+	]
+	return FAMILY_XFADE_S if crouched.has(from) != crouched.has(to) else XFADE_S
+
+
+## The rate slot `slot` plays at (the last plan's for it).
+func slot_rate(slot: StringName) -> float:
+	return tree.get("parameters/%s_rate/scale" % slot) as float
+
+
+## The blend position family slot `slot` plays now (the plan's, once turned there); zero before
+## its first plan.
+func blend_now(slot: StringName) -> Vector2:
+	return _blend_now.get(slot, Vector2.ZERO)
 
 
 ## The tree's rate for `plan` on this character: AvatarClips' rate times the profile's
@@ -273,16 +324,27 @@ func carry_bones() -> PackedStringArray:
 
 ## Advances the carry fade and the tree by `delta` (the physics step; tests call it by hand).
 func step(delta: float) -> void:
+	_clock += delta
+	_switch_when_faded()
+	var turn := deg_to_rad(BLEND_TURN_DPS) * delta
+	for slot: StringName in _blend_want:
+		var now: Vector2 = _blend_now.get(slot, Vector2.ZERO)
+		_set_blend(slot, Locomotion.turn_blend(slot, now, _blend_want[slot], turn))
 	var fade := delta / CARRY_FADE_S
 	_carry = move_toward(_carry, _carry_target, fade)
 	if _has_carry:
 		tree.set("parameters/carry/blend_amount", _carry)
+	_fade_left -= delta
 
 
 ## Stands the rig in the plan applied this instant, `seconds` into its clips with every fade done:
 ## the tree evaluated, the skeleton and the sockets updated now. For a rig drawn before its first
 ## physics step (a picture's puppet, #787), which the tree would leave in the arms-out rest.
-func pose_now(seconds := XFADE_S) -> void:
+func pose_now(seconds := FAMILY_XFADE_S) -> void:
+	_fade_left = 0.0
+	_switch_when_faded()
+	for slot: StringName in _blend_want:
+		_set_blend(slot, _blend_want[slot])
 	_carry = _carry_target
 	if _has_carry:
 		tree.set("parameters/carry/blend_amount", _carry)
@@ -297,6 +359,28 @@ func _physics_process(delta: float) -> void:
 	step(delta)
 
 
+## Asks the Transition for the pending slot once no cross-fade runs.
+func _switch_when_faded() -> void:
+	if _pending == &"" or _fade_left > 0.0:
+		return
+	var fade := xfade_between(_slot, _pending)
+	var base := (tree.tree_root as AnimationNodeBlendTree).get_node(&"base")
+	(base as AnimationNodeTransition).xfade_time = fade
+	_left_at[_slot] = _clock
+	# A family still fading out shows its blend: it turns on from there; one gone takes the new.
+	if _clock - (_left_at.get(_pending, -INF) as float) >= FAMILY_XFADE_S:
+		_blend_now.erase(_pending)
+	_slot = _pending
+	_pending = &""
+	_fade_left = fade
+	tree.set("parameters/base/transition_request", String(_slot))
+
+
+func _set_blend(slot: StringName, at: Vector2) -> void:
+	_blend_now[slot] = at
+	tree.set("parameters/%s/blend_position" % slot, at)
+
+
 func _build_tree() -> void:
 	var blend := AnimationNodeBlendTree.new()
 	var base := AnimationNodeTransition.new()
@@ -305,14 +389,15 @@ func _build_tree() -> void:
 	for i: int in SLOTS.size():
 		base.set_input_name(i, String(SLOTS[i]))
 		blend.add_node(SLOTS[i], _slot_node(SLOTS[i]))
+		var rate := StringName("%s_rate" % SLOTS[i])
+		blend.add_node(rate, AnimationNodeTimeScale.new())
+		blend.connect_node(rate, 0, SLOTS[i])
 	blend.add_node(&"base", base)
 	for i: int in SLOTS.size():
-		blend.connect_node(&"base", i, SLOTS[i])
-	blend.add_node(&"rate", AnimationNodeTimeScale.new())
-	blend.connect_node(&"rate", 0, &"base")
+		blend.connect_node(&"base", i, StringName("%s_rate" % SLOTS[i]))
 	# The carry layer and the one-shot only where the character has their clips (#1693: the alien
 	# has neither): without them the base plays alone, as with a clip missing before.
-	var last := &"rate"
+	var last := &"base"
 	if _has_carry:
 		var carry_clip := AnimationNodeAnimation.new()
 		carry_clip.animation = AvatarClips.CARRY_UPPER
