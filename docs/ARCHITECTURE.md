@@ -5316,7 +5316,8 @@ the lobby's spawn, not an Esc menu page (the Esc menu has no Lobby entry, §4.7.
   `ConsoleScreen` stand-in hidden) over the greybox box collider (1.2 x 1.6 x 0.3 m), with a `Screen` Marker3D in
   `match_console_screen` (the screen's centre, facing +Z) at the art screen's face (z 0.162). It stands in `lobby.tscn`
   4.5 m in front of the spawn row's first markers, facing them (the first players, the host and the player alone in the
-  own ship, start there); every spawn keeps 4 m clear (`lobby_view_test.gd`).
+  own ship, start there); every spawn keeps 4 m clear (`lobby_view_test.gd`; not of the invisible `ShipBlock`,
+  whose stern stands 2 m before the middle spawns, #1751).
 - **The screen** (`ConsoleScreen`, `client/ui/console_screen.gd`): `Console` (ToyPanelDialog, 960 x 540) > `V` >
   `Top` (`Title` ToyTitleMachine `console.title`; the host's `HostNote` `esc.lobby.you_host`, 420 px; others'
   `HostOnly`: the lock and `esc.lobby.host_only` with the host's name, 378 px), `Rows` (ToyColumnFour: a 72 px
@@ -9355,7 +9356,8 @@ levels/
                                    the `Tap` marker (`spawn_tap`: the bar's tap, beside the Bar box),
                                    the `PinballSpot` marker (`spawn_pinball`: the machine, in front of
                                    the Pinball box, a top-level node),
-                                   the `Booth` marker (`spawn_booth`: in front of the PhotoBooth box, which M8 hides, §9.5.29)
+                                   the `Booth` marker (`spawn_booth`: in front of the PhotoBooth box, which M8 hides, §9.5.29),
+                                   `ShipBlock` (the docked ship's outline, #1751; tests/fixtures/lobby_ship_block.gd)
   lobby/lobby_hall.tscn, lobby_hall.gd   the art lobby hall's level set (§11.1): hall, docked ship, Earth,
                                    lights, spawn markers; its script frees the ship's forest and suns on _ready
   lobby/lobby_render.gd            the lobby's `ShipOccluder`: the art's shadow atlas and occlusion culling on the
@@ -9487,6 +9489,20 @@ levels/
     `lobby_hall.gd`, so a node the script frees must hold no layer-1 body: the hall takes the ship's clearing ground
     (an endless WorldBoundary at y 0) off layer 1, else the host has a floor past the window and every floor check
     passes on it alone.
+  - **The docked ship's outline** (#1751, the engineer's (a)): the ship's skin has no colliders and it hovers on its
+    legs, its wing edges 1.2 to 2.7 m up, so the walkable hall ends at its outline: `ShipBlock`, a layer-1 body in the
+    ship's frame, holds three convex prisms (`Nose`, `Wing`, `Stern`, cut where the outline turns concave) from the
+    floor to 2.8 m (a standing capsule and a jump; a put-down from the 1.6 m eye stops at its side), each the hull of
+    the plan of the ship's shown meshes (rays down), written by `tests/fixtures/lobby_ship_block.gd` (run it after a
+    new ship package or a moved ship). The stern stops 0.1 m short of the middle bell's tip: the bots' lobby walks
+    end at (0, 1). Being layer 1, it also muffles voices and hides name plates across the ship. Test:
+    `lobby_ship_block_test.gd` (from the spawns a stepping, jumping and crouching capsule reaches no floor inside the
+    outline; the block's edges within 0.3 m of it; the floor it takes lies by the ship, every spawn and station
+    reached still). The outline is the ship's art, kept as data out of Git LFS: the fixture also writes
+    `tests/fixtures/lobby_ship_plan.json` (rows every 5 cm of z, samples every 2.5 cm of x, the lowest face's height
+    to 0.5 m), which the checks read everywhere, CI too; with the art here (the nightly `lfs` job pulls
+    `assets/environment/ship/`) a check measures the art again and fails where a sample's value is the plan's
+    neither there nor at a neighbouring sample, or the ship reaches the plan's bounds.
   - PlacePlayers sets positions only, so a player in the lobby (before a round, and after End -> Lobby) looks along
     the yaw it had: the lobby as the client loads it is lit (an environment with ambient light, and a light), and the
     test holds the view from each spawn open (no collider within 4 m in any heading, a test bound, not a layout rule
