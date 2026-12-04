@@ -420,11 +420,11 @@ func test_the_families_cross_fade_never_blend() -> void:
 	plan.base = AvatarClips.JOG_BWD
 	plan.blend = Vector2(0.0, -1.0)
 	rig.apply(plan)
-	_run(rig, CharacterRig.XFADE_S * 0.5)
+	_run(rig, CharacterRig.FAMILY_XFADE_S * 0.5)
 	var mid := _angle(rig, &"UpperLeg.L")
 	assert_float(mid).is_greater(Fixture.base_angle(AvatarClips.JOG_FWD) + 0.01)
 	assert_float(mid).is_less(Fixture.base_angle(AvatarClips.JOG_BWD) - 0.01)
-	_run(rig, CharacterRig.XFADE_S)
+	_run(rig, CharacterRig.FAMILY_XFADE_S)
 	var back := Fixture.base_angle(AvatarClips.JOG_BWD)
 	assert_float(_angle(rig, &"UpperLeg.L")).is_equal_approx(back, 0.01)
 
@@ -543,3 +543,62 @@ func test_the_tree_plays_at_the_profile_s_rate() -> void:
 	assert_float(rig.tree.get("parameters/rate/scale") as float).is_equal_approx(want, 0.0001)
 	plan.rate = 3.0
 	assert_float(rig.rate_of(plan)).is_equal(AvatarClips.MAX_RATE)
+
+
+## #1771: a strafe changing side turns the blend through ahead, never at once: at most 15 degrees
+## a 60 Hz step (set at once, the M8 alien's hips spun 120 degrees in one frame), so the half turn
+## takes a visible time, and it ends on the new side's clip.
+func test_a_direction_change_turns_the_blend_never_jumps() -> void:
+	var rig := _rig()
+	_moving(rig, 90.0)
+	var plan := AvatarClips.Plan.new()
+	plan.slot = Locomotion.FRONT
+	plan.base = AvatarClips.STRAFE_RIGHT
+	plan.blend = Locomotion.blend_position(deg_to_rad(-90.0))
+	rig.apply(plan)
+	var was := Locomotion.heading_at(rig.blend_now(Locomotion.FRONT))
+	assert_float(rad_to_deg(was)).is_equal_approx(90.0, 0.01)
+	var most := deg_to_rad(15.0)
+	var frames := 0
+	while rig.blend_now(Locomotion.FRONT).distance_to(plan.blend) > 0.0001 and frames < 600:
+		_run(rig, STEP)
+		var now := Locomotion.heading_at(rig.blend_now(Locomotion.FRONT))
+		assert_float(absf(now - was)).is_less_equal(most + 0.0001)
+		assert_float(rig.blend_now(Locomotion.FRONT).y).is_greater_equal(-0.0001)
+		was = now
+		frames += 1
+	assert_float(frames * STEP).is_greater_equal(0.15)
+	assert_float(frames * STEP).is_less_equal(0.4)
+	assert_float(_angle(rig, &"UpperLeg.L")).is_equal_approx(
+		Fixture.base_angle(AvatarClips.STRAFE_RIGHT), 0.01
+	)
+
+
+## A family that faded out takes its next direction at once; a picture stands in it at once.
+func test_a_family_entered_again_after_its_fade_takes_the_direction_at_once() -> void:
+	var rig := _rig()
+	_moving(rig, 90.0)
+	var idle := AvatarClips.Plan.new()
+	rig.apply(idle)
+	_run(rig, CharacterRig.FAMILY_XFADE_S + STEP)
+	var plan := AvatarClips.Plan.new()
+	plan.slot = Locomotion.FRONT
+	plan.base = AvatarClips.STRAFE_RIGHT
+	plan.blend = Locomotion.blend_position(deg_to_rad(-90.0))
+	rig.apply(plan)
+	assert_float(rig.blend_now(Locomotion.FRONT).distance_to(plan.blend)).is_less(0.0001)
+
+
+func test_the_family_and_stance_switches_fade_longer() -> void:
+	var front := Locomotion.FRONT
+	var back := Locomotion.BACK
+	assert_float(CharacterRig.xfade_between(front, back)).is_equal(CharacterRig.FAMILY_XFADE_S)
+	assert_float(CharacterRig.xfade_between(back, front)).is_equal(CharacterRig.FAMILY_XFADE_S)
+	var crouch_to_walk := CharacterRig.xfade_between(AvatarClips.CROUCH_RUN, AvatarClips.WALK)
+	assert_float(crouch_to_walk).is_equal(CharacterRig.FAMILY_XFADE_S)
+	var idle_to_crouch := CharacterRig.xfade_between(AvatarClips.IDLE, AvatarClips.CROUCH_IDLE)
+	assert_float(idle_to_crouch).is_equal(CharacterRig.FAMILY_XFADE_S)
+	var idle_to_front := CharacterRig.xfade_between(AvatarClips.IDLE, front)
+	assert_float(idle_to_front).is_equal(CharacterRig.XFADE_S)
+	var crouch_moves := CharacterRig.xfade_between(AvatarClips.CROUCH_IDLE, AvatarClips.CROUCH_FWD)
+	assert_float(crouch_moves).is_equal(CharacterRig.XFADE_S)

@@ -127,3 +127,40 @@ func test_the_contacts_are_the_tables_times_over_the_rate() -> void:
 	# An idle has none.
 	assert_int(Locomotion.contacts(&"Idle").size()).is_equal(0)
 	assert_float(Locomotion.cycle_s(&"Idle")).is_equal(0.0)
+
+
+## #1771: a family's blend position turns toward a new direction by the heading, its length 1.
+func test_a_blend_turns_by_the_heading_at_most_the_turn_given() -> void:
+	var left := Locomotion.blend_position(_deg(90.0))
+	var right := Locomotion.blend_position(_deg(-90.0))
+	var step := Locomotion.turn_blend(Locomotion.FRONT, left, right, _deg(30.0))
+	assert_float(rad_to_deg(Locomotion.heading_at(step))).is_equal_approx(60.0, 0.001)
+	assert_float(step.length()).is_equal_approx(1.0, 0.0001)
+	# Within reach: exactly there.
+	var there := Locomotion.turn_blend(Locomotion.FRONT, step, right, _deg(200.0))
+	assert_float(there.distance_to(right)).is_less(0.0001)
+
+
+func test_the_front_family_swings_through_ahead_the_back_through_behind() -> void:
+	var at := Locomotion.blend_position(_deg(90.0))
+	var right := Locomotion.blend_position(_deg(-90.0))
+	for i: int in 18:
+		at = Locomotion.turn_blend(Locomotion.FRONT, at, right, _deg(10.0))
+		assert_float(at.y).is_greater_equal(-0.0001)
+	assert_float(at.distance_to(right)).is_less(0.0001)
+	at = Locomotion.blend_position(_deg(135.0))
+	var back_right := Locomotion.blend_position(_deg(-135.0))
+	var steps := 0
+	while at.distance_to(back_right) > 0.0001 and steps < 100:
+		at = Locomotion.turn_blend(Locomotion.BACK, at, back_right, _deg(10.0))
+		assert_float(at.y).is_less_equal(0.0001)
+		steps += 1
+	# 90 degrees through straight back, not 270 through ahead.
+	assert_int(steps).is_equal(9)
+
+
+func test_standing_leaves_the_blend_and_a_first_blend_goes_straight_there() -> void:
+	var left := Locomotion.blend_position(_deg(90.0))
+	assert_vector(Locomotion.turn_blend(Locomotion.FRONT, left, Vector2.ZERO, 1.0)).is_equal(left)
+	var first := Locomotion.turn_blend(Locomotion.FRONT, Vector2.ZERO, left, 0.0)
+	assert_float(first.distance_to(left)).is_less(0.0001)

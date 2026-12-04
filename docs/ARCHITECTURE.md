@@ -4764,8 +4764,11 @@ The art character on the avatars, its clips from a pure mapping, and the knocked
   points never), never judged from the GLB's bytes: CI's empty LFS stand-in and a missing file give null silently, so
   no test needs LFS content.
 - `client/player/character/CharacterRig`: one avatar's instance of the set, turned to face -Z, on an `AnimationTree` in
-  the physics step (a Transition of slots cross-faded: a clip, or a move family as an `AnimationNodeBlendSpace2D` of its
-  points whose clip the character has, at the plan's `blend`, its clips kept in step; a family with fewer than three
+  the physics step (a Transition of slots cross-faded, 0.15 s, 0.3 s between the two families and between standing
+  and crouching, whose poses differ most: a clip, or a move family as an `AnimationNodeBlendSpace2D` of its
+  points whose clip the character has, its clips kept in step, at a blend position turned toward the plan's `blend`
+  at 720°/s by its heading, through the family's middle (a strafe's side change sweeps through ahead; set at once, it
+  spun the hips half round in one frame, #1771), a family that has faded out taking it at once; a family with fewer than three
   such points, slice_m1's back, plays its main clip alone; then a time scale, the carry layer filtered to the
   profile's carry root and every bone below it, a one-shot; both only with their clips), with no root motion (the
   clips are in place; the body's code moves the body, the collision capsule is unchanged) and no physical bones while
