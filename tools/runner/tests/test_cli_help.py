@@ -71,6 +71,8 @@ OLD_ROWS = {
         "--sync-main",
         "--dry-run",
         "§10",
+        "--repo art --base main: a PR of the art repo merged through GitHub with a merge commit",
+        "merge-art-<pr>-output.log",
     ],
     "merge-check": [
         "open PRs onto their base and pairwise",
