@@ -1,8 +1,9 @@
 # A lessons loop: record each mistake caught late, fix it mechanically, review the week
 
-- **Status:** Accepted (the engineer, 2026-12-04, in the director's chat: "Я думаю що ми маємо зробити може якийсь
-  feedback loop який буде оцінювати останні прийняті рішення і як вони вплинули на результат. Я маю на увазі що ми
-  маємо виключати в майбутньому схожі сценарії, вчитись на помилках"; to the director's design below: "Так, супер")
+- **Status:** Accepted (the engineer, 2026-12-04, in the director's chat, recorded on
+  [#1777](https://github.com/xperiaroco2/prime-game/issues/1777#issuecomment-7421202813): "a feedback loop that
+  evaluates the latest decisions and how they affected the result [...] exclude similar scenarios in future and learn
+  from mistakes"; to the director's design below: "Yes, great")
 - **Date:** 2026-12-04
 - **Deciders:** the engineer
 
@@ -19,7 +20,8 @@ script stepped the rig twice, which made #1773's smooth turn look like a snap.
 
 ## Decision
 1. **Record.** A lesson is a GitHub issue from `.github/ISSUE_TEMPLATE/lesson.md`, label `lesson`, opened on any of
-   three triggers: the engineer corrects or rejects something; a defect is found in a piece after it was called done
+   three triggers, always in this repo (an art-repo fix closes it with `Closes xperiaroco2/prime-game#<n>`): the
+   engineer corrects or rejects something; a defect is found in a piece after it was called done
    (an escaped defect); a check raised a false alarm. It says the decision and who made it, the outcome, why our
    checks missed it, what would catch it next time, and a class a repeat would share. Moving state stays on GitHub:
    no Markdown log.
@@ -29,10 +31,13 @@ script stepped the rig twice, which made #1773's smooth turn look like a snap.
 3. **Weekly review.** The night audit's `lessons` lens (Sunday) looks back 7 days: the decisions taken (the director's
    "choices taken by recommendation" on #507, recommendation lines in merged PRs), their outcomes (fix PRs, reverts,
    his corrections, reopened issues), new lesson candidates through the skeptic, and repeats. A class of mistake that
-   comes back after its lesson closed means the fix failed: it is filed again with the label `repeat`, fixed before
-   new work. The summary goes on "Night jobs" (§15).
+   comes back after its lesson closed means the fix failed: it is filed again with the label `repeat` and goes first
+   at the next sit-down. The summary goes on "Night jobs" (§15).
 4. **Hooks where the triggers happen:** the director records a lesson when he corrects or rejects; `finish-task`
-   records one when a card fixes a piece an earlier card called done, or its own check raised a false alarm.
+   records one when a card finds or fixes a defect in a piece an earlier card called done, or a check raised a false
+   alarm.
+5. **Lessons become work through him.** A lesson is not a card: the director puts each new lesson on his list as a
+   proposed card with its check as the recommendation; a `repeat` goes first at the next sit-down.
 
 ## Alternatives
 - **Bring back the interventions log.** Rejected: a Markdown list is moving state in the repo, it grew into rules

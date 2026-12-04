@@ -216,7 +216,7 @@ taste.
 - **One "For you" list** of his questions, each concrete (what to look at or decide, options, a recommendation, the
   link), read through its whole history first. An answer with two readings is read back before it is relayed; the
   card session records it ("Answered: <link>"). When he corrects or rejects a result, the director records a lesson
-  (§7.4).
+  (§7.4). It opens every picture and sheet a note sends before forwarding it (lesson #1778).
 - **Every reply** ends with "Працює зараз:" (each session, what it does, a link) and "Чекає на вас:" (numbered,
   concrete), or "Зараз нічого не працює" and what restarts it. Every status comes from a page or note it has just
   read; what it has not checked it calls unknown.
@@ -248,16 +248,20 @@ A mistake caught late is recorded once, fixed so a check catches the next one, a
 - **Record** a lesson on any of three triggers: the engineer corrects or rejects something (the director records
   it); a defect is found in a piece after it was called done, an escaped defect (the card session that finds or fixes
   it records it, `finish-task`); a check raised a false alarm (the session it misled). A lesson is an issue from the
-  `lesson` template, labels `lesson` and the area of the fix: the trigger, a class a repeat would share, the decision
-  and who made it, the outcome, why our checks missed it, what catches it next time. Search first
-  (`gh issue list --label lesson --state all --search "<words>"`): one lesson per mistake.
+  `lesson` template in this repo, always (an art-repo fix too), labels `lesson` and the area of the fix
+  (`area:tooling` for a tool, gate or art check): the trigger, a class a repeat would share, the decision and who
+  made it, the outcome (his words quoted and translated), why our checks missed it, what catches it next time.
+  Search first (`gh issue list --label lesson --state all --search "<words>"`): one lesson per mistake.
 - **Fix it mechanically first:** a test, a gate, an art part-check, a probe of a tool against the game. A prose rule
   only when nothing mechanical works, in the narrowest instruction file (`log-intervention`). The lesson closes with
-  the PR that adds the check (`Closes #<lesson>`); one already fixed is closed with that PR's link.
+  the PR that adds the check (`Closes #<lesson>`; from the art repo `Closes xperiaroco2/prime-game#<lesson>`); one
+  already fixed is closed with that PR's link.
+- **Into work:** a lesson is not a card. The director puts each new lesson on the engineer's list as a proposed card,
+  its check as the recommendation; a repeat goes first at the next sit-down.
 - **Weekly review:** the night audit's `lessons` lens on Sunday (§15) traces the week's outcomes (fix PRs, reverts,
   his corrections, reopened issues) back to the decisions behind them, files new lessons through the skeptic, and
-  files a **repeat** (labels `lesson` and `repeat`) when a closed lesson's class comes back: its check failed, so it
-  is fixed before new work. Open lessons older than 14 days go in its summary.
+  files a **repeat** (labels `lesson` and `repeat`) when a closed lesson's class comes back: its check failed. Open
+  lessons older than 14 days go in its summary.
 
 ## 8. Permissions, guards and hooks
 
@@ -431,10 +435,11 @@ edit <n> --base <its base>`).
 - **Board:** [Project 1](https://github.com/users/xperiaroco2/projects/1) "prime-game", Backlog → Ready → In
   progress → In review → Done; its built-in workflows set Backlog on add and Done on close or merge. Agents set only
   In progress and In review: `tools\run.cmd board move <issue> in-progress|in-review`.
-- **Issue templates:** `card`, `mechanic`, `bug`, `lesson` (§7.4) in `.github/ISSUE_TEMPLATE/`, plus `.github/pull_request_template.md`.
-  Agents build bodies from them and pass `--label` explicitly.
+- **Issue templates:** `card`, `mechanic`, `bug`, `lesson` (§7.4) in `.github/ISSUE_TEMPLATE/`, plus
+  `.github/pull_request_template.md`. Agents build bodies from them and pass `--label` explicitly.
 - **Labels:** one area label per folder (`area:core`, `area:server`, `area:net`, `area:client`, `area:voice`,
-  `area:content`, `area:level`, `area:tooling`), plus `blocked`, `bug`, `lesson` and `repeat` (§7.4). Releases are GitHub milestones.
+  `area:content`, `area:level`, `area:tooling`), plus `blocked`, `bug`, `lesson` and `repeat` (§7.4). Releases are
+  GitHub milestones.
 - **ADRs:** `docs/decisions/YYYY-MM-DD-<slug>.md` (dates, never sequence numbers): status, date, deciders, context,
   decision, alternatives, consequences. Kept only while the decision is live; a superseded one is deleted (git keeps
   it) and its successor says so.

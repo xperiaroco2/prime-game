@@ -7,7 +7,7 @@ labels: lesson
 
 ## Trigger
 <!-- One: the engineer corrected or rejected something / a defect was found after a piece was called done (escaped) /
-     a check raised a false alarm. The date, and his words quoted when he found it. -->
+     a check raised a false alarm. The date, and his words quoted and translated when he found it. -->
 
 ## Class
 <!-- One short phrase a repeat would share, e.g. "evidence forwarded unseen", "animation interpolation",
