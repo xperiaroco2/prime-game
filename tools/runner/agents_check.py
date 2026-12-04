@@ -2,8 +2,8 @@
 
 Claude Code writes each subagent's transcript to
 ~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl, with agent-<id>.meta.json next to it. The meta file
-holds `agentType` and, when the caller asked for one, `model`; every assistant line of the transcript holds the model
-that actually answered. The expected family is the caller's `model`, else the `model:` of the project agent in
+holds `agentType` and `model`: the caller's request, or since 2.1.330 the model Claude Code resolved for a launch that
+named none (see `modelNotNamed` below); every assistant line of the transcript holds the model that actually answered. The expected family is the caller's `model`, else the `model:` of the project agent in
 .claude/agents/<agentType>.md; a subagent with neither inherits the session's model and is only listed, unless a
 model in neither availableModels list served it (a failure, as below). Families, not exact IDs, are compared.
 
@@ -41,8 +41,9 @@ The other known one (#1783) is the top-level `modelNotNamed`. Since 2.1.330 a la
 `model` the model Claude Code resolved for it (the agent file's, else the session's), as a full ID: 2.1.330 with no
 flag, 2.1.331 on (seen through 2.1.334) with `modelNotNamed: true` beside it. A launch that names one records the
 caller's word (`model: "haiku"`) and no flag. So `modelNotNamed: true` means `model` is no request: the agent is
-judged by its agent file, or inherits, as a default launch with no `model` was before. `false` changes nothing; any
-other value fails as an unread key. 2.1.330's flagless resolved `model` still reads as a request: it is the agent
+judged by its agent file, or inherits, as a default launch with no `model` was before; and for an agent file the
+resolved model must be of its family too (on the engineer's PC, 2026-12-05, it always was), else Claude Code recorded
+one model and served another, a silent pass. `false` changes nothing; any other value fails. 2.1.330's flagless resolved `model` still reads as a request: it is the agent
 file's model, or the session's for an agent with none, so the verdict is the same but for an inherited one, which is
 judged instead of listed.
 
@@ -67,8 +68,9 @@ FAMILY_RE = re.compile(r"^claude-([a-z]+)-")
 FAMILIES = ("opus", "sonnet", "haiku", "fable")
 # A meta key that may hold a requested model under a name this module does not read (`model` is read).
 MODEL_KEY_RE = re.compile(r"model", re.IGNORECASE)
-# Top-level meta keys that name a model yet no request: the model Claude Code picked the effort level for (#1613), and
-# the flag that `model` holds the resolved model, not the caller's (#1783; read in requested_model).
+# Top-level keys MODEL_KEY_RE matches that hold no request or are read elsewhere: the model Claude Code picked the
+# effort level for (#1613), and the flag that `model` holds the resolved model, not the caller's (#1783; read in
+# requested_model).
 NOT_NAMED_KEY = "modelNotNamed"
 NOT_REQUEST_KEYS = frozenset({"pickedEffortModel", NOT_NAMED_KEY})
 
@@ -82,8 +84,9 @@ class Transcript:
     served: set[str]
     run: str | None = None  # the workflow run's folder (wf_*), None for a hand-run subagent
     label: str = ""  # a workflow agent's label (the meta file's description)
-    # Meta keys (dotted paths) that may name a model but `model` and NOT_REQUEST_KEYS, and a non-boolean modelNotNamed.
-    unread_keys: tuple[str, ...] = ()
+    unread_keys: tuple[str, ...] = ()  # meta keys (dotted paths) but `model` and NOT_REQUEST_KEYS that may name a model
+    resolved: str | None = None  # the model Claude Code resolved, when modelNotNamed says `model` holds it (#1783)
+    flag_error: str = ""  # why modelNotNamed could not be read: a value that is not a boolean
 
 
 def config_dir() -> Path:
@@ -146,15 +149,14 @@ def model_keys(value: object, prefix: str = "") -> list[str]:
     return found
 
 
-def requested_model(meta: dict) -> tuple[str | None, tuple[str, ...]]:
-    """(the caller's requested model or None, the meta keys this module cannot read): `model`, unless
-    `modelNotNamed: true` says Claude Code resolved it (#1783)."""
-    unread = model_keys(meta)
+def requested_model(meta: dict) -> tuple[str | None, str | None, str]:
+    """(the caller's request, the model Claude Code resolved, why the flag could not be read) from `model` and
+    `modelNotNamed` (#1783): with the flag true `model` is the resolved model, else the request."""
     not_named = meta.get(NOT_NAMED_KEY, False)
-    if not isinstance(not_named, bool):
-        unread.append(NOT_NAMED_KEY)  # an unknown shape of a known key: fail as unread, never guess
-    requested = None if not_named is True else meta.get("model")
-    return (str(requested) if requested else None), tuple(sorted(unread))
+    model = str(meta["model"]) if meta.get("model") else None
+    if not isinstance(not_named, bool):  # an unknown shape of a known key: fail, never guess
+        return model, None, f"its meta file holds {NOT_NAMED_KEY}: {not_named!r}, not a boolean"
+    return (None, model, "") if not_named else (model, None, "")
 
 
 def read(folder: Path, session: str | None) -> list[Transcript]:
@@ -171,7 +173,7 @@ def read(folder: Path, session: str | None) -> list[Transcript]:
         parts = path.relative_to(folder).parts  # (session, "subagents", [ "workflows", run, ] file)
         workflow = len(parts) == 5
         meta = metrics.read_meta(path)
-        requested, unread = requested_model(meta)
+        requested, resolved, flag_error = requested_model(meta)
         found.append(
             Transcript(
                 session=parts[0],
@@ -181,7 +183,9 @@ def read(folder: Path, session: str | None) -> list[Transcript]:
                 served=served_models(path),
                 run=parts[3] if workflow else None,
                 label=str(meta.get("description", "")) if workflow else "",
-                unread_keys=unread,
+                unread_keys=tuple(sorted(model_keys(meta))),
+                resolved=resolved,
+                flag_error=flag_error,
             )
         )
     return found
@@ -226,6 +230,8 @@ def judge(t: Transcript, agents: dict[str, str], allowed: list[str], user: Seque
         allowed, user = list(user), ()
     families = {family(m) for m in t.served} - {None}
     served = ", ".join(sorted(t.served)) or "nothing"
+    if t.flag_error:  # first: a flag of another shape is the cause, any key below it a symptom
+        return "FAIL", f"{t.flag_error}: teach tools/runner/agents_check.py that value"
     if t.unread_keys:
         return "FAIL", (
             f"its meta file holds {', '.join(t.unread_keys)}, which may name a requested model under a key "
@@ -250,6 +256,8 @@ def judge(t: Transcript, agents: dict[str, str], allowed: list[str], user: Seque
     want = family(expected)
     if want is None:
         return "FAIL", f"{source} model {expected!r} is not a known family"
+    if t.resolved and family(t.resolved) != want:
+        return "FAIL", f"{NOT_NAMED_KEY}: Claude Code resolved {t.resolved}, {source} says {expected}; served {served}"
     # By family, so a full ID such as claude-sonnet-5-5 counts as the allowed alias sonnet. With no list at all
     # nothing is guarded (#1615): the requested model must be what served it, as for a listed one.
     if allowed and want not in {family(a) for a in allowed}:

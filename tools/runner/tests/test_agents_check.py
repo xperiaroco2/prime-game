@@ -243,20 +243,31 @@ class WorkflowReadTest(unittest.TestCase):
         transcript(hand, "n2", {"agentType": "test-runner", "model": "haiku", **meta}, "claude-haiku-5-5")
         # No agent file: the resolved model is the session's, so it inherits and is listed, not judged as a request.
         transcript(hand, "n3", {"agentType": "general-purpose", "model": "claude-opus-5-5", **default}, "claude-opus-5-5")
-        # The agent file's sonnet must serve, whatever model the flagged `model` names.
+        # The agent file's sonnet must serve; and Claude Code must have resolved its family (n5: it recorded opus).
         sonnet = {"agentType": "godot-api-checker", "model": "claude-sonnet-5-5", **default}
         transcript(hand, "n4", sonnet, "claude-opus-5-5")
         transcript(hand, "n5", {**sonnet, "model": "claude-opus-5-5"}, "claude-sonnet-5-5")
         # `false` changes nothing: `model` is the request.
         flag_off = {"agentType": "code-reviewer", "model": "sonnet", **meta, "modelNotNamed": False}
         transcript(hand, "n6", flag_off, "claude-sonnet-5-5")
+        # 2.1.330 wrote the resolved model with no flag: read as a request, so an inherited one is judged, not listed.
+        flagless = {"agentType": "general-purpose", "model": "claude-opus-5-5", **meta, "launchedWithDefaults": True}
+        transcript(hand, "n7", flagless, "claude-opus-5-5")
         found = {x.agent_id: x for x in agents_check.read(self.folder, "s5")}
-        self.assertEqual([x.unread_keys for x in found.values()], [()] * 6)
-        requested = {k: x.requested for k, x in found.items()}
-        self.assertEqual(requested, {"n1": None, "n2": "haiku", "n3": None, "n4": None, "n5": None, "n6": "sonnet"})
+        self.assertEqual([(x.unread_keys, x.flag_error) for x in found.values()], [((), "")] * 7)
+        requested = {k: (x.requested, x.resolved) for k, x in found.items()}
+        self.assertEqual(requested, {
+            "n1": (None, "claude-haiku-5-5"), "n2": ("haiku", None), "n3": (None, "claude-opus-5-5"),
+            "n4": (None, "claude-sonnet-5-5"), "n5": (None, "claude-opus-5-5"), "n6": ("sonnet", None),
+            "n7": ("claude-opus-5-5", None),
+        })  # fmt: skip
         verdicts = {k: agents_check.judge(x, AGENTS, ALLOWED)[0] for k, x in found.items()}
-        self.assertEqual(verdicts, {"n1": "ok", "n2": "ok", "n3": "skip", "n4": "FAIL", "n5": "ok", "n6": "ok"})
+        self.assertEqual(
+            verdicts, {"n1": "ok", "n2": "ok", "n3": "skip", "n4": "FAIL", "n5": "FAIL", "n6": "ok", "n7": "ok"}
+        )
         self.assertIn(".claude/agents/test-runner.md", agents_check.judge(found["n1"], AGENTS, ALLOWED)[1])
+        why = agents_check.judge(found["n5"], AGENTS, ALLOWED)[1]
+        self.assertIn("resolved claude-opus-5-5, .claude/agents/godot-api-checker.md says sonnet", why)
 
     def test_model_not_named_of_another_shape_fails(self) -> None:
         run = self.folder / "s1" / "subagents" / "workflows" / "wf_0407695f-d88"
@@ -266,10 +277,10 @@ class WorkflowReadTest(unittest.TestCase):
                 meta["modelNotNamed"] = value
                 transcript(run, f"x{index}", meta, "claude-opus-5-5")
                 found = next(x for x in agents_check.read(self.folder, "s1") if x.agent_id == f"x{index}")
-                self.assertIn("modelNotNamed", found.unread_keys)
+                self.assertEqual(found.requested, "claude-opus-5-5")  # not guessed away
                 verdict, why = agents_check.judge(found, AGENTS, ALLOWED)
                 self.assertEqual(verdict, "FAIL")
-                self.assertIn("modelNotNamed", why)
+                self.assertIn(f"modelNotNamed: {value!r}, not a boolean", why)
 
     def test_model_not_named_is_known_only_at_the_top_level(self) -> None:
         run = self.folder / "s1" / "subagents" / "workflows" / "wf_0407695f-d88"
