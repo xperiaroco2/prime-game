@@ -25,6 +25,10 @@ var sockets: Dictionary
 ## Each move clip's ground speed at rate 1 in m/s, where it differs from AvatarClips' (the art
 ## package's measured rows); a clip left out moves at AvatarClips' speed.
 var clip_mps: Dictionary[StringName, float] = {}
+## Where Jump_Start's feet leave the floor, seconds into the clip (#1772): the rig plays it from
+## there, as a client sees a jump only once the body has left the floor. 0 plays it whole:
+## slice_m1's is unmeasured (it is kept for its files and the tests' fixture, no player wears it).
+var jump_takeoff_s := 0.0
 ## The factor the GLB is imported at (its `.import` nodes/root_scale, applied to the meshes, the
 ## skeleton and the clips) and the ragdoll data is scaled by: the art's sizes to the game's eye.
 var scale := 1.0
@@ -88,6 +92,9 @@ static func alien() -> CharacterProfile:
 	out.ragdoll = "res://assets/characters/alien_chameleon/alien_chameleon.ragdoll.json"
 	out.look = "res://assets/characters/alien_chameleon/look/alien_chameleon_look.json"
 	out.scale = ALIEN_SCALE
+	# Jump_Start's key 4 of 24 a second: the hips reach standing height, the feet leave the floor
+	# (art#422's measure of the package's keys; keys 0-3 are the push from the crouch).
+	out.jump_takeoff_s = 4.0 / 24.0
 	out.carry_root = &"Chest"
 	out.sockets = {
 		&"Hand": [&"RightHand", Vector3(-0.0262, 0.1645, 0.0123) * ALIEN_SCALE, false],

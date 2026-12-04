@@ -4741,7 +4741,21 @@ The art character on the avatars, its clips from a pure mapping, and the knocked
   `Pickup_Package` and `Putdown_Package` for a two-handed item, `Pickup_One` and `Putdown_One` for another. The flinch
   (`FLINCH`) is a one-shot on the body `HitLanded` names, queued as they are (after the delay, never the own body); its
   name is provisional (the art makes and names it) and it is in `OPTIONAL_SHOTS`, not the asset contract: a character
-  without it plays nothing. Not mapped (they stay in the GLB): jump, turn, raise, talk, push and knife clips. A plan
+  without it plays nothing. The jump (#1772) is read from the drawn vertical move and the drawn feet's height over the
+  highest floor under the capsule (`AvatarViews.floor_gap_in`: rays down on the world and movers layers, the centre's
+  and, off the floor, eight on a ring at 7/8 of the capsule's radius), never a claimed velocity, in phases
+  (`jump_phase()`, after the ragdoll, the seated pose and the crouch; only where the character has all three clips and
+  the client has the mode's rules): rising with the feet higher over that floor than the mode's step height and 0.05 m
+  plays `Jump_Start` (a step up lifts the body a riser in one tick, drawn at 4-6 m/s, but leaves at most a riser under
+  the feet: the ring stands over the tread the capsule's edge stepped onto; `avatar_views_jump_test` climbs stairs and
+  hops onto a box with the real controller; a jump while walking up stairs rises about as fast as the stairs under it
+  and draws as the climb); its clip played out, or a fall with no floor within 0.8 m (walking down stairs the controller
+  falls along them up to 0.56 m over them, a sprint flies higher and draws as the fall it is), `Jump_Air` (looping);
+  coming down within 0.15 m of the floor `Jump_Land`, its whole clip standing, 0.3 s moving, then the ground clips. The
+  phase and its seconds go into the next state (`AvatarViews` keeps them per peer, the seconds counting only while the
+  rig shows the phase; a crouch in the air keeps them; a placement, across or straight up, drops them); no footstep
+  falls taking off or in the air (`FootstepCadence`). Not mapped (they stay in the GLB): turn, raise, talk, push and
+  knife clips. A plan
   also names the rig's `slot` (the clip, or the move's family `Front` or `Back`) and its `blend` (the move's unit
   direction in the body's frame, x right, y ahead); `base` is the art MVP set's clip nearest the move, or one of
   `EXTRA_CLIPS` the character has (the label tests and footsteps read). `back` feeds the next state's `was_back`, the
@@ -4772,7 +4786,10 @@ The art character on the avatars, its clips from a pure mapping, and the knocked
   showed of the old slot in one frame; a family's blend position turns toward the plan's `blend` at 720°/s by its
   heading, through the family's middle (a strafe's side change sweeps through ahead; set at once, it spun the hips
   half round in one frame), a family that has faded out taking it at once. Then the carry layer filtered to the
-  profile's carry root and every bone below it, a one-shot; both only with their clips), with no root motion (the
+  profile's carry root and every bone below it, a one-shot; both only with their clips). The jump's clips are slots
+  where the character has them (#1772; an Idle stands in otherwise): `Jump_Start` once from the profile's
+  `jump_takeoff_s` (a client sees the jump only once the body has left the floor; the alien's key 4 of 24 a second),
+  `Jump_Air` looping, `Jump_Land` once, each restarting when switched to. All with no root motion (the
   clips are in place; the body's code moves the body, the collision capsule is unchanged) and no physical bones while
   living. Sockets (`BoneAttachment3D`s on the profile's bones: the alien's `RightHand`, `Hips`, `UpperChest`;
   slice_m1's `Wrist.R`, `Hips`, `Chest`) hold the hand, belt and carry points, each a point in its bone's own frame

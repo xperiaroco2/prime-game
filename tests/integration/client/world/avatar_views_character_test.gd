@@ -57,6 +57,110 @@ func test_the_character_draws_the_body_in_the_capsule_s_place() -> void:
 	assert_object(body.mouth_point()).is_not_null()
 
 
+## #1772: a remote jump over a floor plays Jump_Start as the drawn body leaves it, Jump_Air once
+## Start has played (its clip from the take-off, 0.5 s here), Jump_Land as it comes back, then the
+## ground clip; drawn from the snapshots' positions and rays to the floor, the movers' too.
+func test_a_drawn_jump_plays_start_air_then_land() -> void:
+	_jumper(0.5)
+	_box(Vector3(0.0, -0.5, 0.0), Vector3(40.0, 1.0, 40.0), PhysicsLayers.WORLD)
+	await _stand(Vector3.ZERO)
+	var seen: Array[StringName] = [_rig().base_slot()]
+	# The mode's 1 m jump: 4.43 m/s up, 9.8 m/s/s down, a snapshot a tick; then two seconds standing.
+	for tick: int in 60:
+		var t := (tick + 1) * TICK_USEC / 1000000.0
+		_arrive(Vector3(0.0, maxf(4.43 * t - 4.9 * t * t, 0.0), 0.0), Vector3.FORWARD)
+		for frame: int in 3:
+			await _frame()
+			var slot := _rig().base_slot()
+			if seen.back() != slot:
+				seen.append(slot)
+	(
+		assert_array(seen)
+		. contains_exactly(
+			[
+				AvatarClips.IDLE,
+				AvatarClips.JUMP_START,
+				AvatarClips.JUMP_AIR,
+				AvatarClips.JUMP_LAND,
+				AvatarClips.IDLE,
+			]
+		)
+	)
+	assert_float(_views.floor_gap(Vector3(0.0, 0.3, 0.0))).is_equal_approx(0.3, 0.001)
+	assert_float(_views.floor_gap(Vector3(0.0, 2.0, 0.0))).is_equal(INF)
+	# A mover (the car's lift) is a floor; the highest floor under the capsule counts.
+	_box(Vector3(10.0, 0.5, 0.0), Vector3(2.0, 1.0, 2.0), PhysicsLayers.MOVERS)
+	await _frame()
+	assert_float(_views.floor_gap(Vector3(10.0, 1.2, 0.0))).is_equal_approx(0.2, 0.001)
+	assert_float(_views.floor_gap(Vector3(11.3, 1.2, 0.0))).is_equal_approx(0.2, 0.001)
+
+
+## #1772's review: a body placed (a respawn, a snap) mid-jump lands nowhere: no Jump_Land at the new
+## spot, the ground clip at once.
+func test_a_placement_ends_a_drawn_jump() -> void:
+	_jumper(0.0)
+	_box(Vector3(0.0, -0.5, 0.0), Vector3(40.0, 1.0, 40.0), PhysicsLayers.WORLD)
+	await _stand(Vector3.ZERO)
+	var seen: Array[StringName] = [_rig().base_slot()]
+	# Rising (the peak at 0.45 s) until the drawn body, the interpolation delay behind, takes off.
+	for tick: int in 9:
+		var t := (tick + 1) * TICK_USEC / 1000000.0
+		_arrive(Vector3(0.0, 4.43 * t - 4.9 * t * t, 0.0), Vector3.FORWARD)
+		for frame: int in 3:
+			await _frame()
+		if _rig().base_slot() == AvatarClips.JUMP_START:
+			break
+	assert_str(String(_rig().base_slot())).is_equal(String(AvatarClips.JUMP_START))
+	for tick: int in 20:
+		_arrive(Vector3(15.0, 0.0, 0.0), Vector3.FORWARD)
+		for frame: int in 3:
+			await _frame()
+			var slot := _rig().base_slot()
+			if seen.back() != slot:
+				seen.append(slot)
+	assert_array(seen).not_contains([AvatarClips.JUMP_LAND])
+	assert_str(String(_rig().base_slot())).is_equal(String(AvatarClips.IDLE))
+
+
+## #1772's review: a teleport straight up (a correction, a placement on a higher floor) is a
+## placement too: no move, no jump.
+func test_a_vertical_placement_is_no_jump() -> void:
+	_jumper(0.0)
+	_box(Vector3(0.0, -0.5, 0.0), Vector3(40.0, 1.0, 40.0), PhysicsLayers.WORLD)
+	_box(Vector3(5.0, 1.5, 0.0), Vector3(4.0, 1.0, 4.0), PhysicsLayers.WORLD)
+	await _stand(Vector3(5.0, 0.0, 0.0))
+	var seen: Array[StringName] = [_rig().base_slot()]
+	for tick: int in 20:
+		_arrive(Vector3(5.0, 2.0, 0.0), Vector3.FORWARD)
+		for frame: int in 3:
+			await _frame()
+			var slot := _rig().base_slot()
+			if seen.back() != slot:
+				seen.append(slot)
+	assert_array(seen).contains_exactly([AvatarClips.IDLE])
+
+
+## The views' character with the jump clips, Jump_Start played from `takeoff_s`.
+func _jumper(takeoff_s: float) -> void:
+	var clips := AvatarClips.all_clips()
+	clips.append_array(AvatarClips.JUMP_CLIPS)
+	_views.character = CharacterSet.from_scene(Fixture.scene(clips), Fixture.ragdoll())
+	_views.character.profile.jump_takeoff_s = takeoff_s
+
+
+## A static box of `size` at `center` on `layer`, freed with the test.
+func _box(center: Vector3, size: Vector3, layer: int) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = layer
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	(shape.shape as BoxShape3D).size = size
+	body.add_child(shape)
+	body.position = center
+	add_child(body)
+	auto_free(body)
+
+
 func test_watched_or_downed_hides_the_character() -> void:
 	await _stand(Vector3.ZERO)
 	var body := _views.body_of(PEER)

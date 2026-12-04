@@ -25,7 +25,9 @@ extends RefCounted
 ## starts at 0 when the plan's slot changes (the rig's Transition starts the new input) and on a
 ## placement; a step falls anyway once no contact was crossed for STEP_BACKSTOP of the played clips'
 ## longest gap. A plan whose clip has no contacts, or no cycle, falls back to the speed's interval.
-## Both modes keep step_speed_mps, quiet_of() and silent_of() on the measured speed.
+## Both modes keep step_speed_mps, quiet_of() and silent_of() on the measured speed. A plan taking
+## off or in the air (AvatarClips' JUMP_START or JUMP_AIR, #1772) steps nowhere: the cadence starts
+## again, so the first step after the landing falls half a step in.
 
 ## Below this horizontal speed a player stands. A placeholder, "not a decision".
 const MIN_SPEED_MPS := 0.5
@@ -124,7 +126,9 @@ func advance(
 	if delta <= 0.0:
 		return false
 	var horizontal := Vector2(moved.x, moved.z).length()
-	if horizontal > SnapshotBuffer.SNAP_SPEED_MPS * delta:
+	# Taking off or in the air (#1772): no step, and the cadence starts again on the landing.
+	var aloft := plan != null and (plan.jump in [AvatarClips.JUMP_START, AvatarClips.JUMP_AIR])
+	if aloft or horizontal > SnapshotBuffer.SNAP_SPEED_MPS * delta:
 		reset()
 		return false
 	if plan != null and plan.slot != _slot:

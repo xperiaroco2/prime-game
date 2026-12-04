@@ -5,6 +5,8 @@ extends GdUnitTestSuite
 
 const WALK := 4.5
 const SPRINT := 7.0
+## The mode's step height (the base mode's PlayerRules.step_height_m).
+const STEP_M := 0.3
 const CONTRACT := "res://tools/assets/asset_contract.json"
 
 
@@ -361,3 +363,134 @@ func test_a_walk_leans_into_the_drunk_walk_by_the_drunk_strength() -> void:
 	assert_float(AvatarClips.plan(walking, WALK, SPRINT, 0.0, 0.0, extras).drunk).is_equal(1.0)
 	walking.drunk = NAN
 	assert_float(AvatarClips.plan(walking, WALK, SPRINT, 0.0, 0.0, extras).drunk).is_equal(0.0)
+
+
+## #1772: a state rising `rise` m/s with the feet `gap` m over the floor, moving `speed` across,
+## after `phase` played `seconds`, on a character whose Jump_Start plays 1.17 s and Jump_Land
+## 1.25 s.
+func _jumping(
+	rise: float, gap: float, phase := AvatarClips.NO_JUMP, seconds := 0.0, speed := 0.0
+) -> AvatarClips.State:
+	var state := _moving(speed)
+	state.drawn_move.y = rise
+	state.floor_gap_m = gap
+	state.jump = phase
+	state.jump_s = seconds
+	state.start_s = 1.17
+	state.land_s = 1.25
+	return state
+
+
+func _jump_plan(state: AvatarClips.State) -> AvatarClips.Plan:
+	return AvatarClips.plan(state, WALK, SPRINT, 0.0, 0.0, AvatarClips.JUMP_CLIPS, STEP_M)
+
+
+## The mode's 1 m jump in 20 Hz snapshots drawn at 60 Hz: Start as the body leaves the floor, Land
+## as it comes back within LAND_GAP_M, the clip's whole length standing, then Idle; each frame the
+## phase and its seconds go into the next state, as AvatarViews keeps them.
+func test_a_jump_plays_start_then_land_then_the_ground() -> void:
+	var takeoff := sqrt(2.0 * 9.8 * 1.0)
+	var phase := AvatarClips.NO_JUMP
+	var seconds := 0.0
+	var seen: Array[StringName] = []
+	var dt := 1.0 / 60.0
+	var last := 0.0
+	for i: int in 200:
+		# Between the ticks at t0 and t0 + 0.05 s, as SnapshotBuffer interpolates.
+		var t0 := floorf(i / 3.0) * 0.05
+		var f := (i % 3) / 3.0
+		var at0 := maxf(takeoff * t0 - 4.9 * t0 * t0, 0.0)
+		var t1 := t0 + 0.05
+		var height := lerpf(at0, maxf(takeoff * t1 - 4.9 * t1 * t1, 0.0), f)
+		var rise := (height - last) / dt
+		last = height
+		var plan := _jump_plan(_jumping(rise, height, phase, seconds))
+		seconds = seconds + dt if plan.jump == phase else 0.0
+		phase = plan.jump
+		if seen.is_empty() or seen.back() != plan.base:
+			seen.append(plan.base)
+		if plan.jump != AvatarClips.NO_JUMP:
+			assert_str(String(plan.slot)).is_equal(String(plan.jump))
+			assert_float(plan.rate).is_equal(1.0)
+	assert_array(seen).contains_exactly(
+		[AvatarClips.IDLE, AvatarClips.JUMP_START, AvatarClips.JUMP_LAND, AvatarClips.IDLE]
+	)
+
+
+## A step up lifts the body a whole riser in one tick, drawn at 4-6 m/s, with a riser and the
+## controller's clearance under the feet (avatar_views_jump_test.gd climbs real stairs).
+func test_stairs_and_a_step_down_are_no_jump() -> void:
+	var stairs := _jumping(6.0, STEP_M + 0.01, AvatarClips.NO_JUMP, 0.0, SPRINT)
+	assert_str(String(_jump_plan(stairs).base)).is_equal("Sprint_Fwd")
+	# Rising fast only while the feet stay on the floor (a lift, a ramp's top): no take-off.
+	assert_str(String(_jump_plan(_jumping(5.0, 0.05)).jump)).is_empty()
+	# Past the step height and its margin it is a take-off.
+	var gap := STEP_M + AvatarClips.STEP_MARGIN_M + 0.01
+	assert_str(String(_jump_plan(_jumping(3.0, gap)).jump)).is_equal("Jump_Start")
+	# The thresholds follow the mode's step height.
+	var low := _jumping(3.0, 0.2)
+	var plan := AvatarClips.plan(low, WALK, SPRINT, 0.0, 0.0, AvatarClips.JUMP_CLIPS, 0.1)
+	assert_str(String(plan.jump)).is_equal("Jump_Start")
+	assert_str(String(_jump_plan(low).jump)).is_empty()
+	# A step down, or the fall along stairs going down them (up to 0.56 m over the floor): a floor
+	# within FALL_GAP_M.
+	assert_str(String(_jump_plan(_jumping(-2.0, 0.3)).jump)).is_empty()
+	assert_str(String(_jump_plan(_jumping(-4.0, 0.6)).jump)).is_empty()
+
+
+func test_a_fall_without_a_jump_plays_air_then_land() -> void:
+	assert_str(String(_jump_plan(_jumping(-1.0, INF)).jump)).is_equal("Jump_Air")
+	var air := _jumping(-4.0, 1.0, AvatarClips.JUMP_AIR, 0.4)
+	assert_str(String(_jump_plan(air).jump)).is_equal("Jump_Air")
+	var down := _jumping(-4.0, AvatarClips.LAND_GAP_M, AvatarClips.JUMP_AIR, 0.6)
+	assert_str(String(_jump_plan(down).jump)).is_equal("Jump_Land")
+
+
+func test_a_long_jump_plays_air_once_start_has_played_out() -> void:
+	var rising := _jumping(1.0, 0.9, AvatarClips.JUMP_START, 1.16)
+	assert_str(String(_jump_plan(rising).jump)).is_equal("Jump_Start")
+	rising.jump_s = 1.17
+	assert_str(String(_jump_plan(rising).jump)).is_equal("Jump_Air")
+
+
+## A landing while moving gives way to the move after LAND_MOVING_S; standing, after its clip; a new
+## take-off during it starts the jump again.
+func test_a_landing_ends_sooner_while_moving() -> void:
+	var moving := _jumping(0.0, 0.0, AvatarClips.JUMP_LAND, AvatarClips.LAND_MOVING_S - 0.01, WALK)
+	assert_str(String(_jump_plan(moving).jump)).is_equal("Jump_Land")
+	moving.jump_s = AvatarClips.LAND_MOVING_S
+	var plan := _jump_plan(moving)
+	assert_str(String(plan.jump)).is_empty()
+	assert_str(String(plan.base)).is_equal("Jog_Fwd")
+	var standing := _jumping(0.0, 0.0, AvatarClips.JUMP_LAND, 1.0)
+	assert_str(String(_jump_plan(standing).jump)).is_equal("Jump_Land")
+	standing.jump_s = 1.25
+	assert_str(String(_jump_plan(standing).base)).is_equal("Idle")
+	var again := _jumping(4.0, 0.4, AvatarClips.JUMP_LAND, 0.1)
+	assert_str(String(_jump_plan(again).jump)).is_equal("Jump_Start")
+
+
+## No jump without the clips, crouched, downed or seated; a broken pose (NaN) is no jump either.
+func test_no_jump_phase_without_the_clips_or_out_of_reach() -> void:
+	var rising := _jumping(4.0, 0.5)
+	assert_str(String(_plan(rising).base)).is_equal("Idle")
+	var partial: Array[StringName] = [AvatarClips.JUMP_START, AvatarClips.JUMP_AIR]
+	assert_str(String(AvatarClips.plan(rising, WALK, SPRINT, 0.0, 0.0, partial).jump)).is_empty()
+	rising.crouched = true
+	assert_str(String(_jump_plan(rising).base)).is_equal("Crouch_Idle")
+	rising.crouched = false
+	rising.downed = true
+	assert_str(String(_jump_plan(rising).base)).is_equal(String(AvatarClips.RAGDOLL))
+	rising.downed = false
+	rising.posed = true
+	assert_str(String(_jump_plan(rising).jump)).is_empty()
+	# Without a mode there is no step height to tell a jump from stairs: none.
+	(
+		assert_str(
+			String(AvatarClips.plan_by(_jumping(4.0, 0.5), null, AvatarClips.JUMP_CLIPS).jump)
+		)
+		. is_empty()
+	)
+	var broken := _jumping(NAN, 0.5)
+	assert_str(String(_jump_plan(broken).jump)).is_empty()
+	assert_str(String(_jump_plan(_jumping(4.0, NAN)).jump)).is_empty()

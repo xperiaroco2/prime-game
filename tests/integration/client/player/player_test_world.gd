@@ -55,14 +55,15 @@ func add_box(center: Vector3, size: Vector3) -> void:
 	add_static(box, Transform3D(Basis.IDENTITY, center))
 
 
-## `steps` stairs rising toward -Z from z = -1, each riser step height and each tread 0.3 m,
-## narrower than the capsule, so it rests on a stair's edge below the stair's top. The last one is
-## long.
-func add_stairs(steps: int) -> void:
+## `steps` stairs rising toward -Z from z = -1, each riser `riser` (none: the step height) and each
+## tread `run` metres (0.3: narrower than the capsule, so it rests on a stair's edge below the
+## stair's top). The last one is long.
+func add_stairs(steps: int, riser := -1.0, run := 0.3) -> void:
+	var rise := riser if riser > 0.0 else rules.step_height_m
 	for i: int in steps:
-		var tread := 0.3 if i < steps - 1 else 3.0
-		var height := rules.step_height_m * (i + 1)
-		var near_z := -1.0 - 0.3 * i
+		var tread := run if i < steps - 1 else 3.0
+		var height := rise * (i + 1)
+		var near_z := -1.0 - run * i
 		add_box(Vector3(0.0, height * 0.5, near_z - tread * 0.5), Vector3(4.0, height, tread))
 
 

@@ -1,0 +1,83 @@
+# A remote player's jump (#1772, ARCHITECTURE §4.7.53) in the game's real windows, in the lobby.
+# Needs the LFS art checked out (without it every avatar is the greybox capsule). Window 2 (B) faces A
+# (`aim player 1`) where it spawned and jumps on the spot every 2 seconds; window 1 (A) faces B
+# (`aim player 2`) and shoots a burst every 4 frames through two of B's jumps, as A's client draws them
+# from the snapshots (Jump_Start from the take-off, Jump_Air only past Start's clip, Jump_Land, then
+# Idle). The windows are not in step: read the PNGs, each shows wherever B's drawn jump was.
+#   a_sees_b_01 .. a_sees_b_24   A's eyes on B jumping
+players 2
+windows 2
+
+window 1
+wait phase lobby
+wait players 2 timeout=120
+aim player 2
+seconds 4
+shot a_sees_b_01
+frames 4
+shot a_sees_b_02
+frames 4
+shot a_sees_b_03
+frames 4
+shot a_sees_b_04
+frames 4
+shot a_sees_b_05
+frames 4
+shot a_sees_b_06
+frames 4
+shot a_sees_b_07
+frames 4
+shot a_sees_b_08
+frames 4
+shot a_sees_b_09
+frames 4
+shot a_sees_b_10
+frames 4
+shot a_sees_b_11
+frames 4
+shot a_sees_b_12
+frames 4
+shot a_sees_b_13
+frames 4
+shot a_sees_b_14
+frames 4
+shot a_sees_b_15
+frames 4
+shot a_sees_b_16
+frames 4
+shot a_sees_b_17
+frames 4
+shot a_sees_b_18
+frames 4
+shot a_sees_b_19
+frames 4
+shot a_sees_b_20
+frames 4
+shot a_sees_b_21
+frames 4
+shot a_sees_b_22
+frames 4
+shot a_sees_b_23
+frames 4
+shot a_sees_b_24
+aim off
+seconds 6
+
+window 2
+wait phase lobby
+wait players 2 timeout=120
+# Where it spawned, facing A, jumping on the spot.
+aim player 1
+seconds 3
+press jump
+seconds 2
+press jump
+seconds 2
+press jump
+seconds 2
+press jump
+seconds 2
+press jump
+seconds 2
+aim off
+seconds 3

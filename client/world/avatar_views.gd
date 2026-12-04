@@ -41,6 +41,15 @@ const PHYSICS_PRIORITY := -80
 ## How see-through the dead are to each other in the hall (#1489; a placeholder, "not a decision").
 const SEE_THROUGH := 0.5
 const BODY := preload("res://client/player/remote_player_body.tscn")
+## The floor under a drawn body (#1772, floor_gap_in()): FLOOR_PROBES rays on a ring at this share
+## of the capsule's radius besides the centre's (the stairs' sweep of #1772's review: every tread
+## from 0.2 m, any angle, a walk to a sprint, leaves at most a riser and 0.01 m under the feet;
+## avatar_views_jump_test climbs two flights with the real controller), and the base mode's capsule
+## for a client without rules.
+const FLOOR_PROBES := 8
+const FLOOR_PROBE_SHARE := 0.875
+const FLOOR_RADIUS_M := 0.4
+const FLOOR_ABOVE_M := 0.9
 
 ## Setting it hands it host_tick(), the floor of its snapshots at a cleared match (#251); the model
 ## it replaces gives it back.
@@ -85,6 +94,8 @@ var _drunk: Dictionary[int, float] = {}
 ## Each drawn peer's last AvatarClips plan (#1334): its move family's hysteresis, and WorldSounds
 ## times the footsteps by it (plan_of).
 var _plans: Dictionary[int, AvatarClips.Plan] = {}
+## Each drawn peer's jump phase (AvatarClips.Plan.jump) and the seconds it has played (#1772).
+var _jumps: Dictionary[int, Array] = {}
 ## Item -> the peer the last physics frame drew holding it in the hand.
 var _held: Dictionary[int, int] = {}
 ## One-shots waiting for the interpolation delay: [peer, clip, due in clock microseconds].
@@ -169,6 +180,7 @@ func clear() -> void:
 	_parked.clear()
 	_drawn_pos.clear()
 	_plans.clear()
+	_jumps.clear()
 	_held.clear()
 	_shots.clear()
 	_drawn_at = -1.0
@@ -221,6 +233,7 @@ func _physics_process(delta: float) -> void:
 			_drawn_pos.erase(peer)
 			_drunk.erase(peer)
 			_plans.erase(peer)
+			_jumps.erase(peer)
 	_put_away_ragdolls()
 	_drawn_at = buffer.render_tick(now_usec())
 	for key: Variant in model.avatars:
@@ -260,6 +273,8 @@ func _physics_process(delta: float) -> void:
 		var placed := _is_placement(peer, pose, delta)
 		if placed:
 			body.snap_look()
+			# A placed body lands nowhere: its jump, if any, ends with the snap (#1772).
+			_jumps.erase(peer)
 		var move := Vector3.ZERO if placed else _drawn_move(peer, pose, delta)
 		body.set_pose(pose, move, delta)
 		_animate(body, pose, move, delta)
@@ -293,13 +308,15 @@ static func _apply_see_through(node: Node, amount: float) -> void:
 		_apply_see_through(child, amount)
 
 
-## Whether `pose` jumped from `peer`'s last drawn place faster than anyone moves: a placement (a
-## respawn, a snap), no move.
+## Whether `pose` jumped from `peer`'s last drawn place faster than anyone moves, across or (a
+## teleport straight up or down, #1772's review) vertically: a placement (a respawn, a snap), no
+## move.
 func _is_placement(peer: int, pose: SnapshotBuffer.Pose, delta: float) -> bool:
 	if not _drawn_pos.has(peer) or delta <= 0.0:
 		return false
 	var moved := pose.position - _drawn_pos[peer]
-	return Vector2(moved.x, moved.z).length() > SnapshotBuffer.SNAP_SPEED_MPS * delta
+	var most := SnapshotBuffer.SNAP_SPEED_MPS * delta
+	return Vector2(moved.x, moved.z).length() > most or absf(moved.y) > most
 
 
 ## `peer`'s drawn move to `pose`, `delta` seconds after its last drawn place, in metres a second:
@@ -336,9 +353,71 @@ func _animate(
 	state.was_walk = last != null and last.slot == AvatarClips.WALK
 	state.drawn_move = move
 	_drawn_pos[body.peer] = pose.position
+	# The jump (#1772): the drawn feet over the floor, the last phase and how long it played.
+	var jump: Array = _jumps.get(body.peer, [AvatarClips.NO_JUMP, 0.0])
+	state.jump = jump[0] as StringName
+	state.jump_s = jump[1] as float
+	var rig := body.character()
+	# The rays only where a phase can follow (#1772's review: they cost).
+	var jumps := rig != null and body.extra_clips().has(AvatarClips.JUMP_START)
+	if jumps and not (state.downed or state.posed or state.crouched):
+		state.floor_gap_m = floor_gap(pose.position)
+	if rig != null:
+		state.start_s = rig.jump_length(AvatarClips.JUMP_START)
+		state.land_s = rig.jump_length(AvatarClips.JUMP_LAND)
 	var plan := AvatarClips.plan_by(state, rules, body.extra_clips())
 	_plans[body.peer] = plan
 	body.apply_plan(plan)
+	# A phase's clock runs only while the rig shows it: a slot request waits for a running fade
+	# (#1771), and Jump_Start's and Jump_Land's lengths are the clip's, not the plan's.
+	var showing := rig != null and rig.base_slot() == plan.jump
+	var played := state.jump_s + (delta if showing else 0.0)
+	# A crouch in the air (the controller allows one) plays the crouch's clips and keeps the
+	# phase, so standing up again goes on with it and the landing still plays.
+	if not state.crouched:
+		_jumps[body.peer] = [plan.jump, played if plan.jump == state.jump else 0.0]
+
+
+## How high feet at `feet` are over the floor under the body, metres (#1772); see floor_gap_in(),
+## with the client's capsule (none: the base mode's); 0 outside the tree.
+func floor_gap(feet: Vector3) -> float:
+	if not is_inside_tree():
+		return 0.0
+	var radius := rules.capsule_radius_m if rules != null else FLOOR_RADIUS_M
+	var above := rules.capsule_height_m * 0.5 if rules != null else FLOOR_ABOVE_M
+	return floor_gap_in(get_world_3d().direct_space_state, feet, radius, above)
+
+
+## How high feet at `feet` are over the highest floor under a capsule of `radius` there, metres:
+## rays down on the world and movers layers (the car's lift is a floor), from `above` the feet
+## (inside the capsule, so never from within a stair), to AvatarClips.FALL_GAP_M and a margin
+## below them; INF with no floor in reach. The centre's ray, and FLOOR_PROBES more on a ring at
+## FLOOR_PROBE_SHARE of the radius once the centre is over LAND_GAP_M (under it every threshold
+## reads the same): a capsule stepped up a stair rests on its edge with the centre over a lower
+## tread, while a probe stands over the tread it stepped onto.
+static func floor_gap_in(
+	space: PhysicsDirectSpaceState3D, feet: Vector3, radius: float, above: float
+) -> float:
+	var least := _floor_drop(space, feet, above)
+	if least <= AvatarClips.LAND_GAP_M:
+		return least
+	for i: int in FLOOR_PROBES:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / FLOOR_PROBES)
+		least = minf(least, _floor_drop(space, feet + way * radius * FLOOR_PROBE_SHARE, above))
+	return least
+
+
+## How far below `feet` the first floor under them is (negative above them), from `above` them.
+static func _floor_drop(space: PhysicsDirectSpaceState3D, feet: Vector3, above: float) -> float:
+	var query := PhysicsRayQueryParameters3D.create(
+		feet + Vector3.UP * above,
+		feet + Vector3.DOWN * (AvatarClips.FALL_GAP_M + FootstepSurface.ABOVE_M),
+		PhysicsLayers.WORLD | PhysicsLayers.MOVERS
+	)
+	var hit := space.intersect_ray(query)
+	if hit.is_empty():
+		return INF
+	return feet.y - (hit["position"] as Vector3).y
 
 
 ## Queues `peer`'s one-shot `shot` for `item` (two-handed or not) to play after the interpolation

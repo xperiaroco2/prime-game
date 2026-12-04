@@ -26,6 +26,11 @@ extends Node3D
 ## into a walk twofold, #1771). A rig made `with_look` also has a HeadLook on its skeleton (when it
 ## has the Neck and Head bones), turned by set_look().
 ##
+## The jump's clips (#1772) are slots too, where the character has them (an Idle stands in
+## otherwise; no plan names them then): Jump_Start plays once from the profile's jump_takeoff_s (the
+## body has left the floor when a client sees the jump: its crouch before that is not played),
+## Jump_Air loops, Jump_Land plays once; each restarts when switched to.
+##
 ## The tree runs in the physics callback (PHYSICS); the skeleton applies the pose in its deferred
 ## update, so a socket (and an item view on it) may show the previous step's bone pose: a one-step
 ## lag, accepted (ARCHITECTURE §4.7.53). No root motion: the clips are in place, the tree
@@ -54,6 +59,9 @@ const SLOTS: Array[StringName] = [
 	AvatarClips.CROUCH_FWD,
 	AvatarClips.WALK,
 	AvatarClips.CROUCH_RUN,
+	AvatarClips.JUMP_START,
+	AvatarClips.JUMP_AIR,
+	AvatarClips.JUMP_LAND,
 ]
 const CARRY_FADE_S := 0.2
 const SHOT_FADE_S := 0.15
@@ -213,6 +221,17 @@ func base_clip() -> StringName:
 ## footsteps' clip mode times the contacts by it, #1334).
 func cycle_of(clip: StringName) -> float:
 	return player.get_animation(clip).length if player.has_animation(clip) else 0.0
+
+
+## How long the jump clip `clip` plays on this character, seconds (AvatarClips.State's start_s and
+## land_s): Jump_Start from the profile's take-off; 0 for a clip it lacks.
+func jump_length(clip: StringName) -> float:
+	if not player.has_animation(clip):
+		return 0.0
+	var length := player.get_animation(clip).length
+	if clip == AvatarClips.JUMP_START:
+		return maxf(length - profile.jump_takeoff_s, 0.0)
+	return length
 
 
 ## AvatarClips.EXTRA_CLIPS this character has (AvatarClips.plan()'s `extras`).
@@ -388,7 +407,8 @@ func _build_tree() -> void:
 	base.input_count = SLOTS.size()
 	for i: int in SLOTS.size():
 		base.set_input_name(i, String(SLOTS[i]))
-		blend.add_node(SLOTS[i], _slot_node(SLOTS[i]))
+		var jump := AvatarClips.JUMP_CLIPS.has(SLOTS[i])
+		blend.add_node(SLOTS[i], _jump_node(SLOTS[i]) if jump else _slot_node(SLOTS[i]))
 		var rate := StringName("%s_rate" % SLOTS[i])
 		blend.add_node(rate, AnimationNodeTimeScale.new())
 		blend.connect_node(rate, 0, SLOTS[i])
@@ -467,6 +487,20 @@ func _slot_node(slot: StringName) -> AnimationRootNode:
 		space.add_blend_point(_clip_node(clip), at, -1, clip)
 	_spaces.append(slot)
 	return space
+
+
+## A jump slot's node: its clip once (Jump_Start from the take-off), Jump_Air looping; the idle clip
+## for a character without it.
+func _jump_node(slot: StringName) -> AnimationNodeAnimation:
+	if not player.has_animation(slot):
+		return _clip_node(AvatarClips.IDLE)
+	var out := _clip_node(slot)
+	out.use_custom_timeline = true
+	out.timeline_length = jump_length(slot)
+	out.stretch_time_scale = false
+	out.start_offset = profile.jump_takeoff_s if slot == AvatarClips.JUMP_START else 0.0
+	out.loop_mode = (Animation.LOOP_LINEAR if slot == AvatarClips.JUMP_AIR else Animation.LOOP_NONE)
+	return out
 
 
 static func _clip_node(clip: StringName) -> AnimationNodeAnimation:
