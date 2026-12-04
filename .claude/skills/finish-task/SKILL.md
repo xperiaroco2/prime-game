@@ -14,6 +14,10 @@ allowed-tools:
   - PowerShell(gh issue view *)
   - Bash(gh issue comment *)
   - PowerShell(gh issue comment *)
+  - Bash(gh issue list *)
+  - PowerShell(gh issue list *)
+  - Bash(gh issue create *)
+  - PowerShell(gh issue create *)
   - Bash(gh pr view *)
   - PowerShell(gh pr view *)
   - Bash(gh pr create *)
@@ -62,6 +66,10 @@ bodies, comments) go in a scratchpad file: `git commit -F`, `--body-file`.
    - End the body with the attribution line this session requires.
 7. **Handoff.** `gh issue comment <n> --body-file <file>`: Done, Left, Decisions (the technical choices taken by
    recommendation), Gotchas, the PR link. Then `tools\run.cmd board move <n> in-review`.
+   **A lesson** (AGENT_WORKFLOW §7.4) when this card fixed a defect in a piece an earlier card called done, or a
+   check misled you with a false alarm: none covers it yet (`gh issue list --label lesson --state all --search
+   "<words>"`) → `gh issue create --label lesson --label area:<x>` with the `lesson` template's sections; if this PR
+   adds the check, add `Closes #<lesson>` to its body.
 8. **The note** (§7.1 step 7): `done:` the PR and its CI link / `running:` / `For you:`. Never merge: the director
    merges on the engineer's word through the gate. After the merge the worktree goes with `worktree-done <n>` from the
    main checkout, once this session is archived.
