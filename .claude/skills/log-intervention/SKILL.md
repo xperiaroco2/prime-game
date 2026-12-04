@@ -15,7 +15,9 @@ allowed-tools:
    approves, and stop. Never put shared rules or task state in auto memory.
 2. **Where it lands.** On a task branch `<area>/<n>-<slug>`: in this branch, so it ships with the card. Otherwise a
    card (label `area:tooling`, "log intervention: <rule>") and `start-task`.
-3. **Find the rule's home first.** `git grep` for it: a rule already stated is sharpened in place, never repeated
+3. **A check before a rule.** If a test, a gate or a part-check would catch the mistake, that is the fix: a lesson
+   (`docs/AGENT_WORKFLOW.md` §7.4) whose PR adds the check. A prose rule only when nothing mechanical works.
+   **Find the rule's home first.** `git grep` for it: a rule already stated is sharpened in place, never repeated
    elsewhere. Otherwise the narrowest place loaded when it matters:
    - root `CLAUDE.md` only for a rule every session needs (always loaded; its byte budget is tight: trim another rule
      into its doc in the same PR);

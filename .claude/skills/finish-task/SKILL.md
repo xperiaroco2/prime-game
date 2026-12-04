@@ -14,6 +14,10 @@ allowed-tools:
   - PowerShell(gh issue view *)
   - Bash(gh issue comment *)
   - PowerShell(gh issue comment *)
+  - Bash(gh issue list *)
+  - PowerShell(gh issue list *)
+  - Bash(gh issue create *)
+  - PowerShell(gh issue create *)
   - Bash(gh pr view *)
   - PowerShell(gh pr view *)
   - Bash(gh pr create *)
@@ -51,7 +55,12 @@ bodies, comments) go in a scratchpad file: `git commit -F`, `--body-file`.
    base. If it stops (a conflict, red verify, remote commits the branch never had), report what it said. Never push
    or force-push by hand. "cannot confirm that the parent … was merged": `publish --base main` only after the
    parent's merge is confirmed.
-6. **Pull request.** None yet (`gh pr view`): fill `.github/pull_request_template.md` in a scratchpad file, then
+6. **A lesson first** (AGENT_WORKFLOW §7.4) when this card found or fixed a defect in a piece an earlier card called
+   done, or a check misled you with a false alarm: none covers it yet (`gh issue list --label lesson --state all
+   --search "<words>"`) → `gh issue create --title "lesson: <what>" --label lesson --label area:<x> --body-file
+   <scratchpad file>` with the `lesson` template's sections; if this PR adds the check, its body gets
+   `Closes #<lesson>`.
+   **Pull request.** None yet (`gh pr view`): fill `.github/pull_request_template.md` in a scratchpad file, then
    `gh pr create --base <base> --title "<conventional title>" --body-file <file>`; else `gh pr edit --body-file`.
    - `Closes #<n>`; a summary; the verify tail; docs updated yes/no.
    - **What changed on screen:** `shot` PNGs, a `playcheck` run or a video for anything a player sees or hears (`gh`
@@ -61,7 +70,6 @@ bodies, comments) go in a scratchpad file: `git commit -F`, `--body-file`.
    - "Needs the engineer": his open taste items, each with options and a recommendation, or "None".
    - End the body with the attribution line this session requires.
 7. **Handoff.** `gh issue comment <n> --body-file <file>`: Done, Left, Decisions (the technical choices taken by
-   recommendation), Gotchas, the PR link. Then `tools\run.cmd board move <n> in-review`.
-8. **The note** (§7.1 step 7): `done:` the PR and its CI link / `running:` / `For you:`. Never merge: the director
+   recommendation), Gotchas, the PR link. Then `tools\run.cmd board move <n> in-review`.8. **The note** (§7.1 step 7): `done:` the PR and its CI link / `running:` / `For you:`. Never merge: the director
    merges on the engineer's word through the gate. After the merge the worktree goes with `worktree-done <n>` from the
    main checkout, once this session is archived.
