@@ -5,6 +5,8 @@ extends GdUnitTestSuite
 
 const WALK := 4.5
 const SPRINT := 7.0
+## The mode's step height (the base mode's PlayerRules.step_height_m).
+const STEP_M := 0.3
 const CONTRACT := "res://tools/assets/asset_contract.json"
 
 
@@ -380,22 +382,28 @@ func _jumping(
 
 
 func _jump_plan(state: AvatarClips.State) -> AvatarClips.Plan:
-	return AvatarClips.plan(state, WALK, SPRINT, 0.0, 0.0, AvatarClips.JUMP_CLIPS)
+	return AvatarClips.plan(state, WALK, SPRINT, 0.0, 0.0, AvatarClips.JUMP_CLIPS, STEP_M)
 
 
-## The mode's 1 m jump drawn at 60 Hz: Start as the body leaves the floor, Land as it comes back
-## within LAND_GAP_M, the clip's whole length standing, then Idle; each frame the phase and its
-## seconds go into the next state, as AvatarViews keeps them.
+## The mode's 1 m jump in 20 Hz snapshots drawn at 60 Hz: Start as the body leaves the floor, Land
+## as it comes back within LAND_GAP_M, the clip's whole length standing, then Idle; each frame the
+## phase and its seconds go into the next state, as AvatarViews keeps them.
 func test_a_jump_plays_start_then_land_then_the_ground() -> void:
 	var takeoff := sqrt(2.0 * 9.8 * 1.0)
 	var phase := AvatarClips.NO_JUMP
 	var seconds := 0.0
 	var seen: Array[StringName] = []
 	var dt := 1.0 / 60.0
+	var last := 0.0
 	for i: int in 200:
-		var t := i * dt
-		var height := maxf(takeoff * t - 4.9 * t * t, 0.0)
-		var rise := takeoff - 9.8 * t if height > 0.0 or i == 0 else 0.0
+		# Between the ticks at t0 and t0 + 0.05 s, as SnapshotBuffer interpolates.
+		var t0 := floorf(i / 3.0) * 0.05
+		var f := (i % 3) / 3.0
+		var at0 := maxf(takeoff * t0 - 4.9 * t0 * t0, 0.0)
+		var t1 := t0 + 0.05
+		var height := lerpf(at0, maxf(takeoff * t1 - 4.9 * t1 * t1, 0.0), f)
+		var rise := (height - last) / dt
+		last = height
 		var plan := _jump_plan(_jumping(rise, height, phase, seconds))
 		seconds = seconds + dt if plan.jump == phase else 0.0
 		phase = plan.jump
@@ -409,12 +417,21 @@ func test_a_jump_plays_start_then_land_then_the_ground() -> void:
 	)
 
 
+## A step up lifts the body a whole riser in one tick, drawn at 4-6 m/s, with a riser and the
+## controller's clearance under the feet (avatar_views_jump_test.gd climbs real stairs).
 func test_stairs_and_a_step_down_are_no_jump() -> void:
-	# Up stairs at a sprint: rising up to 3 m/s, the feet on the steps.
-	var stairs := _jumping(3.0, 0.05, AvatarClips.NO_JUMP, 0.0, SPRINT)
+	var stairs := _jumping(6.0, STEP_M + 0.01, AvatarClips.NO_JUMP, 0.0, SPRINT)
 	assert_str(String(_jump_plan(stairs).base)).is_equal("Sprint_Fwd")
 	# Rising fast only while the feet stay on the floor (a lift, a ramp's top): no take-off.
 	assert_str(String(_jump_plan(_jumping(5.0, 0.05)).jump)).is_empty()
+	# Past the step height and its margin it is a take-off.
+	var gap := STEP_M + AvatarClips.STEP_MARGIN_M + 0.01
+	assert_str(String(_jump_plan(_jumping(3.0, gap)).jump)).is_equal("Jump_Start")
+	# The thresholds follow the mode's step height.
+	var low := _jumping(3.0, 0.2)
+	var plan := AvatarClips.plan(low, WALK, SPRINT, 0.0, 0.0, AvatarClips.JUMP_CLIPS, 0.1)
+	assert_str(String(plan.jump)).is_equal("Jump_Start")
+	assert_str(String(_jump_plan(low).jump)).is_empty()
 	# A step down: falling, a floor within FALL_GAP_M.
 	assert_str(String(_jump_plan(_jumping(-2.0, 0.3)).jump)).is_empty()
 
@@ -447,7 +464,7 @@ func test_a_landing_ends_sooner_while_moving() -> void:
 	assert_str(String(_jump_plan(standing).jump)).is_equal("Jump_Land")
 	standing.jump_s = 1.25
 	assert_str(String(_jump_plan(standing).base)).is_equal("Idle")
-	var again := _jumping(4.0, 0.2, AvatarClips.JUMP_LAND, 0.1)
+	var again := _jumping(4.0, 0.4, AvatarClips.JUMP_LAND, 0.1)
 	assert_str(String(_jump_plan(again).jump)).is_equal("Jump_Start")
 
 

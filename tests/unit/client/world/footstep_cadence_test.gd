@@ -230,6 +230,26 @@ func test_a_plan_without_contacts_or_cycle_falls_back_to_the_speed() -> void:
 		assert_int(count).is_equal(_expected(WALK, 3.0))
 
 
+## #1772's review: taking off and in the air no step falls, however fast the drawn feet move
+## across; the landing (Jump_Land, no contacts) steps by the speed again from half a step.
+func test_no_step_while_the_plan_takes_off_or_flies() -> void:
+	var cadence := FootstepCadence.new()
+	cadence.progress = 0.99
+	for phase: StringName in [AvatarClips.JUMP_START, AvatarClips.JUMP_AIR]:
+		var plan := _plan(phase, phase, 1.0)
+		plan.jump = phase
+		for i: int in roundi(1.0 / FRAME):
+			assert_bool(cadence.advance(_move(SPRINT), FRAME, WALK, SPRINT, plan, 1.0)).is_false()
+	assert_float(cadence.progress).is_equal(FootstepCadence.START)
+	var land := _plan(AvatarClips.JUMP_LAND, AvatarClips.JUMP_LAND, 1.0)
+	land.jump = AvatarClips.JUMP_LAND
+	var count := 0
+	for i: int in roundi(3.0 / FRAME):
+		if cadence.advance(_move(WALK), FRAME, WALK, SPRINT, land, 1.0):
+			count += 1
+	assert_int(count).is_equal(_expected(WALK, 3.0))
+
+
 ## A slot flipping faster than half a cycle (#1334's netcode review: a speed tapped across Walk's
 ## 2.0 m/s or the fast crouch's halfway, or the jog's sprint edge) restarts the phase each time and
 ## would reach no contact: STEP_BACKSTOP steps it all the same (at least one step per 2 of the

@@ -4742,12 +4742,16 @@ The art character on the avatars, its clips from a pure mapping, and the knocked
   (`FLINCH`) is a one-shot on the body `HitLanded` names, queued as they are (after the delay, never the own body); its
   name is provisional (the art makes and names it) and it is in `OPTIONAL_SHOTS`, not the asset contract: a character
   without it plays nothing. The jump (#1772) is read from the drawn vertical move and the drawn feet's height over the
-  floor (`AvatarViews.floor_gap`: one ray down on the world layer), never a claimed velocity, in phases
+  highest floor under the capsule (`AvatarViews.floor_gap_in`: rays down on the world and movers layers, the centre's
+  and, off the floor, eight on a ring at 7/8 of the capsule's radius), never a claimed velocity, in phases
   (`jump_phase()`, after the ragdoll, the seated pose and the crouch; only where the character has all three clips):
-  rising over 3.5 m/s with the feet 0.1 m off the floor plays `Jump_Start`; its clip played out, or a fall with no floor
-  within 0.5 m, `Jump_Air` (looping); coming down within 0.15 m of the floor `Jump_Land`, its whole clip standing,
-  0.3 s moving, then the ground clips; the phase and its seconds go into the next state (`AvatarViews` keeps them per
-  peer). Not mapped (they stay in the GLB): turn, raise, talk, push and knife clips. A plan
+  rising with the feet higher over that floor than the mode's step height and 0.05 m plays `Jump_Start` (a step up
+  lifts the body a riser in one tick, drawn at 4-6 m/s, but leaves at most a riser under the feet: the ring stands over
+  the tread the capsule's edge stepped onto; `avatar_views_jump_test` climbs stairs with the real controller); its clip
+  played out, or a fall with no floor within 0.5 m, `Jump_Air` (looping); coming down within 0.15 m of the floor
+  `Jump_Land`, its whole clip standing, 0.3 s moving, then the ground clips. The phase and its seconds go into the next
+  state (`AvatarViews` keeps them per peer, the seconds counting only while the rig shows the phase, and drops them at a
+  placement); no footstep falls taking off or in the air (`FootstepCadence`). Not mapped (they stay in the GLB): turn, raise, talk, push and knife clips. A plan
   also names the rig's `slot` (the clip, or the move's family `Front` or `Back`) and its `blend` (the move's unit
   direction in the body's frame, x right, y ahead); `base` is the art MVP set's clip nearest the move, or one of
   `EXTRA_CLIPS` the character has (the label tests and footsteps read). `back` feeds the next state's `was_back`, the

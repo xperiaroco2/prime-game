@@ -41,6 +41,14 @@ const PHYSICS_PRIORITY := -80
 ## How see-through the dead are to each other in the hall (#1489; a placeholder, "not a decision").
 const SEE_THROUGH := 0.5
 const BODY := preload("res://client/player/remote_player_body.tscn")
+## The floor under a drawn body (#1772, floor_gap_in()): FLOOR_PROBES rays on a ring at this share
+## of the capsule's radius besides the centre's (the stairs' sweep of #1772's review: every tread
+## from 0.2 m, any angle, a walk to a sprint, leaves at most a riser and 0.01 m under the feet), and
+## the base mode's capsule for a client without rules.
+const FLOOR_PROBES := 8
+const FLOOR_PROBE_SHARE := 0.875
+const FLOOR_RADIUS_M := 0.4
+const FLOOR_ABOVE_M := 0.9
 
 ## Setting it hands it host_tick(), the floor of its snapshots at a cleared match (#251); the model
 ## it replaces gives it back.
@@ -264,6 +272,8 @@ func _physics_process(delta: float) -> void:
 		var placed := _is_placement(peer, pose, delta)
 		if placed:
 			body.snap_look()
+			# A placed body lands nowhere: its jump, if any, ends with the snap (#1772).
+			_jumps.erase(peer)
 		var move := Vector3.ZERO if placed else _drawn_move(peer, pose, delta)
 		body.set_pose(pose, move, delta)
 		_animate(body, pose, move, delta)
@@ -351,23 +361,52 @@ func _animate(
 		state.land_s = rig.jump_length(AvatarClips.JUMP_LAND)
 	var plan := AvatarClips.plan_by(state, rules, body.extra_clips())
 	_plans[body.peer] = plan
-	_jumps[body.peer] = [plan.jump, state.jump_s + delta if plan.jump == state.jump else 0.0]
 	body.apply_plan(plan)
+	# A phase's clock runs only while the rig shows it: a slot request waits for a running fade
+	# (#1771), and Jump_Start's and Jump_Land's lengths are the clip's, not the plan's.
+	var showing := rig != null and rig.base_slot() == plan.jump
+	var played := state.jump_s + (delta if showing else 0.0)
+	_jumps[body.peer] = [plan.jump, played if plan.jump == state.jump else 0.0]
 
 
-## How high feet at `feet` are over the floor under them, metres (#1772): one ray down on the world
-## layer from a step's height above them; INF with no floor within AvatarClips.FALL_GAP_M and a
-## margin below, 0 outside the tree.
+## How high feet at `feet` are over the floor under the body, metres (#1772); see floor_gap_in(),
+## with the client's capsule (none: the base mode's); 0 outside the tree.
 func floor_gap(feet: Vector3) -> float:
 	if not is_inside_tree():
 		return 0.0
-	var below := AvatarClips.FALL_GAP_M + FootstepSurface.ABOVE_M
+	var radius := rules.capsule_radius_m if rules != null else FLOOR_RADIUS_M
+	var above := rules.capsule_height_m * 0.5 if rules != null else FLOOR_ABOVE_M
+	return floor_gap_in(get_world_3d().direct_space_state, feet, radius, above)
+
+
+## How high feet at `feet` are over the highest floor under a capsule of `radius` there, metres:
+## rays down on the world and movers layers (the car's lift is a floor), from `above` the feet
+## (inside the capsule, so never from within a stair), to AvatarClips.FALL_GAP_M and a margin
+## below them; INF with no floor in reach. The centre's ray, and FLOOR_PROBES more on a ring at
+## FLOOR_PROBE_SHARE of the radius once the centre is over LAND_GAP_M (under it every threshold
+## reads the same): a capsule stepped up a stair rests on its edge with the centre over a lower
+## tread, while a probe stands over the tread it stepped onto.
+static func floor_gap_in(
+	space: PhysicsDirectSpaceState3D, feet: Vector3, radius: float, above: float
+) -> float:
+	var least := _floor_drop(space, feet, above)
+	if least <= AvatarClips.LAND_GAP_M:
+		return least
+	for i: int in FLOOR_PROBES:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / FLOOR_PROBES)
+		var probe := feet + way * radius * FLOOR_PROBE_SHARE
+		least = minf(least, _floor_drop(space, probe, above))
+	return least
+
+
+## How far below `feet` the first floor under them is (negative above them), from `above` them.
+static func _floor_drop(space: PhysicsDirectSpaceState3D, feet: Vector3, above: float) -> float:
 	var query := PhysicsRayQueryParameters3D.create(
-		feet + Vector3.UP * FootstepSurface.ABOVE_M,
-		feet + Vector3.DOWN * below,
-		PhysicsLayers.WORLD
+		feet + Vector3.UP * above,
+		feet + Vector3.DOWN * (AvatarClips.FALL_GAP_M + FootstepSurface.ABOVE_M),
+		PhysicsLayers.WORLD | PhysicsLayers.MOVERS
 	)
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var hit := space.intersect_ray(query)
 	if hit.is_empty():
 		return INF
 	return feet.y - (hit["position"] as Vector3).y

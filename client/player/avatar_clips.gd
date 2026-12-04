@@ -27,8 +27,9 @@ extends RefCounted
 ##
 ## A jump (#1772) is read from the drawn vertical move and the drawn feet's height over the
 ## floor (State.floor_gap_m), never a claimed velocity, in phases (jump_phase(), checked after the
-## ragdoll, the seated pose and the crouch): rising faster than TAKEOFF_MPS with the feet LIFT_M
-## off the floor plays JUMP_START; its clip played out (State.start_s), or a fall with no floor
+## ragdoll, the seated pose and the crouch): rising faster than TAKEOFF_MPS with the feet higher
+## over the floor than the mode's step height and STEP_MARGIN_M (a step up never lifts them so far)
+## plays JUMP_START; its clip played out (State.start_s), or a fall with no floor
 ## within FALL_GAP_M, plays JUMP_AIR (looping); coming down within LAND_GAP_M of the floor plays
 ## JUMP_LAND, for its whole clip standing (State.land_s), LAND_MOVING_S moving, then the ground
 ## clips again.
@@ -64,13 +65,17 @@ const EXTRA_CLIPS: Array[StringName] = [
 	WALK, CROUCH_RUN, WALK_DRUNK, JUMP_START, JUMP_AIR, JUMP_LAND
 ]
 const NO_JUMP := &""
-## The jump's thresholds (#1772), client feel, placeholders, "not a decision": a take-off rises
-## faster than TAKEOFF_MPS (the mode's 1 m jump leaves at 4.4 m/s; a walk up stairs at a sprint
-## rises 3) with the feet LIFT_M over the floor; a fall without a jump has no floor within
-## FALL_GAP_M (a stair's drop never); a landing comes down within LAND_GAP_M of it (Jump_Air's feet
-## hang 0.11 m under the body: they touch about as the body arrives).
-const TAKEOFF_MPS := 3.5
-const LIFT_M := 0.1
+## The jump's thresholds (#1772), client feel, placeholders, "not a decision". A take-off rises
+## faster than TAKEOFF_MPS, only so an interpolated pose's jitter never counts, with the feet higher
+## over the floor than the mode's step height (PlayerRules.step_height_m) and STEP_MARGIN_M. The
+## gap tells a jump from stairs: a step up lifts the body a whole riser in one tick, which the
+## 20 Hz snapshots draw at 4-6 m/s, but the floor under the feet is then at most the step height
+## (and the controller's 0.01 clearance) below them. A 1 m jump passes the gap about 0.09 s after it
+## leaves, rising at about 3.6 m/s. A fall without a jump has no floor within FALL_GAP_M (a
+## stair's drop never); a landing comes down within LAND_GAP_M of it (Jump_Air's feet hang 0.11 m
+## under the body: they touch about as the body arrives).
+const TAKEOFF_MPS := 1.0
+const STEP_MARGIN_M := 0.05
 const FALL_GAP_M := 0.5
 const LAND_GAP_M := 0.15
 ## A landing while moving plays this long before the move's clip takes over (the landing's
@@ -132,7 +137,8 @@ class State:
 	var downed := false
 	## A dead player's body (BodyViews).
 	var dead_body := false
-	## The drawn horizontal move, in m/s: the drawn position's change over the drawn frame.
+	## The drawn move, in m/s: the drawn position's change over the drawn frame (x and z across, y
+	## the rise the jump reads).
 	var drawn_move := Vector3.ZERO
 	## The body's yaw (the pose's), radians; forward is -Z turned by it.
 	var yaw := 0.0
@@ -181,9 +187,10 @@ class Plan:
 	var jump := NO_JUMP
 
 
-## The plan for `state`, with the mode's walk and sprint speeds and its crouch's and fast crouch's
-## (the client's PlayerRules); `extras`: the EXTRA_CLIPS the drawn character has (CharacterSet's or
-## CharacterRig's extra_clips()), none: Jog_Fwd and Crouch_Fwd stand in for them.
+## The plan for `state`, with the mode's walk and sprint speeds, its crouch's and fast crouch's
+## and its step height (the client's PlayerRules); `extras`: the EXTRA_CLIPS the drawn character
+## has (CharacterSet's or CharacterRig's extra_clips()), none: Jog_Fwd and Crouch_Fwd stand in for
+## them.
 static func plan(
 	state: State,
 	walk_mps: float,
@@ -191,6 +198,7 @@ static func plan(
 	crouch_mps := 0.0,
 	crouch_fast_mps := 0.0,
 	extras: Array[StringName] = [],
+	step_m := 0.0,
 ) -> Plan:
 	var out := Plan.new()
 	if state.downed or state.dead_body:
@@ -205,7 +213,7 @@ static func plan(
 	var flat := Vector3(state.drawn_move.x, 0.0, state.drawn_move.z)
 	var speed := flat.length()
 	if not state.crouched:
-		out.jump = jump_phase(state, speed, extras)
+		out.jump = jump_phase(state, speed, extras, step_m)
 		if out.jump != NO_JUMP:
 			out.base = out.jump
 			out.slot = out.jump
@@ -251,8 +259,11 @@ static func plan(
 
 
 ## The jump phase of `state` moving `speed` m/s across (see the class doc), for a character with
-## the jump clips in `extras`; NO_JUMP on the ground or without them.
-static func jump_phase(state: State, speed: float, extras: Array[StringName]) -> StringName:
+## the jump clips in `extras` in a mode whose step height is `step_m`; NO_JUMP on the ground or
+## without them.
+static func jump_phase(
+	state: State, speed: float, extras: Array[StringName], step_m := 0.0
+) -> StringName:
 	for clip: StringName in JUMP_CLIPS:
 		if not extras.has(clip):
 			return NO_JUMP
@@ -260,7 +271,7 @@ static func jump_phase(state: State, speed: float, extras: Array[StringName]) ->
 	var gap := state.floor_gap_m
 	if not is_finite(rise) or is_nan(gap):
 		return NO_JUMP
-	var takeoff := rise > TAKEOFF_MPS and gap > LIFT_M
+	var takeoff := rise > TAKEOFF_MPS and gap > maxf(step_m, 0.0) + STEP_MARGIN_M
 	var landing := rise <= 0.0 and gap <= LAND_GAP_M
 	match state.jump:
 		JUMP_START:
@@ -279,7 +290,8 @@ static func jump_phase(state: State, speed: float, extras: Array[StringName]) ->
 	return JUMP_AIR if rise < 0.0 and gap > FALL_GAP_M else NO_JUMP
 
 
-## plan() with `rules`' speeds (none: zero, as without a mode) for a character with `extras`.
+## plan() with `rules`' speeds and step height (none: zero, as without a mode) for a character
+## with `extras`.
 static func plan_by(state: State, rules: PlayerRules, extras: Array[StringName] = []) -> Plan:
 	if rules == null:
 		return plan(state, 0.0, 0.0, 0.0, 0.0, extras)
@@ -289,7 +301,8 @@ static func plan_by(state: State, rules: PlayerRules, extras: Array[StringName] 
 		rules.sprint_speed_mps,
 		rules.crouch_speed_mps,
 		rules.crouch_fast_speed_mps,
-		extras
+		extras,
+		rules.step_height_m
 	)
 
 

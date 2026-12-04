@@ -26,7 +26,8 @@ var sockets: Dictionary
 ## package's measured rows); a clip left out moves at AvatarClips' speed.
 var clip_mps: Dictionary[StringName, float] = {}
 ## Where Jump_Start's feet leave the floor, seconds into the clip (#1772): the rig plays it from
-## there, as a client sees a jump only once the body has left the floor.
+## there, as a client sees a jump only once the body has left the floor. 0 plays it whole:
+## slice_m1's is unmeasured (it is kept for its files and the tests' fixture, no player wears it).
 var jump_takeoff_s := 0.0
 ## The factor the GLB is imported at (its `.import` nodes/root_scale, applied to the meshes, the
 ## skeleton and the clips) and the ragdoll data is scaled by: the art's sizes to the game's eye.
