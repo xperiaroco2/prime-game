@@ -228,6 +228,58 @@ class WorkflowReadTest(unittest.TestCase):
         self.assertEqual(w5.unread_keys, ("request.pickedEffortModel", "requestedModel"))
         self.assertEqual(agents_check.judge(w5, AGENTS, ALLOWED)[0], "FAIL")
 
+    def test_model_not_named_is_no_request(self) -> None:
+        """#1783: since 2.1.331 a launch that names no model records the resolved model as `model` with
+        `modelNotNamed: true`; a launch that names one records the caller's word and no flag."""
+        hand = self.folder / "s5" / "subagents"
+        # Keys and values copied from the engineer's 2026-12-05 test-runner runs on 2.1.334 (description dropped,
+        # toolUseId shortened).
+        meta = {
+            "isBuiltIn": False, "toolUseId": "toolu_01", "spawnDepth": 1, "requestShape": "background",
+            "requestNonInteractive": True, "pickedEffortModel": "claude-opus-5-5", "finished": True,
+        }  # fmt: skip
+        default = {**meta, "launchedWithDefaults": True, "modelNotNamed": True}
+        transcript(hand, "n1", {"agentType": "test-runner", "model": "claude-haiku-5-5", **default}, "claude-haiku-5-5")
+        transcript(hand, "n2", {"agentType": "test-runner", "model": "haiku", **meta}, "claude-haiku-5-5")
+        # No agent file: the resolved model is the session's, so it inherits and is listed, not judged as a request.
+        transcript(hand, "n3", {"agentType": "general-purpose", "model": "claude-opus-5-5", **default}, "claude-opus-5-5")
+        # The agent file's sonnet must serve, whatever model the flagged `model` names.
+        sonnet = {"agentType": "godot-api-checker", "model": "claude-sonnet-5-5", **default}
+        transcript(hand, "n4", sonnet, "claude-opus-5-5")
+        transcript(hand, "n5", {**sonnet, "model": "claude-opus-5-5"}, "claude-sonnet-5-5")
+        # `false` changes nothing: `model` is the request.
+        flag_off = {"agentType": "code-reviewer", "model": "sonnet", **meta, "modelNotNamed": False}
+        transcript(hand, "n6", flag_off, "claude-sonnet-5-5")
+        found = {x.agent_id: x for x in agents_check.read(self.folder, "s5")}
+        self.assertEqual([x.unread_keys for x in found.values()], [()] * 6)
+        requested = {k: x.requested for k, x in found.items()}
+        self.assertEqual(requested, {"n1": None, "n2": "haiku", "n3": None, "n4": None, "n5": None, "n6": "sonnet"})
+        verdicts = {k: agents_check.judge(x, AGENTS, ALLOWED)[0] for k, x in found.items()}
+        self.assertEqual(verdicts, {"n1": "ok", "n2": "ok", "n3": "skip", "n4": "FAIL", "n5": "ok", "n6": "ok"})
+        self.assertIn(".claude/agents/test-runner.md", agents_check.judge(found["n1"], AGENTS, ALLOWED)[1])
+
+    def test_model_not_named_of_another_shape_fails(self) -> None:
+        run = self.folder / "s1" / "subagents" / "workflows" / "wf_0407695f-d88"
+        for index, value in enumerate(("true", 1, None, {"model": "sonnet"})):
+            with self.subTest(value=value):
+                meta = workflow_meta("code-reviewer", "review:code:#188", "Review", model="claude-opus-5-5")
+                meta["modelNotNamed"] = value
+                transcript(run, f"x{index}", meta, "claude-opus-5-5")
+                found = next(x for x in agents_check.read(self.folder, "s1") if x.agent_id == f"x{index}")
+                self.assertIn("modelNotNamed", found.unread_keys)
+                verdict, why = agents_check.judge(found, AGENTS, ALLOWED)
+                self.assertEqual(verdict, "FAIL")
+                self.assertIn("modelNotNamed", why)
+
+    def test_model_not_named_is_known_only_at_the_top_level(self) -> None:
+        run = self.folder / "s1" / "subagents" / "workflows" / "wf_0407695f-d88"
+        meta = workflow_meta("code-reviewer", "review:code:#188", "Review", model="sonnet")
+        meta["request"] = {"modelNotNamed": True}
+        transcript(run, "w5", meta, "claude-sonnet-5-5")
+        w5 = next(x for x in agents_check.read(self.folder, "s1") if x.agent_id == "w5")
+        self.assertEqual((w5.requested, w5.unread_keys), ("sonnet", ("request.modelNotNamed",)))
+        self.assertEqual(agents_check.judge(w5, AGENTS, ALLOWED)[0], "FAIL")
+
     def test_odd_lines_and_a_broken_meta_file_are_skipped(self) -> None:
         run = self.folder / "s3" / "subagents" / "workflows" / "wf_x"
         run.mkdir(parents=True)
@@ -270,6 +322,14 @@ class MainTest(unittest.TestCase):
     def test_from_a_worktree_it_reads_the_main_checkouts_transcripts(self) -> None:
         self.assertEqual(agents_check.main(all_sessions=True, root=self.worktree, config=self.config), 0)
         self.assertEqual(agents_check.main(all_sessions=True, root=self.main, config=self.config), 0)
+
+    def test_a_default_launch_with_model_not_named_passes(self) -> None:
+        # #1783: the 2.1.331+ meta file of a project agent launched with no model failed every session.
+        meta = {"agentType": "code-reviewer", "launchedWithDefaults": True, "model": "claude-opus-5-5",
+                "modelNotNamed": True, "pickedEffortModel": "claude-opus-5-5"}  # fmt: skip
+        transcript(self.subagents, "a2", meta, "claude-opus-5-5")
+        self.assertEqual(agents_check.main(all_sessions=True, root=self.worktree, config=self.config), 0)
+        self.assertEqual(self.verdicts()["a2"], "ok")
 
     def test_a_user_scope_model_passes_only_while_the_user_list_holds_it(self) -> None:
         transcript(self.subagents, "a2", {"agentType": "general-purpose", "model": OUTSIDE}, f"claude-{OUTSIDE}-5-1")

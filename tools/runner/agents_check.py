@@ -36,6 +36,19 @@ since 2.1.317 at the latest (seen through 2.1.321) beside `model` in hand-run an
 the caller's request, `pickedEffortModel` the model the effort level was picked for (unset: the session's main-loop
 model). On the engineer's PC (2026-11-12) it said claude-opus-5-5 in every file, godot-api-checker runs and
 `model: sonnet` launches included, whose transcripts sonnet alone answered.
+
+The other known one (#1783) is the top-level `modelNotNamed`. Since 2.1.330 a launch that names no model records as
+`model` the model Claude Code resolved for it (the agent file's, else the session's), as a full ID: 2.1.330 with no
+flag, 2.1.331 on (seen through 2.1.334) with `modelNotNamed: true` beside it. A launch that names one records the
+caller's word (`model: "haiku"`) and no flag. So `modelNotNamed: true` means `model` is no request: the agent is
+judged by its agent file, or inherits, as a default launch with no `model` was before. `false` changes nothing; any
+other value fails as an unread key. 2.1.330's flagless resolved `model` still reads as a request: it is the agent
+file's model, or the session's for an agent with none, so the verdict is the same but for an inherited one, which is
+judged instead of listed.
+
+Unknown keys: one whose name holds "model" fails, by design: a request recorded under a key this module does not read
+would otherwise pass as no request, the silent pass the check exists to catch. Every other key is ignored, so a new
+meta key breaks the check only when it may change what a model means.
 """
 
 from __future__ import annotations
@@ -54,8 +67,10 @@ FAMILY_RE = re.compile(r"^claude-([a-z]+)-")
 FAMILIES = ("opus", "sonnet", "haiku", "fable")
 # A meta key that may hold a requested model under a name this module does not read (`model` is read).
 MODEL_KEY_RE = re.compile(r"model", re.IGNORECASE)
-# Top-level meta keys that name a model yet no request (#1613): the model Claude Code picked the effort level for.
-NOT_REQUEST_KEYS = frozenset({"pickedEffortModel"})
+# Top-level meta keys that name a model yet no request: the model Claude Code picked the effort level for (#1613), and
+# the flag that `model` holds the resolved model, not the caller's (#1783; read in requested_model).
+NOT_NAMED_KEY = "modelNotNamed"
+NOT_REQUEST_KEYS = frozenset({"pickedEffortModel", NOT_NAMED_KEY})
 
 
 @dataclass
@@ -67,7 +82,8 @@ class Transcript:
     served: set[str]
     run: str | None = None  # the workflow run's folder (wf_*), None for a hand-run subagent
     label: str = ""  # a workflow agent's label (the meta file's description)
-    unread_keys: tuple[str, ...] = ()  # meta keys (dotted paths) but `model` and NOT_REQUEST_KEYS that name a model
+    # Meta keys (dotted paths) that may name a model but `model` and NOT_REQUEST_KEYS, and a non-boolean modelNotNamed.
+    unread_keys: tuple[str, ...] = ()
 
 
 def config_dir() -> Path:
@@ -130,6 +146,17 @@ def model_keys(value: object, prefix: str = "") -> list[str]:
     return found
 
 
+def requested_model(meta: dict) -> tuple[str | None, tuple[str, ...]]:
+    """(the caller's requested model or None, the meta keys this module cannot read): `model`, unless
+    `modelNotNamed: true` says Claude Code resolved it (#1783)."""
+    unread = model_keys(meta)
+    not_named = meta.get(NOT_NAMED_KEY, False)
+    if not isinstance(not_named, bool):
+        unread.append(NOT_NAMED_KEY)  # an unknown shape of a known key: fail as unread, never guess
+    requested = None if not_named is True else meta.get("model")
+    return (str(requested) if requested else None), tuple(sorted(unread))
+
+
 def read(folder: Path, session: str | None) -> list[Transcript]:
     """The hand-run subagents and the workflow agents of one project folder (`session`: only that session's)."""
     from . import metrics  # here, not at the top: metrics imports this module
@@ -144,17 +171,17 @@ def read(folder: Path, session: str | None) -> list[Transcript]:
         parts = path.relative_to(folder).parts  # (session, "subagents", [ "workflows", run, ] file)
         workflow = len(parts) == 5
         meta = metrics.read_meta(path)
-        requested = meta.get("model")
+        requested, unread = requested_model(meta)
         found.append(
             Transcript(
                 session=parts[0],
                 agent_id=path.stem.removeprefix("agent-"),
                 agent_type=str(meta.get("agentType", "?")),
-                requested=str(requested) if requested else None,
+                requested=requested,
                 served=served_models(path),
                 run=parts[3] if workflow else None,
                 label=str(meta.get("description", "")) if workflow else "",
-                unread_keys=tuple(sorted(model_keys(meta))),
+                unread_keys=unread,
             )
         )
     return found
