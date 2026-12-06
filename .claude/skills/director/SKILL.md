@@ -85,9 +85,13 @@ changed or new for him, a short status ending as below; nothing, one line, "Бе
   ```
   Never start one in the cloud, and never let one be started by hand: its notes would not reach you.
 - **On each note:** check the result on GitHub yourself (`gh pr view <n>`, `gh pr checks <n>`, the handoff comment),
-  and open every picture and sheet it sends you before you forward it: a visible defect goes back to the session;
-  add its "For you:" items to your list; a technical question gets "take your recommended option" back. Red CI or a
-  failure: tell the session what you saw (the run link); it fixes. When its card is done, archive it once it is idle
+  and open every picture and sheet it sends you before you forward it: a visible defect goes back to the session.
+  A visible piece comes with its blind sweep's images and its critics' calibrated verdicts (`docs/critic/README.md`,
+  AGENT_WORKFLOW §7.1 step 5) <!-- see #1789 -->; without them, or with a critic that missed its known-bad crop, it
+  goes back unseen by him. Then look as the protocol's critic would: an open "what is wrong here?", not the last
+  complaint; every digit, join and cuff on its own, every motion strip close up and at game distance; does it read as
+  designed, or as something removed or bolted on? Add its "For you:" items to your list; a technical question gets
+  "take your recommended option" back. Red CI or a failure: tell the session what you saw (the run link); it fixes. When its card is done, archive it once it is idle
   (`set_pinned` and `set_remote_control` false first) and start the next approved card as a **new** session.
 - **A session that seems stuck** (running, last event a call with no result, over 5 minutes): it probably waits on a
   permission card. `tools\run.cmd wave --stalled` names it; put it under "Чекає на вас:" with its link.
