@@ -4806,16 +4806,17 @@ the four-digit hand of art#434, since #1788);
   socket is on the Hand socket's bone) turns the hand bone every frame by the shortest arc that brings a line of the
   fist onto a direction in the rig: for a blade the fist's hollow (the profile's `grip_aim`, the alien's =
   `ItemView.FIST_HOLLOW`, along which the blade lies) onto `CharacterRig.AIM_AHEAD` (ahead, 17° down, a little out);
-  for an upright item the Grip socket's up onto the rig's up, then about it until the hollow heads
+  for an upright item the Grip socket's up onto the rig's up, then (within the bend left) about it until the hollow heads
   `AIM_UPRIGHT_HEADING` (170° from ahead, back and a little toward the body: the glass, behind the fist along the
   hollow, then sits out beside the hand). It bends the hand at most `AIM_MOST_BEND` (60°) off the forearm, or as far as the clip already
-  had it, and so reaches the line only part way at the runs' high swing: the alien's blade points ahead in every
-  frame of every move clip, at most 38° up (the runs' swing: `Jog_Fwd` 38°, `Sprint_Fwd` 30°; about level or below in the idle, walk and
-  crouches),
+  had it; for a blade, where that falls short (the runs' high swing, whose forearm points up; at most 38° up then),
+  it first turns the forearm about the elbow's hinge by the least turn within `AIM_MOST_ELBOW` (60°) that lets the
+  wrist reach, the elbow kept between 15° and 150°: the alien's blade points ahead and 15° or more down in every
+  frame of every move clip,
   and its mug stays within 10° of upright (`character_rig_art_test` holds both). Its weight fades with the grip
   (`GRIP_FADE_S`); a picture's puppet takes it at once (`aim_now`). `RemotePlayerBody.set_holding` drives the grip,
   the layer and the aim: `ItemViews` marks each body whose hand shows an item held in the fist every physics frame
-  and opens the others' hands; a picture's puppet takes it at once. The fist holds the knife and the mugs
+  and opens the others' hands. The fist holds the knife and the mugs
   (`ItemView.grips()`), on `RemotePlayerBody.grip_point()` (the profile's Grip socket in the fist's hollow, else the
   hand point) by `ItemView.hand_hold()`; any other one-handed kind stays on the hand point in the hand its clips play
   (a fist round a bun or a photo went through it; their holds wait for the art's). Both holds were searched on
@@ -4826,7 +4827,7 @@ the four-digit hand of art#434, since #1788);
   finger; aimed, no vertex of the body is inside the blade's box in any move clip, the nearest 5.8 cm off it in
   `Crouch_Fwd`. A mug by its grip (`MugLooks.grip_of`) at `MUG_AT`, the fingers through the handle's top, the glass
   behind the fist along the hollow (`MUG_TURN`, 150° from the forward: only there does it clear the curled fingers),
-  the aim heading it out beside the hand, so it shows from the front and the out side; the hold 3 cm under the
+  the aim heading it out beside the hand, so it shows from the front and the out side; the hold 4 cm under the
   socket keeps the glass's top off the own forearm, which the runs raise (no body vertex inside the glass in any move
   clip). The package's fist
   is loose, its little finger straight: seen from the palm side the fingers part. The jump's clips are slots

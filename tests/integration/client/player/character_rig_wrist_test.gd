@@ -117,7 +117,7 @@ func test_the_aim_points_a_blade_ahead_and_holds_a_mug_upright() -> void:
 
 
 ## Without the profile's grip_aim a blade gets the wrist layer alone (no aim), and without a Grip
-## socket on the hand's bone the rig builds no aim at all.
+## socket, or with one on another bone than the hand's, the rig builds no aim at all.
 func test_no_aim_without_grip_aim_or_a_grip_socket_on_the_hand() -> void:
 	var rig := _grip_rig(Quaternion(Vector3.RIGHT, WRIST_TURN), Quaternion.IDENTITY, Vector3.ZERO)
 	assert_object(rig.aim()).is_not_null()
@@ -128,6 +128,11 @@ func test_no_aim_without_grip_aim_or_a_grip_socket_on_the_hand() -> void:
 	assert_object(bare.aim()).is_null()
 	bare.set_grip(true, true, CharacterRig.Wrist.UPRIGHT)
 	assert_float(bare.aim_weight()).is_equal(0.0)
+	# A Grip socket on another bone than the hand's (a finger): no aim either.
+	var off := _grip_rig(
+		Quaternion(Vector3.RIGHT, WRIST_TURN), Quaternion.IDENTITY, HOLLOW, &"Finger.R"
+	)
+	assert_object(off.aim()).is_null()
 
 
 ## At once (a picture's puppet), the aim's weight and its pose now, without a frame.
@@ -141,15 +146,18 @@ func test_the_aim_at_once_poses_now() -> void:
 
 ## A rig of the fixture whose profile (slice_m1's names) takes its grip from Jog_Fwd and turns the
 ## wrist by `wrist`; `jog_wrist`: Jog_Fwd's key on Wrist.R (none: its rest). `aim` (not null):
-## a Grip socket on Wrist.R and that grip_aim (ZERO: none).
+## a Grip socket on `grip_bone` and that grip_aim (ZERO: none).
 func _grip_rig(
-	wrist := Quaternion.IDENTITY, jog_wrist := Quaternion.IDENTITY, aim: Variant = null
+	wrist := Quaternion.IDENTITY,
+	jog_wrist := Quaternion.IDENTITY,
+	aim: Variant = null,
+	grip_bone := &"Wrist.R"
 ) -> CharacterRig:
 	var profile := CharacterProfile.slice_m1()
 	profile.grip_clip = AvatarClips.JOG_FWD
 	profile.grip_wrist = wrist
 	if aim != null:
-		profile.sockets[&"Grip"] = [&"Wrist.R", Vector3(0.0, 0.05, 0.0), false]
+		profile.sockets[&"Grip"] = [grip_bone, Vector3(0.0, 0.05, 0.0), false]
 		profile.grip_aim = aim as Vector3
 	var scene := Fixture.scene(AvatarClips.all_clips(), Fixture.BONES, false, false, jog_wrist)
 	var character := CharacterSet.from_scene(scene, Fixture.ragdoll(), profile)

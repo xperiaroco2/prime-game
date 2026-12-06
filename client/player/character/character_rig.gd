@@ -101,6 +101,9 @@ const AIM_AHEAD := Vector3(0.24, -0.31, -1.0)
 ## where the run's forearm points ahead, a blade fully ahead hooked the wrist down at a right angle
 ## (#1788); there it points ahead and at most about 38 degrees up instead.
 const AIM_MOST_BEND := PI / 3.0
+## How far WristAim may also straighten or bend the elbow for a blade the wrist alone cannot hold
+## ahead (the runs' high swing, whose forearm points up; #1788). A look, "not a decision".
+const AIM_MOST_ELBOW := PI / 3.0
 ## Where an upright item's fist turns its hollow (the profile's grip_aim, flattened), in the rig's
 ## frame: 170 degrees from ahead, back and a little in, so a mug's glass behind the fist along it
 ## sits out beside the hand, seen from the front and the out side, and clears the forearm the runs
@@ -367,6 +370,11 @@ func aims_for() -> Wrist:
 	return _aim_for
 
 
+## The wrist's aim, or null (no grip, or the Grip socket off the Hand socket's bone).
+func aim() -> WristAim:
+	return _aim
+
+
 ## Whether this character has the grip layer (a profile's grip_clip it has, and fingers below the
 ## Hand socket's bone).
 func has_grip() -> bool:
@@ -578,16 +586,13 @@ func _aim_toward(wrist: Wrist) -> void:
 		_aim.axis = (grip * profile.grip_aim).normalized()
 		_aim.target = (to_skeleton * AIM_AHEAD).normalized()
 		_aim.turn_axis = Vector3.ZERO
+		_aim.most_elbow = AIM_MOST_ELBOW
 	else:
 		_aim.axis = (grip * Vector3.UP).normalized()
 		_aim.target = (to_skeleton * Vector3.UP).normalized()
 		_aim.turn_axis = (grip * profile.grip_aim).normalized()
 		_aim.heading = (to_skeleton * AIM_UPRIGHT_HEADING).normalized()
-
-
-## The wrist's aim, or null (no grip, or the Grip socket off the Hand socket's bone).
-func aim() -> WristAim:
-	return _aim
+		_aim.most_elbow = 0.0
 
 
 ## Asks the Transition for the pending slot once no cross-fade runs.

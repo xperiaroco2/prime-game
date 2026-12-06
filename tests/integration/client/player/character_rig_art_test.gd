@@ -26,8 +26,8 @@ const MOVE_CLIPS: Array[StringName] = [
 	AvatarClips.CROUCH_IDLE,
 	AvatarClips.CROUCH_FWD,
 ]
-## How far up the held knife's blade may point in any move clip, in degrees (#1788).
-const BLADE_UP_DEG := 40.0
+## How far down the held knife's blade points at least in any move clip, in degrees (#1788).
+const BLADE_DOWN_DEG := 5.0
 ## How far the held mug may tilt off upright in any move clip, in degrees (#1788).
 const MUG_TILT_DEG := 10.0
 
@@ -98,7 +98,8 @@ func test_idle_holding_the_knife_the_wrist_points_the_blade_ahead_and_out() -> v
 
 
 ## #1788: holding the knife, in every sampled frame of every move clip the wrist's aim keeps the
-## blade (its hold's -Z on the Grip socket) ahead (-Z) and at most BLADE_UP_DEG up; holding a mug,
+## blade (its hold's -Z on the Grip socket) ahead (-Z) and BLADE_DOWN_DEG or more down (the elbow
+## straightened where the wrist cannot reach); holding a mug,
 ## it keeps the glass's up (the Grip socket's) within MUG_TILT_DEG of upright.
 func test_the_aim_keeps_the_blade_ahead_and_the_mug_upright_in_every_move_clip() -> void:
 	var rig := await _rig()
@@ -118,10 +119,9 @@ func test_the_aim_keeps_the_blade_ahead_and_the_mug_upright_in_every_move_clip()
 			var blade := _socket_in_rig(rig, &"Grip").basis * hold.basis * Vector3.FORWARD
 			blade = blade.normalized()
 			var at := "%s %d" % [clip, i]
-			assert_float(blade.z).override_failure_message(at).is_less(-0.7)
-			assert_float(rad_to_deg(asin(blade.y))).override_failure_message(at).is_less(
-				BLADE_UP_DEG
-			)
+			assert_float(blade.z).override_failure_message(at).is_less(-0.85)
+			var down := -rad_to_deg(asin(blade.y))
+			assert_float(down).override_failure_message(at).is_greater(BLADE_DOWN_DEG)
 		rig.set_grip(true, false, CharacterRig.Wrist.UPRIGHT)
 		_run(rig, 0.5)
 		for i: int in 8:

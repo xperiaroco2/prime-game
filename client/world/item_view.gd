@@ -38,9 +38,10 @@ const KNIFE_HANDLE_M := 0.1
 ## degree of it), its middle at KNIFE_AT, 3.5 cm or more off every finger, the blade out between
 ## the thumb and the index finger, the butt at the little finger. The art's wrist turns the hollow
 ## up and toward the body, so the hand holding it aims its wrist (wrist(): Wrist.BLADE,
-## CharacterRig's WristAim): the blade then points ahead, a little down and out, in the runs at
-## most about 35 degrees up. Measured once, on version 8's fist and body over every move clip's
-## cycle (no test holds it): no vertex of the body mesh inside the blade, the nearest 5.8 cm off.
+## CharacterRig's WristAim, which may straighten the elbow too): the blade then points ahead, a
+## little down and out, in every move clip (ARCHITECTURE §4.7.53). Measured once, on version 8's
+## fist and body over every move clip's cycle (no test holds it): no vertex of the body mesh
+## inside the blade.
 ## A look, "not a decision".
 const FIST_HOLLOW := Vector3(-0.34, 0.41, -0.85)
 const KNIFE_TURN := Basis(Vector3.UP, PI / 8.0) * Basis(Vector3.RIGHT, PI * 2.0 / 15.0)
@@ -48,12 +49,13 @@ const KNIFE_AT := Vector3(-0.02, 0.015, 0.02)
 ## A held mug (#1788, hand_hold), in the grip socket's frame: its grip (the handle's middle) at
 ## MUG_AT, the handle upright with the fingers through its top, and the glass behind the fist
 ## along the fist's hollow, turned MUG_TURN (150 degrees from the socket's forward toward its +X),
-## low enough that its top clears the wrist: as a hand carries a mug by its handle. The hand holds
-## it upright and turns the fist's hollow ahead and in (wrist(): Wrist.UPRIGHT), so the glass
-## stands behind and out of the fist, beside it from the front. Ahead of the fist or out of its
-## side the curled fingers went through the glass. A look, "not a decision".
+## low enough that its top clears the own forearm the runs raise: as a hand carries a mug by its
+## handle. The hand holds it upright and turns the fist's hollow back and a little in (wrist():
+## Wrist.UPRIGHT), so the glass sits out beside the fist, seen from the front and the out side.
+## Ahead of the fist or out of its side the curled fingers went through the glass. A look, "not a
+## decision".
 const MUG_TURN := Basis(Vector3.UP, -PI * 5.0 / 6.0)
-const MUG_AT := Vector3(-0.01, -0.03, 0.03)
+const MUG_AT := Vector3(-0.01, -0.04, 0.03)
 const UNKNOWN_COLOUR := Color(0.85, 0.3, 0.85)
 ## How far above the box an unknown kind's label floats, in metres.
 const LABEL_ABOVE := 0.15
