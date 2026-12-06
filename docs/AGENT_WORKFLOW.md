@@ -190,9 +190,21 @@ own `CLAUDE.md` apply there). It takes the card end to end and ends with a note 
 3. **Concepts** (player-facing pieces; a pure code card skips this step): several distinct concepts, each scored by a
    **fresh-context critic** (a subagent that did not write it) against the card, the GDD's tone and the quality bar.
    The best one, or a decision page with the options and a recommendation when the card leaves a taste choice open.
+   Every critic of a visible piece works by the critic protocol, `docs/critic/README.md` <!-- see #1789 -->:
+   - an open question in an art lead's role ("what looks wrong or unfinished, as a player would notice it?"), never
+     naming the defects already known;
+   - one subject per image, at least 512 px across; motion as strips of 4 to 6 key frames, never a whole-clip grid;
+   - a reference beside the build (the approved concept or build; for concepts, a reference picture);
+   - two or three independent blind critics, neutral file names; every finding is checked by eye; a critic of a
+     hand's shape runs on Opus;
+   - calibration: known-bad crops of the same kind (`docs/critic/calibration/`) hidden among the images; a critic
+     that misses one gives no verdict until the images or the prompt change.
 4. **Blueprint:** what gets built, where (files, scenes, ARCHITECTURE sections), the numbers, how it is tested.
-5. **Build** to the blueprint, checking each step against it; a visible piece passes its own gates and a critic
-   against its concept before anyone sees it.
+5. **Build** to the blueprint, checking each step against it; a visible piece passes its own gates and the
+   protocol's critics against its concept before anyone sees it. It reports done only after a **blind sweep** <!-- see #1789 -->: the
+   session and two or three calibrated critics see every close-up angle a player can see and every frame of every
+   clip, close up and at game distance, as the protocol's images; the PR lists the sweep, each finding's fate and the
+   calibration result.
 6. **Finish:** `/finish-task` (§4.2): verify, reviews, publish, the PR with a **video or shots** for anything visible,
    the handoff comment. Never merge. A fix of a piece an earlier card called done records a lesson (§7.4).
 7. **The note** that ends each turn: `done:` (the PR and CI links) / `running:` / `For you:` (numbered; only taste,
