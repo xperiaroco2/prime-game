@@ -91,12 +91,15 @@ static func plan(clip: StringName, rate := 1.0, carry := false) -> AvatarClips.P
 
 ## A character scene with `clips` (default: all AvatarClips plays) and `bones` (default: BONES);
 ## `arms_out`: its rest pose holds UpperArm.R out sideways (the art's bind pose), which every base
-## clip turns back down, so the rest pose and the pose the clips play differ.
+## clip turns back down, so the rest pose and the pose the clips play differ. `jog_wrist`: Jog_Fwd
+## (the grip clip) also keys Wrist.R at it (#1788: the wrist layer's keyed path); no clip keys it
+## otherwise.
 static func scene(
 	clips: Array[StringName] = AvatarClips.all_clips(),
 	bones: Array[StringName] = BONES,
 	arms_out := false,
-	dressed := false
+	dressed := false,
+	jog_wrist := Quaternion.IDENTITY
 ) -> PackedScene:
 	var root := Node3D.new()
 	root.name = "Fixture"
@@ -152,7 +155,13 @@ static func scene(
 	root.add_child(player)
 	var library := AnimationLibrary.new()
 	for clip: StringName in clips:
-		library.add_animation(clip, _clip(clip))
+		var animation := _clip(clip)
+		if clip == AvatarClips.JOG_FWD and not jog_wrist.is_equal_approx(Quaternion.IDENTITY):
+			var track := animation.add_track(Animation.TYPE_ROTATION_3D)
+			animation.track_set_path(track, NodePath(SKELETON_PATH + ":Wrist.R"))
+			animation.rotation_track_insert_key(track, 0.0, jog_wrist)
+			animation.rotation_track_insert_key(track, animation.length, jog_wrist)
+		library.add_animation(clip, animation)
 	player.add_animation_library(&"", library)
 	for node: Node in root.find_children("*", "", true, false):
 		node.owner = root

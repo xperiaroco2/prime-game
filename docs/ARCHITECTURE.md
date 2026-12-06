@@ -4796,8 +4796,9 @@ the four-digit hand of art#434, since #1788);
   library `rig/Grip`), over any clip, so an idle, walking, crouching hand closes round the item; it fades in and out
   in `GRIP_FADE_S` (0.15 s). For an item that turns the wrist (`ItemView.turns_wrist()`: the knife) the wrist layer
   fades in with it: the Hand socket's bone at its rotation in that frame (its rest where the clip keys none) times the
-  profile's `grip_wrist`, in the bone's own frame (the alien: 28° back, 34° toward the little finger, a 36° twist out;
-  the rig's `rig/Wrist`), over any clip; a mug (upright) and the empty hand keep the clips' wrist, and a profile
+  profile's `grip_wrist`, in the bone's own frame (the alien: Euler (−10°, 40°, −40°) in Godot's YXZ order about
+  `RightHand`'s own axes, Y along the hand and Z across the knuckles, which bends the hand 28° back and 34° toward
+  the little finger and twists it 36°; the rig's `rig/Wrist`), over any clip; a mug (upright) and the empty hand keep the clips' wrist, and a profile
   whose `grip_wrist` is the identity builds no wrist layer. `RemotePlayerBody.set_holding` drives both: `ItemViews`
   marks each body whose hand shows an item held in the fist every physics frame and opens the others' hands; a
   picture's puppet takes it at once. The fist holds the knife and the mugs (`ItemView.grips()`), on

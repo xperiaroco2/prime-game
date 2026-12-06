@@ -7,6 +7,9 @@ const Fixture := preload("res://tests/integration/client/player/character_fixtur
 const STEP := 1.0 / 60.0
 ## The fixture profile's wrist turn about X, in radians.
 const WRIST_TURN := 0.4
+## Jog_Fwd's (the grip clip's) key on Wrist.R in the keyed test: about another axis than the turn,
+## so the turn's order (in the bone's own frame) shows.
+const JOG_WRIST := Quaternion(Vector3.BACK, 0.3)
 
 
 ## Holding an item that turns the wrist (the knife), the Hand socket's bone (Wrist.R, which
@@ -43,6 +46,22 @@ func test_the_wrist_turns_only_for_an_item_that_turns_it() -> void:
 	assert_float(_angle(rig, &"Wrist.R")).is_equal_approx(WRIST_TURN, 0.01)
 
 
+## Where the grip clip keys the hand's bone, the wrist takes that key turned by grip_wrist in the
+## bone's own frame (key * turn), over any clip.
+func test_the_wrist_turns_the_grip_clip_s_key_in_the_bone_s_own_frame() -> void:
+	var turn := Quaternion(Vector3.RIGHT, WRIST_TURN)
+	var rig := _grip_rig(turn, JOG_WRIST)
+	rig.set_grip(true, false, true)
+	var want := JOG_WRIST * turn
+	# Not the parent's frame: the order shows with the key about Z and the turn about X.
+	assert_bool(want.is_equal_approx(turn * JOG_WRIST)).is_false()
+	for clip: StringName in [AvatarClips.IDLE, AvatarClips.CROUCH_FWD, AvatarClips.SPRINT_FWD]:
+		rig.apply(Fixture.plan(clip))
+		_run(rig, 0.5)
+		var have := rig.skeleton.get_bone_pose_rotation(rig.skeleton.find_bone(&"Wrist.R"))
+		assert_float(have.angle_to(want)).override_failure_message(clip).is_less(0.001)
+
+
 ## A profile that turns no wrist (grip_wrist IDENTITY) builds no wrist layer: the wrist plays its
 ## clips whatever the hand holds.
 func test_no_wrist_layer_without_the_profile_s_wrist_turn() -> void:
@@ -57,12 +76,13 @@ func test_no_wrist_layer_without_the_profile_s_wrist_turn() -> void:
 
 
 ## A rig of the fixture whose profile (slice_m1's names) takes its grip from Jog_Fwd and turns the
-## wrist by `wrist`.
-func _grip_rig(wrist := Quaternion.IDENTITY) -> CharacterRig:
+## wrist by `wrist`; `jog_wrist`: Jog_Fwd's key on Wrist.R (none: its rest).
+func _grip_rig(wrist := Quaternion.IDENTITY, jog_wrist := Quaternion.IDENTITY) -> CharacterRig:
 	var profile := CharacterProfile.slice_m1()
 	profile.grip_clip = AvatarClips.JOG_FWD
 	profile.grip_wrist = wrist
-	var character := CharacterSet.from_scene(Fixture.scene(), Fixture.ragdoll(), profile)
+	var scene := Fixture.scene(AvatarClips.all_clips(), Fixture.BONES, false, false, jog_wrist)
+	var character := CharacterSet.from_scene(scene, Fixture.ragdoll(), profile)
 	var rig := CharacterRig.make(character)
 	add_child(rig)
 	auto_free(rig)

@@ -114,10 +114,12 @@ static func alien() -> CharacterProfile:
 	# The runs' fist (version 8, art#431: the thumb folded down across the index's middle phalanx),
 	# the same through the run's cycle: the hand that holds an item.
 	out.grip_clip = AvatarClips.JOG_FWD
-	# The fist's hollow, along which the knife lies, runs up and toward the body in the art's wrist:
-	# turned 28 degrees back, 34 toward the little finger and twisted 36 out, the blade points
-	# ahead, out and 27 degrees up at the idle, 2.6 cm off the thigh in Crouch_Fwd and 5.9 cm or
-	# more off the body in every other move clip (measured once on version 8, #1788).
+	# The fist's hollow, along which the knife lies, runs up and toward the body in the art's wrist.
+	# Turned by these Euler angles (Godot's YXZ order, about RightHand's own X, Y along the hand and
+	# Z across the knuckles; searched on a 10-degree grid), the hand bends 28 degrees back and 34
+	# toward the little finger and twists 36 (its long axis's swing and the twist about it), and
+	# the blade points ahead, out and 27 degrees up at the idle, 2.6 cm off the thigh in Crouch_Fwd
+	# and 5.9 cm or more off the body in every other move clip (measured once on version 8, #1788).
 	out.grip_wrist = Quaternion.from_euler(
 		Vector3(deg_to_rad(-10.0), deg_to_rad(40.0), deg_to_rad(-40.0))
 	)
