@@ -671,6 +671,7 @@ func _add_grip_pose() -> bool:
 		return false
 	var source := player.get_animation(profile.grip_clip)
 	var bones := grip_bones()
+	var at := profile.grip_at_s
 	var pose := Animation.new()
 	pose.length = 1.0
 	pose.loop_mode = Animation.LOOP_LINEAR
@@ -678,17 +679,19 @@ func _add_grip_pose() -> bool:
 		var bone := source.track_get_path(track).get_concatenated_subnames()
 		if not bones.has(bone):
 			continue
-		var at := profile.grip_at_s
 		var type := source.track_get_type(track)
 		var own := pose.add_track(type)
 		pose.track_set_path(own, source.track_get_path(track))
 		match type:
 			Animation.TYPE_ROTATION_3D:
-				pose.rotation_track_insert_key(own, 0.0, source.rotation_track_interpolate(track, at))
+				var turn := source.rotation_track_interpolate(track, at)
+				pose.rotation_track_insert_key(own, 0.0, turn)
 			Animation.TYPE_POSITION_3D:
-				pose.position_track_insert_key(own, 0.0, source.position_track_interpolate(track, at))
+				var origin := source.position_track_interpolate(track, at)
+				pose.position_track_insert_key(own, 0.0, origin)
 			Animation.TYPE_SCALE_3D:
-				pose.scale_track_insert_key(own, 0.0, source.scale_track_interpolate(track, at))
+				var size := source.scale_track_interpolate(track, at)
+				pose.scale_track_insert_key(own, 0.0, size)
 			_:
 				pose.remove_track(own)
 	if pose.get_track_count() == 0:

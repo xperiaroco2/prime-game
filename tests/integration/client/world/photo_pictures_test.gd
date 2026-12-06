@@ -104,6 +104,10 @@ func test_the_held_item_goes_into_the_picture_with_its_puppet() -> void:
 	var views := puppet.find_children("*", "ItemView", true, false)
 	assert_int(views.size()).is_equal(1)
 	assert_int(PhotoLayers.layers_of(views[0])).is_equal(PhotoLayers.PHOTO)
+	# In the hand: held by its hold, the puppet's hand closed round it (#1788).
+	var view := views[0] as ItemView
+	assert_bool(view.transform.is_equal_approx(view.hand_hold())).is_true()
+	assert_bool(puppet.is_holding()).is_true()
 
 
 ## A belt item in the higher place alone (the row's belt places are not compacted) is drawn at the
@@ -118,6 +122,8 @@ func test_the_belt_is_drawn_as_the_live_view_draws_it() -> void:
 	var views := _pictures.puppets()[0].find_children("*", "ItemView", true, false)
 	assert_int(views.size()).is_equal(1)
 	assert_vector((views[0] as Node3D).position).is_equal(Vector3.ZERO)
+	# A belt item leaves the hand open (#1788).
+	assert_bool(_pictures.puppets()[0].is_holding()).is_false()
 
 
 func test_two_belt_items_take_both_belt_sockets() -> void:

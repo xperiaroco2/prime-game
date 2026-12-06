@@ -6,6 +6,7 @@ extends GdUnitTestSuite
 
 const Fixture := preload("res://tests/integration/client/player/character_fixture.gd")
 const STEP := 1.0 / 60.0
+const BODY := preload("res://client/player/remote_player_body.tscn")
 
 var _set: CharacterSet
 
@@ -129,7 +130,26 @@ func test_no_grip_layer_without_the_profile_s_grip_clip() -> void:
 	assert_float(_angle(rig, &"Finger.R")).is_equal_approx(0.0, 0.01)
 	var gripping := _grip_rig()
 	assert_bool(gripping.player.has_animation(CharacterRig.GRIP)).is_true()
-	assert_bool(gripping.player.get_animation_library(&"").has_animation(CharacterRig.GRIP_NAME)).is_false()
+	# The art's own library (every rig of the scene shares it) never gets the grip.
+	var art := gripping.player.get_animation_library(&"")
+	assert_bool(art.has_animation(CharacterRig.GRIP_NAME)).is_false()
+
+
+## #1788: a body marked holding before it has its character (ItemViews marks it every frame) closes
+## the new rig's hand at once.
+func test_a_body_holding_before_its_character_closes_the_new_hand() -> void:
+	var body := BODY.instantiate() as RemotePlayerBody
+	body.rules = FixtureModes.player_rules()
+	add_child(body)
+	auto_free(body)
+	body.set_holding(true)
+	var profile := CharacterProfile.slice_m1()
+	profile.grip_clip = AvatarClips.JOG_FWD
+	body.set_character(CharacterSet.from_scene(Fixture.scene(), Fixture.ragdoll(), profile))
+	assert_bool(body.is_holding()).is_true()
+	assert_float(body.character().grip_weight()).is_equal(1.0)
+	body.set_holding(false)
+	assert_bool(body.is_holding()).is_false()
 
 
 func test_a_one_shot_plays_over_the_base_and_returns() -> void:
