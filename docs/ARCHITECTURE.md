@@ -4800,12 +4800,12 @@ the four-digit hand of art#434, since #1788);
   hand point in the hand its clips play (a fist round a bun or a photo went through it; their holds wait for the
   art's). Both holds were searched once on version 8's fist (the grip pose's finger joints) and body over every move
   clip's cycle; no test holds the clearances, so a new fist or body needs them measured again. The knife in a fist
-  grip: the handle across the palm in the hollow (its middle at `KNIFE_AT`, 2.4 cm or more off every finger), the
-  blade out between the thumb and the index finger, 40° up from the socket's forward and 5° in (`KNIFE_TURN`, 21° off
-  the hollow's line), the butt at the little finger; it keeps 3 cm or more off the body except in `Crouch_Fwd`, whose
-  hand the art presses to the thigh with the hollow toward it: there the knife crosses the thigh by about 4 cm, a
-  10 cm blade too (no hold near the hollow's line clears it). Out of the fist's bottom, the handle left the heel of
-  the hand. A mug by its grip (`MugLooks.grip_of`) at `MUG_AT`, upright, the fingers through the handle's top, the
+  grip: the handle across the palm in the hollow (its middle at `KNIFE_AT`, 2.9 cm or more off every finger), the
+  blade out between the thumb and the index finger, ahead, 5° up and 20° in (`KNIFE_TURN`, 19° off the hollow's line,
+  which the art turns up and in), the butt at the little finger; it keeps 5 cm or more off the body and the own
+  forearm except in `Crouch_Fwd`, whose hand the art presses to the thigh with the hollow toward it: there the knife
+  crosses the thigh, a 10 cm blade too (no hold near the hollow's line clears it). Nearer the hollow's line the blade
+  ran up the forearm into the torso; out of the fist's bottom, the handle left the heel of the hand. A mug by its grip (`MugLooks.grip_of`) at `MUG_AT`, upright, the fingers through the handle's top, the
   glass behind the fist and out (`MUG_TURN`, 150° from the forward), low enough that its top clears the wrist. Ahead
   of the fist, the curled fingers went through the glass and the glass ran into the hip and thigh. The package's fist
   is loose, its little finger straight: seen from the palm side the fingers part. The jump's clips are slots

@@ -34,15 +34,16 @@ const KNIFE_COLOUR := Color(0.7, 0.72, 0.75)
 ## in the fist, the rest (the blade) out of the fist.
 const KNIFE_HANDLE_M := 0.1
 ## The held knife (#1788), in the grip socket's frame: a fist grip, the handle across the palm in
-## the fist's hollow (its middle at KNIFE_AT, 2.4 cm or more off every finger), the blade out
-## between the thumb and the index finger, 40 degrees up from the socket's forward and 5 inward
-## (KNIFE_TURN, 21 degrees off the hollow's line), the butt at the little finger. Measured once,
-## on version 8's fist and body over every move clip's cycle (no test holds it): the knife keeps
-## 3 cm or more off the body, but in Crouch_Fwd, whose hand the art presses to the thigh with the
-## hollow toward it, it crosses the thigh by about 4 cm, a 10 cm blade too. A look, "not a
+## the fist's hollow (its middle at KNIFE_AT, 2.9 cm or more off every finger), the blade out
+## between the thumb and the index finger, ahead, 5 degrees up and 20 inward (KNIFE_TURN, 19
+## degrees off the hollow's line, which the art turns up and in), the butt at the little finger.
+## Measured once, on version 8's fist and body over every move clip's cycle (no test holds it):
+## the knife keeps 5 cm or more off the body and the own forearm, but in Crouch_Fwd, whose hand
+## the art presses to the thigh with the hollow toward it, it crosses the thigh, a 10 cm blade
+## too. Nearer the hollow's line the blade ran up the forearm into the torso. A look, "not a
 ## decision".
-const KNIFE_TURN := Basis(Vector3.UP, PI / 36.0) * Basis(Vector3.RIGHT, PI * 2.0 / 9.0)
-const KNIFE_AT := Vector3(-0.03, 0.02, 0.03)
+const KNIFE_TURN := Basis(Vector3.UP, PI / 9.0) * Basis(Vector3.RIGHT, PI / 36.0)
+const KNIFE_AT := Vector3(-0.01, 0.02, 0.02)
 ## A held mug (#1788, hand_hold), in the grip socket's frame: its grip (the handle's middle) at
 ## MUG_AT, the handle upright with the fingers through its top, and the glass behind the fist
 ## turned MUG_TURN out (150 degrees from the socket's forward toward its +X), low enough that its
