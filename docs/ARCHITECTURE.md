@@ -4797,12 +4797,16 @@ the four-digit hand of art#434, since #1788);
   fist holds the knife and the mugs (`ItemView.grips()`), on `RemotePlayerBody.grip_point()` (the profile's Grip
   socket in the fist's hollow, else the hand point) by `ItemView.hand_hold()`; any other one-handed kind stays on the
   hand point in the hand its clips play (a fist round a bun or a photo went through it; their holds wait for the
-  art's). The knife's handle middle on the point, its blade out
-  past the thumb turned 20° down and 20° out from the fist's line (`KNIFE_TURN`: along the line, the art's relaxed
-  hands, thumb side to the body, ran it into the thigh crouching; turned, it keeps about 5 cm off the body over every
-  move clip's cycle); a mug by its grip (`MugLooks.grip_of`) 3 cm ahead of the point in the fist's front, upright,
-  the glass ahead and 45° out (`MUG_TURN`: seen from ahead and at a player's distance; behind the fist it hid and ran
-  into the wrist). The jump's clips are slots
+  art's). Both holds were searched on the art's fist (the grip pose's finger joints) and its body over every move
+  clip's cycle. The knife's handle middle at `KNIFE_AT` from the point, its blade 60° down from the socket's forward
+  out of the fist's bottom, between the curled fingers and the palm (`KNIFE_TURN`; the handle 1.6 cm or more off every
+  finger, the blade 4.4 cm or more off the body). Along the fist's hollow, which the art turns toward the body, the
+  blade crossed the groin and ran 9 cm into the thigh crouching; 40° off the hollow, the handle crossed the fingers. A
+  mug by its grip (`MugLooks.grip_of`) at `MUG_AT` in the hollow, upright, the fingers through the handle, the glass
+  behind the fist and out (`MUG_TURN`, 150° from the forward; the handle 1.8 cm or more off every finger, the glass
+  3.5 cm or more off the body). Ahead of the fist, the curled fingers went through the glass and the glass ran into
+  the hip and thigh. The package's fist is loose, its little finger straight: seen from the palm side the fingers
+  part. The jump's clips are slots
   where the character has them (#1772; an Idle stands in otherwise): `Jump_Start` once from the profile's
   `jump_takeoff_s` (a client sees the jump only once the body has left the floor; the alien's key 4 of 24 a second),
   `Jump_Air` looping, `Jump_Land` once, each restarting when switched to. All with no root motion (the
@@ -5522,7 +5526,7 @@ with a transparent background, no SSAO, SSIL, SDFGI, fog or glow, and no shadow 
   one-handed grip, so with a mug the state clips stay the empty hand's and the right fist's morph (`fist`) is held at
   `GRIP` (0.45, part-open) after every clip apply (the mixer's `mixer_applied`); the left fist stays the clip's.
   `FpHands.attach` adds the mug kinds to `hidden_kinds` when the package has the `RightHand` bone; without it the hand
-  item draws the mug. Others see it at the holder's hand point by its grip (the placeholder's `MugLooks.IN_HAND`, half
+  item draws the mug. Others see it at the holder's grip point by its grip (the placeholder's `MugLooks.IN_HAND`, half
   its height, lower), held as `ItemView.hand_hold()` says, the hand closed by the rig's grip (§4.7.53). The art's mug and grip pose, when present, replace the
   placeholder, `MUG_AT` and `GRIP` (#1697, art#392's contract): `MugLooks` builds `assets/environment/mug/mug.glb` when
   present (its `Beer` hidden for `mug_empty`, size `ART_SIZE`); a look's grip (`MugLooks.grip_of`) is its `Grip` (+Y up

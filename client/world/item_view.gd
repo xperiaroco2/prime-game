@@ -30,20 +30,26 @@ const CRYSTAL_CHARGE: Dictionary[StringName, float] = {
 ## The crystal model's bounds (energy_crystal.glb: 0.136 m wide, 0.349 m from its origin up).
 const CRYSTAL_SIZE := Vector3(0.14, 0.35, 0.14)
 const KNIFE_COLOUR := Color(0.7, 0.72, 0.75)
-## The knife's back in a closed hand (#1788, hand_hold), metres: the handle, its middle on the
-## socket's point, the rest (the blade) out past the thumb.
+## The knife's back in a closed hand (#1788, hand_hold), metres: the handle, its middle at KNIFE_AT
+## in the fist, the rest (the blade) out of the fist.
 const KNIFE_HANDLE_M := 0.1
-## The held knife's turn from the fist's line (#1788): 20 degrees down and 20 out (the socket's +X,
-## away from the body). The art's relaxed hands turn the thumb side toward the thighs and belly, so
-## along the fist the blade ran into the thigh crouching; turned, it keeps about 5 cm off the body
-## over every move clip's cycle (measured on the art). A look, "not a decision".
-const KNIFE_TURN := Basis(Vector3.UP, -PI / 9.0) * Basis(Vector3.RIGHT, -PI / 9.0)
-## A held mug (#1788, hand_hold): its grip (the handle's middle) MUG_FORWARD_M ahead of the socket's
-## point, in the front of the fist, and its glass in front of the fist turned MUG_TURN out (45
-## degrees toward the socket's +X): seen from ahead and the side, off the folded thumb and the
-## thigh. Behind the fist it hid from the front and ran into the wrist. A look, "not a decision".
-const MUG_TURN := Basis(Vector3.UP, -PI / 4.0)
-const MUG_FORWARD_M := 0.03
+## The held knife (#1788), in the grip socket's frame: the handle's middle KNIFE_AT from the
+## point, the blade turned KNIFE_TURN from the socket's forward, 60 degrees down, out of the
+## fist's bottom between the curled fingers and the palm. Measured on the art's fist over every
+## move clip's cycle (the handle 1.6 cm or more off every finger, the blade 4.4 cm or more off the
+## body): along the fist's hollow the blade crossed the groin and ran 9 cm into the thigh
+## crouching (the art turns the hollow toward the body), and 40 degrees off it the handle crossed
+## the fingers. A look, "not a decision".
+const KNIFE_TURN := Basis(Vector3.RIGHT, -PI / 3.0)
+const KNIFE_AT := Vector3(0.01, -0.02, 0.02)
+## A held mug (#1788, hand_hold), in the grip socket's frame: its grip (the handle's middle) at
+## MUG_AT in the fist's hollow, the handle upright with the fingers through it, and the glass
+## behind the fist turned MUG_TURN out (150 degrees from the socket's forward toward its +X).
+## Measured on the art's fist over every move clip's cycle (the handle 1.8 cm or more off every
+## finger, the glass 3.5 cm or more off the body): ahead of the fist the curled fingers went
+## through the glass and the glass ran into the hip and thigh. A look, "not a decision".
+const MUG_TURN := Basis(Vector3.UP, -PI * 5.0 / 6.0)
+const MUG_AT := Vector3(-0.01, 0.02, 0.03)
 const UNKNOWN_COLOUR := Color(0.85, 0.3, 0.85)
 ## How far above the box an unknown kind's label floats, in metres.
 const LABEL_ABOVE := 0.15
@@ -129,19 +135,18 @@ func grips() -> bool:
 
 ## Where this view sits on the socket it is held at, in the socket's frame (#1788; a socket stands
 ## upright in the rig at the idle, its -Z the character's forward): in the fist (grips(), the Grip
-## socket in its hollow) a mug by its grip (MugLooks.grip_of: the handle in the front of the fist,
-## MUG_TURN, MUG_FORWARD_M), the knife's handle in the fist and its blade out past the thumb
-## (KNIFE_TURN); any other kind on the hand point.
+## socket in its hollow) a mug by its grip (MugLooks.grip_of: the handle in the fist, MUG_AT,
+## MUG_TURN), the knife's handle in the fist and its blade out of it (KNIFE_AT, KNIFE_TURN); any
+## other kind on the hand point.
 func hand_hold() -> Transform3D:
 	if MugLooks.has(kind):
-		var grip := Transform3D(MUG_TURN, MUG_TURN * (Vector3.FORWARD * MUG_FORWARD_M))
-		return grip * MugLooks.grip_of(_look).affine_inverse()
+		return Transform3D(MUG_TURN, MUG_AT) * MugLooks.grip_of(_look).affine_inverse()
 	if kind == &"knife":
 		# The look's origin is its bottom's middle: the handle's middle half the height up and
 		# half the length less half the handle back.
 		var size := size_of(kind)
 		var handle := Vector3(0.0, size.y * 0.5, size.z * 0.5 - KNIFE_HANDLE_M * 0.5)
-		return Transform3D(KNIFE_TURN, KNIFE_TURN * -handle)
+		return Transform3D(KNIFE_TURN, KNIFE_AT - KNIFE_TURN * handle)
 	return Transform3D.IDENTITY
 
 

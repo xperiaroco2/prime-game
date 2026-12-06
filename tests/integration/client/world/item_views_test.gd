@@ -280,11 +280,11 @@ func test_a_mug_hangs_round_the_middle_of_another_players_hand() -> void:
 	var point := _avatars.body_of(OTHER).grip_point()
 	var view := _items.view_of(1)
 	# Its grip by the hand point: the art's Grip (#1697), else the placeholder's middle; upright,
-	# just ahead of the point in the fist's front, the glass ahead and out (#1788, hand_hold).
+	# at MUG_AT from the point in the fist's hollow, the glass behind and out (#1788, hand_hold).
 	_assert_held(view, point)
 	var grip := view.global_transform * MugLooks.grip_of(view.look())
-	var gap := grip.origin.distance_to(point.global_position)
-	assert_float(gap).is_equal_approx(ItemView.MUG_FORWARD_M, 1e-4)
+	var at := point.global_transform * ItemView.MUG_AT
+	assert_vector(grip.origin).is_equal_approx(at, Vector3.ONE * 1e-4)
 	assert_vector(grip.basis.y).is_equal_approx(point.global_basis.y, Vector3.ONE * 1e-4)
 	assert_int(view.find_children("*", "Label3D", true, false).size()).is_zero()
 
