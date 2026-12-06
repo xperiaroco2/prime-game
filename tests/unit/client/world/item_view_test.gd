@@ -13,25 +13,31 @@ func test_the_crystal_kinds_take_the_crystal_s_size() -> void:
 	assert_bool(ItemView.size_of(&"wrench").is_equal_approx(ItemView.UNKNOWN_SIZE)).is_true()
 
 
-## #1788: the knife lies along the fist, the handle's middle on the hand point and the blade
-## forward (-Z) past the thumb, its middle at the point's height; a mug hangs by its grip, the
-## glass behind the fist; any other kind sits on the point.
+## #1788: the knife's handle middle sits on the hand point and its blade points ahead (-Z), turned
+## down and out (+X) from the fist's line; a mug hangs by its grip just ahead of the point, upright,
+## the glass ahead and out; any other kind sits on the point.
 func test_a_knife_and_a_mug_are_held_by_their_hold() -> void:
 	var knife: ItemView = auto_free(ItemView.make(1, &"knife", Color.WHITE))
 	var hold := knife.hand_hold()
-	var length := ItemView.size_of(&"knife").z
-	var back := hold * Vector3(0.0, 0.0, length * 0.5)
-	var front := hold * Vector3(0.0, 0.0, -length * 0.5)
-	assert_float(back.z).is_equal_approx(ItemView.KNIFE_HANDLE_M * 0.5, 1e-6)
-	assert_float(front.z).is_less(-length * 0.5)
-	var middle := hold * (Vector3.UP * (ItemView.size_of(&"knife").y * 0.5))
-	assert_float(middle.y).is_equal_approx(0.0, 1e-6)
+	var size := ItemView.size_of(&"knife")
+	var handle := Vector3(0.0, size.y * 0.5, size.z * 0.5 - ItemView.KNIFE_HANDLE_M * 0.5)
+	assert_vector(hold * handle).is_equal_approx(Vector3.ZERO, Vector3.ONE * 1e-6)
+	var blade := hold.basis * Vector3.FORWARD
+	assert_float(blade.z).is_less(-0.8)
+	assert_float(blade.x).is_greater(0.2)
+	assert_float(blade.y).is_less(-0.2)
+	# The tip, the look's front, lies ahead of the point by the knife's length less the handle's half.
+	var tip := hold * Vector3(0.0, size.y * 0.5, -size.z * 0.5)
+	assert_float(tip.length()).is_equal_approx(size.z - ItemView.KNIFE_HANDLE_M * 0.5, 1e-6)
 	var mug: ItemView = auto_free(ItemView.make(2, &"mug", Color.WHITE))
 	var grip := mug.hand_hold() * MugLooks.grip_of(mug.look())
-	assert_vector(grip.origin).is_equal_approx(Vector3.ZERO, Vector3.ONE * 1e-5)
+	assert_float(grip.origin.length()).is_equal_approx(ItemView.MUG_FORWARD_M, 1e-5)
+	assert_float(grip.origin.z).is_less(0.0)
 	assert_vector(grip.basis.y).is_equal_approx(Vector3.UP, Vector3.ONE * 1e-5)
-	# The grip's -Z runs from the handle to the glass: behind the fist (+Z).
-	assert_float((grip.basis * Vector3.FORWARD).z).is_greater(0.9)
+	# The grip's -Z runs from the handle to the glass: ahead (-Z) and out (+X).
+	var glass := grip.basis * Vector3.FORWARD
+	assert_float(glass.z).is_less(-0.5)
+	assert_float(glass.x).is_greater(0.5)
 	var other: ItemView = auto_free(ItemView.make(3, &"wrench", Color.WHITE))
 	assert_that(other.hand_hold()).is_equal(Transform3D.IDENTITY)
 

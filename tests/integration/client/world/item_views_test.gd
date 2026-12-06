@@ -106,6 +106,18 @@ func test_another_players_items_hang_at_its_attach_points() -> void:
 	assert_bool(body.is_holding()).is_false()
 
 
+## #1788: clearing the views (a new level, the end of a match) opens every hand they closed.
+func test_clearing_the_views_opens_the_hands_they_closed() -> void:
+	_other_at(Vector3(4, 0, 0))
+	_spawn(1, &"knife", Vector3.ZERO)
+	_model.fold(&"ItemPickedUp", {"peer": OTHER, "item": 1})
+	await _drawn()
+	var body := _avatars.body_of(OTHER)
+	assert_bool(body.is_holding()).is_true()
+	_items.clear()
+	assert_bool(body.is_holding()).is_false()
+
+
 func test_a_crystal_in_a_charger_is_the_charger_s_to_draw_until_it_is_taken() -> void:
 	# #1556: the host locks a loaded crystal at the charger and sends no ItemPlaced, so the
 	# CrystalChanged naming the charger takes it out of the loader's hand; the charger's look draws
@@ -253,13 +265,13 @@ func test_a_mug_hangs_round_the_middle_of_another_players_hand() -> void:
 	await _drawn()
 	var point := _avatars.body_of(OTHER).hand_point()
 	var view := _items.view_of(1)
-	# Its grip on the hand point: the art's Grip (#1697), else the placeholder's middle; upright,
-	# turned half round so the glass is behind the fist (#1788, ItemView.MUG_TURN).
+	# Its grip by the hand point: the art's Grip (#1697), else the placeholder's middle; upright,
+	# just ahead of the point in the fist's front, the glass ahead and out (#1788, hand_hold).
 	_assert_held(view, point)
 	var grip := view.global_transform * MugLooks.grip_of(view.look())
-	assert_vector(grip.origin).is_equal_approx(point.global_position, Vector3.ONE * 1e-4)
+	var gap := grip.origin.distance_to(point.global_position)
+	assert_float(gap).is_equal_approx(ItemView.MUG_FORWARD_M, 1e-4)
 	assert_vector(grip.basis.y).is_equal_approx(point.global_basis.y, Vector3.ONE * 1e-4)
-	assert_vector(grip.basis.z).is_equal_approx(-point.global_basis.z, Vector3.ONE * 1e-4)
 	assert_int(view.find_children("*", "Label3D", true, false).size()).is_zero()
 
 
@@ -374,7 +386,8 @@ func _assert_at(view: ItemView, point: Node3D) -> void:
 func _assert_held(view: ItemView, point: Node3D) -> void:
 	var at := point.global_transform * view.hand_hold()
 	assert_vector(view.global_position).is_equal_approx(at.origin, Vector3.ONE * 1e-4)
-	assert_vector(view.global_basis.z).is_equal_approx(at.basis.z, Vector3.ONE * 1e-4)
+	for axis: int in 3:
+		assert_vector(view.global_basis[axis]).is_equal_approx(at.basis[axis], Vector3.ONE * 1e-4)
 	assert_bool(view.is_look_shown()).is_true()
 
 

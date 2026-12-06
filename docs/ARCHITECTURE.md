@@ -2682,7 +2682,7 @@ them to `server/`'s). `client/ui/` holds the screens, built in code under `GameU
   light skipping the stations' meshes and the first-person hands and casting shadows, so it stops at walls as the photo
   flash's does, and at the first-person hands' 40 % in a hand item; the labelled box only without the Git LFS model);
   the bar's mugs are `MugLooks`' (the art's mug, else a placeholder). `ItemViews` places one per model item: where it
-  lies, at a remote holder's `RemotePlayerBody` attach point (`hand_point()`, a mug by its grip, `MugLooks.grip_of`;
+  lies, at a remote holder's `RemotePlayerBody` attach point (`hand_point()` by `ItemView.hand_hold()`, §4.7.53;
   `belt_point()`, `carry_point()` for a two-handed kind), on the ground at the body while that holder is downed (the own
   player too, whose first-person hand then shows nothing), hidden while it has no body drawn and when the own living
   player holds it; in flight, on its arc (§4.7.52). Each view joins `SightHider.GROUP` and gives `sight_point()`; the
@@ -4793,9 +4793,12 @@ the four-digit hand of art#434, since #1788);
   library `rig/Grip`), over any clip, so an idle, walking, crouching hand closes round the item; it fades in and out
   in `GRIP_FADE_S` (0.15 s). `RemotePlayerBody.set_holding` drives it: `ItemViews` marks each body whose hand shows
   a one-handed item every physics frame and opens the others' hands; a picture's puppet takes it at once. The
-  held item sits on the Hand socket by `ItemView.hand_hold()`: a knife lies along the fist, the handle's middle on
-  the point and the blade forward past the thumb; a mug hangs by its grip (`MugLooks`), turned so the glass is
-  behind the fist (forward, it ran into the folded thumb); any other kind sits on the point. The jump's clips are slots
+  held item sits on the Hand socket by `ItemView.hand_hold()`: a knife's handle middle on the point, its blade out
+  past the thumb turned 20° down and 20° out from the fist's line (`KNIFE_TURN`: along the line, the art's relaxed
+  hands, thumb side to the body, ran it into the thigh crouching; turned, it keeps about 5 cm off the body over every
+  move clip's cycle); a mug by its grip (`MugLooks.grip_of`) 3 cm ahead of the point in the fist's front, upright,
+  the glass ahead and 45° out (`MUG_TURN`: seen from ahead and at a player's distance; behind the fist it hid and ran
+  into the wrist); any other kind sits on the point. The jump's clips are slots
   where the character has them (#1772; an Idle stands in otherwise): `Jump_Start` once from the profile's
   `jump_takeoff_s` (a client sees the jump only once the body has left the floor; the alien's key 4 of 24 a second),
   `Jump_Air` looping, `Jump_Land` once, each restarting when switched to. All with no root motion (the
@@ -5515,10 +5518,10 @@ with a transparent background, no SSAO, SSIL, SDFGI, fog or glow, and no shadow 
   `GRIP` (0.45, part-open) after every clip apply (the mixer's `mixer_applied`); the left fist stays the clip's.
   `FpHands.attach` adds the mug kinds to `hidden_kinds` when the package has the `RightHand` bone; without it the hand
   item draws the mug. Others see it at the holder's hand point by its grip (the placeholder's `MugLooks.IN_HAND`, half
-  its height, lower), so the hand closes round its middle. The art's mug and grip pose, when present, replace the
+  its height, lower), held as `ItemView.hand_hold()` says, the hand closed by the rig's grip (§4.7.53). The art's mug and grip pose, when present, replace the
   placeholder, `MUG_AT` and `GRIP` (#1697, art#392's contract): `MugLooks` builds `assets/environment/mug/mug.glb` when
   present (its `Beer` hidden for `mug_empty`, size `ART_SIZE`); a look's grip (`MugLooks.grip_of`) is its `Grip` (+Y up
-  the handle, -Z to the mug's axis), else the placeholder's middle, and the others' hand point holds the mug by it; the
+  the handle, -Z to the mug's axis), else the placeholder's middle, and the others' hand holds the mug by it; the
   hands seat it by its grip on the package's `MugSocket` and play `Mug_Idle` and `Mug_Run` with no fist held (through a
   hit `Mug_Idle`'s fist stands: `Punch` keys a closed one), each part independent (socket without clips keeps `GRIP`;
   clips without socket use the code's `MugGrip`). Gap: the mirror draws no held mug (§4.7.68).
