@@ -275,7 +275,7 @@ func _place_at_body(view: ItemView, item: ClientModel.Item, body: RemotePlayerBo
 		at = at.translated_local(SECOND_BELT_OFFSET)
 	elif gripped:
 		at = at * view.hand_hold()
-		body.set_holding(true, false, view.turns_wrist())
+		body.set_holding(true, false, view.wrist())
 		_holding_now.append(body)
 	view.global_transform = at
 	view.show_look(true)

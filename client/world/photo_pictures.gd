@@ -291,7 +291,7 @@ func _hold(body: RemotePlayerBody, id: int, belted: bool, second := false) -> vo
 		view.position = ItemViews.SECOND_BELT_OFFSET
 	elif gripped:
 		view.transform = view.hand_hold()
-		body.set_holding(true, true, view.turns_wrist())
+		body.set_holding(true, true, view.wrist())
 
 
 func _free(render: Render) -> void:

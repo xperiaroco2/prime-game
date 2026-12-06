@@ -102,9 +102,9 @@ var _lips := Color(0.0, 0.0, 0.0, 0.0)
 var _detail := Color(0.0, 0.0, 0.0, 0.0)
 ## Whether body_yaw holds a drawn pose's yaw yet: the first pose (and snap_look) seeds it.
 var _body_seeded := false
-## Whether the hand holds an item, and one that turns the wrist (set_holding, #1788).
+## Whether the hand holds an item, and what its wrist does (set_holding, #1788).
 var _holding := false
-var _wrist := false
+var _wrist := CharacterRig.Wrist.CLIPS
 
 @onready var _shape: CollisionShape3D = $CollisionShape3D
 @onready var _mesh: MeshInstance3D = $Mesh
@@ -185,12 +185,12 @@ func apply_plan(plan: AvatarClips.Plan) -> void:
 
 
 ## Whether the hand holds an item (#1788; ItemViews, a picture's puppet): the character's hand
-## closes round it (CharacterRig.set_grip), `at_once` without the fade, and turns its wrist for
-## an item that turns it (`wrist`, ItemView.turns_wrist); kept for a character set later. Nothing
-## to see on the capsule.
-func set_holding(on: bool, at_once := false, wrist := false) -> void:
+## closes round it (CharacterRig.set_grip), `at_once` without the fade, its wrist as the item
+## asks (`wrist`, ItemView.wrist: a blade held ahead, a mug upright); kept for a character set
+## later. Nothing to see on the capsule.
+func set_holding(on: bool, at_once := false, wrist := CharacterRig.Wrist.CLIPS) -> void:
 	_holding = on
-	_wrist = on and wrist
+	_wrist = wrist if on else CharacterRig.Wrist.CLIPS
 	if _rig != null:
 		_rig.set_grip(on, at_once, _wrist)
 
@@ -199,8 +199,8 @@ func is_holding() -> bool:
 	return _holding
 
 
-## Whether the held item turns the wrist (set_holding).
-func turns_wrist() -> bool:
+## What the held item's wrist does (set_holding; CLIPS while holding nothing).
+func wrist() -> CharacterRig.Wrist:
 	return _wrist
 
 

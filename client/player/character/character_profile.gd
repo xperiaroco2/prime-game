@@ -36,11 +36,15 @@ var jump_takeoff_s := 0.0
 ## play their clips).
 var grip_clip: StringName = &""
 var grip_at_s := 0.0
-## The wrist's turn for an item held in the fist that turns it (#1788, ItemView.turns_wrist: the
-## knife): while it is held, the Hand socket's bone takes its rotation in `grip_clip` at
-## `grip_at_s` times this turn (in the bone's own frame), over whatever clip plays, so the blade
-## points ahead and off the body. IDENTITY: no wrist layer (the clips' wrist, as for a mug).
+## The wrist's turn for a blade held in the fist (#1788, ItemView.wrist: the knife's
+## CharacterRig.Wrist.BLADE): while it is held, the Hand socket's bone takes its rotation in
+## `grip_clip` at `grip_at_s` times this turn (in the bone's own frame), over whatever clip plays,
+## so the blade points ahead and off the body. IDENTITY: no wrist layer (no blade aim either).
 var grip_wrist := Quaternion.IDENTITY
+## The held blade's line in the fist, in the Grip socket's frame (#1788; the knife lies along it,
+## ItemView.FIST_HOLLOW): with the wrist layer, CharacterRig's WristAim turns the hand every frame
+## so it points CharacterRig.AIM_AHEAD. ZERO: no aim (the wrist layer's fixed turn alone).
+var grip_aim := Vector3.ZERO
 ## The factor the GLB is imported at (its `.import` nodes/root_scale, applied to the meshes, the
 ## skeleton and the clips) and the ragdoll data is scaled by: the art's sizes to the game's eye.
 var scale := 1.0
@@ -123,6 +127,8 @@ static func alien() -> CharacterProfile:
 	out.grip_wrist = Quaternion.from_euler(
 		Vector3(deg_to_rad(-10.0), deg_to_rad(40.0), deg_to_rad(-40.0))
 	)
+	# The fist's hollow, little finger to index (measured on the fist, as ItemView.FIST_HOLLOW).
+	out.grip_aim = Vector3(-0.34, 0.41, -0.85)
 	out.carry_root = &"Chest"
 	out.sockets = {
 		&"Hand": [&"RightHand", Vector3(-0.0213, 0.1443, 0.0022) * ALIEN_SCALE, false],

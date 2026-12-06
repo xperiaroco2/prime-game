@@ -42,9 +42,9 @@ func test_a_knife_and_a_mug_are_held_by_their_hold() -> void:
 	assert_bool(knife.grips()).is_true()
 	assert_bool(mug.grips()).is_true()
 	assert_bool(other.grips()).is_false()
-	assert_bool(knife.turns_wrist()).is_true()
-	assert_bool(mug.turns_wrist()).is_false()
-	assert_bool(other.turns_wrist()).is_false()
+	assert_int(knife.wrist()).is_equal(CharacterRig.Wrist.BLADE)
+	assert_int(mug.wrist()).is_equal(CharacterRig.Wrist.UPRIGHT)
+	assert_int(other.wrist()).is_equal(CharacterRig.Wrist.CLIPS)
 
 
 func test_a_crystal_is_its_model_or_else_the_labelled_box() -> void:

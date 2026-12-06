@@ -1,7 +1,7 @@
 extends Node3D
 ## The item in the shipped character's hand for `tools\run.cmd shot` (#1788, ARCHITECTURE §4.7.53):
 ## one remote body wearing the shipped character with `kind` in its hand as ItemViews draws it (a
-## knife or a mug on the Grip socket by its hold, the hand closed, the knife's wrist turned; any
+## knife or a mug on the Grip socket by its hold, the hand closed, its wrist as the item asks; any
 ## other kind on the Hand socket), playing `base`, turned so its right hand faces the camera.
 ## `close` frames the hand from 0.6 m (the camera follows it every frame, so a moving clip stays in
 ## the shot); else the body from a player's distance at the game's eye height. Without the LFS art
@@ -37,7 +37,7 @@ func _ready() -> void:
 	# As ItemViews places it: a kind held in the fist by its hold, the hand closed round it.
 	if held.grips():
 		held.transform = held.hand_hold()
-		_body.set_holding(true, true, held.turns_wrist())
+		_body.set_holding(true, true, held.wrist())
 	_body.apply_plan(_plan())
 	_camera = Camera3D.new()
 	add_child(_camera)

@@ -16,6 +16,20 @@ const NEAR := 0.06
 ## How far the Grip socket may sit from the middle of the closed middle finger (its proximal joint
 ## to its distal one), in metres: inside the fist (#1788).
 const IN_FIST := 0.035
+const Fixture := preload("res://tests/integration/client/player/character_fixture.gd")
+## The move clips a held item is checked in (#1788).
+const MOVE_CLIPS: Array[StringName] = [
+	AvatarClips.IDLE,
+	AvatarClips.WALK,
+	AvatarClips.JOG_FWD,
+	AvatarClips.SPRINT_FWD,
+	AvatarClips.CROUCH_IDLE,
+	AvatarClips.CROUCH_FWD,
+]
+## How far up the held knife's blade may point in any move clip, in degrees (#1788).
+const BLADE_UP_DEG := 40.0
+## How far the held mug may tilt off upright in any move clip, in degrees (#1788).
+const MUG_TILT_DEG := 10.0
 
 
 ## Idle, the Hand socket is in the right hand's fingers: by the middle finger's base, below the
@@ -75,12 +89,47 @@ func test_idle_holding_the_knife_the_wrist_points_the_blade_ahead_and_out() -> v
 	rig.set_grip(true, true)
 	var hollow := (_socket_in_rig(rig, &"Grip").basis * hold.basis * Vector3.FORWARD).normalized()
 	assert_float(hollow.x).is_less(0.0)
-	rig.set_grip(true, true, true)
+	rig.set_grip(true, true, CharacterRig.Wrist.BLADE)
 	assert_float(rig.wrist_weight()).is_equal(1.0)
 	var blade := (_socket_in_rig(rig, &"Grip").basis * hold.basis * Vector3.FORWARD).normalized()
 	assert_float(blade.z).is_less(-0.7)
 	assert_float(blade.x).is_greater(0.1)
 	assert_float(rad_to_deg(asin(blade.y))).is_less(40.0)
+
+
+## #1788: holding the knife, in every sampled frame of every move clip the wrist's aim keeps the
+## blade (its hold's -Z on the Grip socket) ahead (-Z) and at most BLADE_UP_DEG up; holding a mug,
+## it keeps the glass's up (the Grip socket's) within MUG_TILT_DEG of upright.
+func test_the_aim_keeps_the_blade_ahead_and_the_mug_upright_in_every_move_clip() -> void:
+	var rig := await _rig()
+	if rig == null:
+		return
+	assert_object(rig.aim()).is_not_null()
+	var knife := ItemView.make(1, &"knife", Color.WHITE)
+	var hold := knife.hand_hold()
+	knife.free()
+	for clip: StringName in MOVE_CLIPS:
+		rig.apply(Fixture.plan(clip))
+		rig.set_grip(true, false, CharacterRig.Wrist.BLADE)
+		_run(rig, 0.5)
+		for i: int in 8:
+			_run(rig, 0.15)
+			await rig.skeleton.skeleton_updated
+			var blade := _socket_in_rig(rig, &"Grip").basis * hold.basis * Vector3.FORWARD
+			blade = blade.normalized()
+			var at := "%s %d" % [clip, i]
+			assert_float(blade.z).override_failure_message(at).is_less(-0.7)
+			assert_float(rad_to_deg(asin(blade.y))).override_failure_message(at).is_less(
+				BLADE_UP_DEG
+			)
+		rig.set_grip(true, false, CharacterRig.Wrist.UPRIGHT)
+		_run(rig, 0.5)
+		for i: int in 8:
+			_run(rig, 0.15)
+			await rig.skeleton.skeleton_updated
+			var up := _socket_in_rig(rig, &"Grip").basis.y.normalized()
+			var tilt := rad_to_deg(up.angle_to(Vector3.UP))
+			assert_float(tilt).override_failure_message("%s %d" % [clip, i]).is_less(MUG_TILT_DEG)
 
 
 ## Idle, the Belt socket is on the outside of the left hip (beyond the hip joint), at its height.

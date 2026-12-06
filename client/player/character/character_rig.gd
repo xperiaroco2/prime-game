@@ -14,9 +14,14 @@ extends Node3D
 ## while the hand holds one in its fist (ItemView.grips: ItemViews, a picture's puppet), whatever
 ## clip plays, so the relaxed idle, walk, crouch and talk hands hold it as the runs' fist does. Its
 ## pose is one still frame of the profile's grip_clip, built at make() into the player's own library
-## GRIP_LIBRARY. For an item that turns the wrist (ItemView.turns_wrist: the knife) the wrist layer
-## fades in with it: the hand's bone at that frame's rotation turned by the profile's grip_wrist,
-## so the blade points ahead and off the body; a mug and the empty hand keep the clips' wrist.
+## GRIP_LIBRARY. The held item says what the wrist does (ItemView.wrist, a Wrist): a blade (the
+## knife) fades in the wrist layer, the hand's bone at that frame's rotation turned by the
+## profile's grip_wrist, and on top a WristAim turns the hand every frame so the blade's line in the
+## fist (the profile's grip_aim) points AIM_AHEAD, whatever the arm does (#1788: a fixed wrist
+## pointed it up the forearm in the runs); an upright item (a mug) keeps the clips' wrist under a
+## WristAim that holds the Grip socket's up upright (the run's swing tipped the glass); the empty
+## hand and any other item keep the clips' wrist. Each aim bends the hand at most AIM_MOST_BEND off
+## the forearm and fades with the grip.
 ##
 ## A slot is a clip (Idle, Sprint_Fwd, Crouch_Idle, Crouch_Fwd, and Walk and Crouch_Run, #1334,
 ## Jog_Fwd and Crouch_Fwd filling those inputs where the character lacks them: no plan names them
@@ -48,6 +53,10 @@ extends Node3D
 ## Its meshes take a tint multiplied into the surfaces' albedo: the player's body colour (#551) on
 ## the skin alone when the character names its skin (#1737), a dead body's as a living one's
 ## (#1739). It has no PhysicalBoneSimulator3D: a living rig is no ray target.
+
+## What the held item's wrist does (#1788, set_grip): the clips' own, the blade held ahead (the
+## wrist layer and the blade's aim), or the item held upright (the upright aim).
+enum Wrist { CLIPS, BLADE, UPRIGHT }
 
 ## The base clips' cross-fade, the carry layer's fade and the one-shot's fades, in seconds:
 ## placeholders, "not a decision".
@@ -85,6 +94,18 @@ const GRIP := &"rig/Grip"
 const GRIP_NAME := &"Grip"
 const WRIST := &"rig/Wrist"
 const WRIST_NAME := &"Wrist"
+## Where WristAim keeps a held blade, in the rig's frame (the character faces -Z, its right hand
+## +X): ahead, about 17 degrees down and 13 out. A look, "not a decision".
+const AIM_AHEAD := Vector3(0.24, -0.31, -1.0)
+## How far WristAim bends the hand off the forearm at most (the clips' own bend, if more, stays):
+## where the run's forearm points ahead, a blade fully ahead hooked the wrist down at a right angle
+## (#1788); there it points ahead and at most about 38 degrees up instead.
+const AIM_MOST_BEND := PI / 3.0
+## Where an upright item's fist turns its hollow (the profile's grip_aim, flattened), in the rig's
+## frame: 170 degrees from ahead, back and a little in, so a mug's glass behind the fist along it
+## sits out beside the hand, seen from the front and the out side, and clears the forearm the runs
+## raise (#1788). A look, "not a decision".
+const AIM_UPRIGHT_HEADING := Vector3(-0.17, 0.0, 0.98)
 ## The client's port of the art's look scripts (its static skin, art#398): they dress a model from
 ## a look JSON and colour its skin.
 const AlienDress := preload("res://client/player/character/alien_look/alien_dress.gd")
@@ -146,6 +167,12 @@ var _grip := 0.0
 var _has_wrist := false
 var _wrist_target := 0.0
 var _wrist := 0.0
+## The wrist's aim (#1788): on the Grip socket's bone where it is the Hand socket's, else null;
+## what it aims (Wrist.BLADE or Wrist.UPRIGHT), its weight now and the one it fades to.
+var _aim: WristAim
+var _aim_for := Wrist.CLIPS
+var _aim_target := 0.0
+var _aim_weight := 0.0
 ## AvatarClips.EXTRA_CLIPS the character has (read once).
 var _extras: Array[StringName] = []
 ## Whether the Walk slot blends into AvatarClips.WALK_DRUNK (#1730): the character has both clips.
@@ -175,6 +202,7 @@ static func make(character: CharacterSet, with_look := false) -> CharacterRig:
 	rig._has_grip = rig._add_grip_pose()
 	rig._build_tree()
 	rig._add_sockets()
+	rig._add_aim()
 	rig._own_materials()
 	rig._dress()
 	if with_look:
@@ -299,22 +327,25 @@ func carry_weight() -> float:
 
 
 ## Closes the hand round a held item (`on`) or opens it to its clips (#1788), fading over
-## GRIP_FADE_S; `wrist`: the item turns the wrist too (ItemView.turns_wrist), else the wrist plays
+## GRIP_FADE_S; `wrist`: what the item's wrist does (ItemView.wrist, a Wrist), else the wrist plays
 ## its clips. `at_once`: the weights set now and the pose evaluated again at the clips' time (a
 ## picture's puppet, posed before its items were added). Nothing on a character without the grip;
 ## no wrist on one without the wrist layer.
-func set_grip(on: bool, at_once := false, wrist := false) -> void:
+func set_grip(on: bool, at_once := false, wrist := Wrist.CLIPS) -> void:
 	_grip_target = 1.0 if on and _has_grip else 0.0
-	_wrist_target = 1.0 if on and wrist and _has_wrist else 0.0
+	_wrist_target = 1.0 if on and wrist == Wrist.BLADE and _has_wrist else 0.0
+	_aim_target = 0.0
+	if on and _can_aim(wrist):
+		_aim_target = 1.0
+		_aim_toward(wrist)
 	if not at_once or not _has_grip:
 		return
 	_grip = _grip_target
 	_wrist = _wrist_target
+	_aim_weight = _aim_target
 	_set_grip_weights()
 	tree.advance(0.0)
-	skeleton.force_update_all_bone_transforms()
-	for at: Node3D in _sockets.values():
-		(at.get_parent() as BoneAttachment3D).on_skeleton_update()
+	_settle()
 
 
 ## The grip layer's weight now (0 the clips' hand, 1 closed round the item).
@@ -322,9 +353,18 @@ func grip_weight() -> float:
 	return _grip
 
 
-## The wrist layer's weight now (0 the clips' wrist, 1 turned for the held item).
+## The wrist layer's weight now (0 the clips' wrist, 1 turned for the held blade).
 func wrist_weight() -> float:
 	return _wrist
+
+
+## The wrist's aim's weight now (0 the hand as posed, 1 aimed), and what it aims (a Wrist).
+func aim_weight() -> float:
+	return _aim_weight
+
+
+func aims_for() -> Wrist:
+	return _aim_for
 
 
 ## Whether this character has the grip layer (a profile's grip_clip it has, and fingers below the
@@ -445,6 +485,7 @@ func step(delta: float) -> void:
 		tree.set("parameters/carry/blend_amount", _carry)
 	_grip = move_toward(_grip, _grip_target, delta / GRIP_FADE_S)
 	_wrist = move_toward(_wrist, _wrist_target, delta / GRIP_FADE_S)
+	_aim_weight = move_toward(_aim_weight, _aim_target, delta / GRIP_FADE_S)
 	_set_grip_weights()
 	_fade_left -= delta
 
@@ -462,12 +503,11 @@ func pose_now(seconds := FAMILY_XFADE_S) -> void:
 		tree.set("parameters/carry/blend_amount", _carry)
 	_grip = _grip_target
 	_wrist = _wrist_target
+	_aim_weight = _aim_target
 	_set_grip_weights()
 	tree.advance(0.0)
 	tree.advance(seconds)
-	skeleton.force_update_all_bone_transforms()
-	for at: Node3D in _sockets.values():
-		(at.get_parent() as BoneAttachment3D).on_skeleton_update()
+	_settle()
 
 
 func _physics_process(delta: float) -> void:
@@ -480,6 +520,74 @@ func _set_grip_weights() -> void:
 		tree.set("parameters/grip/blend_amount", _grip)
 	if _has_wrist:
 		tree.set("parameters/wrist/blend_amount", _wrist)
+	if _aim != null:
+		_aim.weight = _aim_weight
+		_aim.active = _aim_weight > 0.0
+
+
+## The skeleton's bones from the pose the tree set now, the blade's aim on them, and the sockets
+## moved to them: a rig posed without a frame (a picture's puppet) shows what a frame would.
+func _settle() -> void:
+	skeleton.force_update_all_bone_transforms()
+	if _aim != null:
+		_aim.aim_now()
+		skeleton.force_update_all_bone_transforms()
+	for at: Node3D in _sockets.values():
+		(at.get_parent() as BoneAttachment3D).on_skeleton_update()
+
+
+## The wrist's aim (#1788): a WristAim on the Grip socket's bone, with the grip, where that bone is
+## the Hand socket's; none otherwise. It aims nothing until set_grip names what.
+func _add_aim() -> void:
+	var grip := socket(&"Grip")
+	if not _has_grip or grip == null:
+		return
+	var attach := grip.get_parent() as BoneAttachment3D
+	if StringName(attach.bone_name) != _hand_bone():
+		return
+	_aim = WristAim.new()
+	_aim.name = "WristAim"
+	_aim.bone = skeleton.find_bone(_hand_bone())
+	_aim.most_bend = AIM_MOST_BEND
+	_aim.active = false
+	skeleton.add_child(_aim)
+
+
+## Whether the aim can do what `wrist` asks: a blade needs the wrist layer and the profile's
+## grip_aim, an upright item the aim alone.
+func _can_aim(wrist: Wrist) -> bool:
+	if _aim == null:
+		return false
+	match wrist:
+		Wrist.BLADE:
+			return _has_wrist and not profile.grip_aim.is_zero_approx()
+		Wrist.UPRIGHT:
+			return true
+	return false
+
+
+## Points the aim at what `wrist` asks, in the hand bone's and the skeleton's frames: the blade's
+## line in the fist (grip_aim, the Grip socket's frame) on AIM_AHEAD, or the Grip socket's up on
+## the rig's up with the fist's line turned to AIM_UPRIGHT_HEADING (none without grip_aim). A
+## change takes the new one at once (an item swapped in the hand).
+func _aim_toward(wrist: Wrist) -> void:
+	_aim_for = wrist
+	var grip := socket(&"Grip").transform.basis
+	var to_skeleton := _frame_of(skeleton).basis.inverse()
+	if wrist == Wrist.BLADE:
+		_aim.axis = (grip * profile.grip_aim).normalized()
+		_aim.target = (to_skeleton * AIM_AHEAD).normalized()
+		_aim.turn_axis = Vector3.ZERO
+	else:
+		_aim.axis = (grip * Vector3.UP).normalized()
+		_aim.target = (to_skeleton * Vector3.UP).normalized()
+		_aim.turn_axis = (grip * profile.grip_aim).normalized()
+		_aim.heading = (to_skeleton * AIM_UPRIGHT_HEADING).normalized()
+
+
+## The wrist's aim, or null (no grip, or the Grip socket off the Hand socket's bone).
+func aim() -> WristAim:
+	return _aim
 
 
 ## Asks the Transition for the pending slot once no cross-fade runs.

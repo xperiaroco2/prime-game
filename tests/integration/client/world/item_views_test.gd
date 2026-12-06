@@ -94,9 +94,9 @@ func test_another_players_items_hang_at_its_attach_points() -> void:
 	var body := _avatars.body_of(OTHER)
 	assert_object(body).is_not_null()
 	_assert_held(_items.view_of(1), body.grip_point())
-	# #1788: the hand closes round a one-handed item, and turns its wrist for the knife.
+	# #1788: the hand closes round a one-handed item, its wrist aiming the knife's blade.
 	assert_bool(body.is_holding()).is_true()
-	assert_bool(body.turns_wrist()).is_true()
+	assert_int(body.wrist()).is_equal(CharacterRig.Wrist.BLADE)
 	# The package in front with both hands; the knife it moved to the belt.
 	_model.fold(&"ItemPickedUp", {"peer": OTHER, "item": 2, "belted": 1, "place": 1})
 	await _drawn()
@@ -288,9 +288,9 @@ func test_a_mug_hangs_round_the_middle_of_another_players_hand() -> void:
 	assert_vector(grip.origin).is_equal_approx(at, Vector3.ONE * 1e-4)
 	assert_vector(grip.basis.y).is_equal_approx(point.global_basis.y, Vector3.ONE * 1e-4)
 	assert_int(view.find_children("*", "Label3D", true, false).size()).is_zero()
-	# The fist closed round it, the wrist the clips' (#1788): the glass stays upright.
+	# The fist closed round it, the wrist holding the glass upright (#1788).
 	assert_bool(_avatars.body_of(OTHER).is_holding()).is_true()
-	assert_bool(_avatars.body_of(OTHER).turns_wrist()).is_false()
+	assert_int(_avatars.body_of(OTHER).wrist()).is_equal(CharacterRig.Wrist.UPRIGHT)
 
 
 func test_an_unknown_kind_gets_a_labelled_box_hidden_by_walls() -> void:
