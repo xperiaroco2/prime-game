@@ -429,6 +429,13 @@ func hand_point() -> Node3D:
 	return _rig.socket(&"Hand") if _rig != null else _hand_point
 
 
+## Where this player's hand item held in the fist (ItemView.grips: the knife, a mug) is drawn
+## (#1788): the character's Grip socket, in the closed fist's hollow, else hand_point().
+func grip_point() -> Node3D:
+	var grip := _rig.socket(&"Grip") if _rig != null else null
+	return grip if grip != null else hand_point()
+
+
 ## Where this player's belt item is drawn: the belt is visible (vision revision 1, Two hands).
 func belt_point() -> Node3D:
 	return _rig.socket(&"Belt") if _rig != null else _belt_point

@@ -52,6 +52,9 @@ func test_the_character_draws_the_body_in_the_capsule_s_place() -> void:
 	assert_bool((body.head().get_node(^"Visor") as Node3D).visible).is_false()
 	assert_bool((body.get_node(^"CollisionShape3D") as CollisionShape3D).disabled).is_false()
 	assert_object(body.hand_point()).is_same(rig.socket(&"Hand"))
+	# The fixture's slice_m1 has no Grip socket: the fist's items take the hand point (#1788).
+	assert_object(rig.socket(&"Grip")).is_null()
+	assert_object(body.grip_point()).is_same(body.hand_point())
 	assert_object(body.belt_point()).is_same(rig.socket(&"Belt"))
 	assert_object(body.carry_point()).is_same(rig.socket(&"Carry"))
 	assert_object(body.mouth_point()).is_not_null()

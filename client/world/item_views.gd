@@ -267,10 +267,13 @@ func _place_at_body(view: ItemView, item: ClientModel.Item, body: RemotePlayerBo
 	var point := body.belt_point()
 	if not item.belted:
 		point = body.carry_point() if _two_handed(item.kind) else body.hand_point()
+	var gripped := not item.belted and not _two_handed(item.kind) and view.grips()
+	if gripped:
+		point = body.grip_point()
 	var at := point.global_transform
 	if item.belted and model.items.get(model.belt_item2(item.holder)) == item:
 		at = at.translated_local(SECOND_BELT_OFFSET)
-	elif not item.belted and not _two_handed(item.kind):
+	elif gripped:
 		at = at * view.hand_hold()
 		body.set_holding(true)
 		_holding_now.append(body)

@@ -119,11 +119,19 @@ func look() -> Node3D:
 	return _look
 
 
-## Where this view sits on a character's Hand socket, in the socket's frame (#1788; the socket
-## stands upright in the rig at the idle, its -Z the character's forward, its point in the closed
-## fingers): a mug by its grip (MugLooks.grip_of: the handle in the front of the fist, MUG_TURN,
-## MUG_FORWARD_M), the knife's handle in the fist and its blade out past the thumb (KNIFE_TURN), any
-## other kind on the point.
+## Whether a hand holds this kind in its closed fist (#1788): the knife and the mugs, drawn on the
+## body's grip_point() with the hand closed round them (RemotePlayerBody.set_holding). Any other
+## kind sits on the hand point in the hand the clips play: a fist round a bun or a photo went
+## through it.
+func grips() -> bool:
+	return kind == &"knife" or MugLooks.has(kind)
+
+
+## Where this view sits on the socket it is held at, in the socket's frame (#1788; a socket stands
+## upright in the rig at the idle, its -Z the character's forward): in the fist (grips(), the Grip
+## socket in its hollow) a mug by its grip (MugLooks.grip_of: the handle in the front of the fist,
+## MUG_TURN, MUG_FORWARD_M), the knife's handle in the fist and its blade out past the thumb
+## (KNIFE_TURN); any other kind on the hand point.
 func hand_hold() -> Transform3D:
 	if MugLooks.has(kind):
 		var grip := Transform3D(MUG_TURN, MUG_TURN * (Vector3.FORWARD * MUG_FORWARD_M))

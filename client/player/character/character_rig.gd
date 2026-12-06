@@ -10,9 +10,10 @@ extends Node3D
 ##   their clips (#1693, #1788)
 ##
 ## The grip (#1788) closes the hand round a held item: set_grip() fades it in over GRIP_FADE_S
-## while the Hand socket holds one (ItemViews, a picture's puppet), whatever clip plays, so the
-## relaxed idle, walk, crouch and talk hands hold it as the runs' fist does. Its pose is one still
-## frame of the profile's grip_clip, built at make() into the player's own library GRIP_LIBRARY.
+## while the hand holds one in its fist (ItemView.grips: ItemViews, a picture's puppet), whatever
+## clip plays, so the relaxed idle, walk, crouch and talk hands hold it as the runs' fist does. Its
+## pose is one still frame of the profile's grip_clip, built at make() into the player's own library
+## GRIP_LIBRARY.
 ##
 ## A slot is a clip (Idle, Sprint_Fwd, Crouch_Idle, Crouch_Fwd, and Walk and Crouch_Run, #1334,
 ## Jog_Fwd and Crouch_Fwd filling those inputs where the character lacks them: no plan names them

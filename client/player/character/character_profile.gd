@@ -29,7 +29,8 @@ var clip_mps: Dictionary[StringName, float] = {}
 ## there, as a client sees a jump only once the body has left the floor. 0 plays it whole:
 ## slice_m1's is unmeasured (it is kept for its files and the tests' fixture, no player wears it).
 var jump_takeoff_s := 0.0
-## The hand's grip (#1788): while the Hand socket holds an item, the bones below the Hand socket's
+## The hand's grip (#1788): while the hand holds an item in its fist (ItemView.grips: on the Grip
+## socket, or the Hand socket where the profile has no Grip), the bones below the Hand socket's
 ## bone (the fingers) take their pose in clip `grip_clip` at `grip_at_s` seconds, over whatever
 ## clip plays, so a relaxed idle hand closes round the item. Empty: no grip layer (the fingers
 ## play their clips).
@@ -89,12 +90,13 @@ func rate_factor(base: StringName, slot: StringName, blend: Vector2) -> float:
 
 
 ## The shipped character: the base alien (art#398's HANDOFF and swap note; its package at version 8,
-## the four-digit hand of art#434, #1788). Its sockets: the Hand in the hollow of the grip's fist
-## (#1788: a held item closes the fingers into the runs' fist, so the point is measured on that
-## fist, between the middle finger's proximal and distal joints and the palm, not on the art's
-## relaxed-hand curl centre (-0.0213, 0.1443, 0.0022), which sits outside the closed fingers), the
-## Belt on the hip, the Carry in front of the chest (fitted on the idle clip: no carry clip); the
-## art measured them on the GLB at its own size, so each point is scaled to the drawn one.
+## the four-digit hand of art#434, #1788). Its sockets: the Hand in the curled fingers (version 8's
+## middle finger's curl centre: a held item the hand does not close round), the Grip in the hollow
+## of the grip's fist (#1788: the knife and the mug close the fingers into the runs' fist; measured
+## on that fist, between the middle finger's proximal and distal joints and the palm, as the curl
+## centre sits outside the closed fingers), the Belt on the hip, the Carry in front of the chest
+## (fitted on the idle clip: no carry clip); the art measured the others on the GLB at its own
+## size, so each point is scaled to the drawn one.
 static func alien() -> CharacterProfile:
 	var out := CharacterProfile.new()
 	out.glb = "res://assets/characters/alien_chameleon/alien_chameleon.glb"
@@ -109,7 +111,8 @@ static func alien() -> CharacterProfile:
 	out.grip_clip = AvatarClips.JOG_FWD
 	out.carry_root = &"Chest"
 	out.sockets = {
-		&"Hand": [&"RightHand", Vector3(-0.05, 0.08, 0.002) * ALIEN_SCALE, false],
+		&"Hand": [&"RightHand", Vector3(-0.0213, 0.1443, 0.0022) * ALIEN_SCALE, false],
+		&"Grip": [&"RightHand", Vector3(-0.05, 0.08, 0.002) * ALIEN_SCALE, false],
 		&"Belt": [&"Hips", Vector3(0.1810, 0.0455, -0.0533) * ALIEN_SCALE, false],
 		&"Carry": [&"UpperChest", Vector3(0.0147, -0.3519, 0.4038) * ALIEN_SCALE, true],
 	}

@@ -277,15 +277,19 @@ func _hold(body: RemotePlayerBody, id: int, belted: bool, second := false) -> vo
 	if item == null:
 		return
 	var kind := mode.find_item_kind(item.kind) if mode != null else null
+	var view := ItemView.make(id, item.kind, item.colour, mode)
 	var point := body.belt_point()
 	if not belted:
 		point = body.carry_point() if kind != null and kind.is_two_handed() else body.hand_point()
-	var view := ItemView.make(id, item.kind, item.colour, mode)
+	# Held in the fist as the live view holds it (#1788): on the grip point by its hold, the hand
+	# closed round it now.
+	var gripped := not belted and point == body.hand_point() and view.grips()
+	if gripped:
+		point = body.grip_point()
 	point.add_child(view)
 	if second:
 		view.position = ItemViews.SECOND_BELT_OFFSET
-	elif not belted and point == body.hand_point():
-		# Held as the live view holds it (#1788): placed by its hold, the hand closed round it now.
+	elif gripped:
 		view.transform = view.hand_hold()
 		body.set_holding(true, true)
 

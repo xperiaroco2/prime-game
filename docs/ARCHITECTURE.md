@@ -2682,7 +2682,8 @@ them to `server/`'s). `client/ui/` holds the screens, built in code under `GameU
   light skipping the stations' meshes and the first-person hands and casting shadows, so it stops at walls as the photo
   flash's does, and at the first-person hands' 40 % in a hand item; the labelled box only without the Git LFS model);
   the bar's mugs are `MugLooks`' (the art's mug, else a placeholder). `ItemViews` places one per model item: where it
-  lies, at a remote holder's `RemotePlayerBody` attach point (`hand_point()` by `ItemView.hand_hold()`, §4.7.53;
+  lies, at a remote holder's `RemotePlayerBody` attach point (`hand_point()`, the knife and mugs `grip_point()` by
+  `ItemView.hand_hold()`, §4.7.53;
   `belt_point()`, `carry_point()` for a two-handed kind), on the ground at the body while that holder is downed (the own
   player too, whose first-person hand then shows nothing), hidden while it has no body drawn and when the own living
   player holds it; in flight, on its arc (§4.7.52). Each view joins `SightHider.GROUP` and gives `sight_point()`; the
@@ -4788,25 +4789,29 @@ the four-digit hand of art#434, since #1788);
   heading, through the family's middle (a strafe's side change sweeps through ahead; set at once, it spun the hips
   half round in one frame), a family that has faded out taking it at once. Then the carry layer filtered to the
   profile's carry root and every bone below it, the grip layer, a one-shot; each only with its clips). The grip
-  (#1788): while the Hand socket holds an item, the bones below the Hand socket's bone (the fingers) take a still
+  (#1788): while the hand holds an item in its fist, the bones below the Hand socket's bone (the fingers) take a still
   pose, the profile's `grip_clip` at `grip_at_s` (the alien: `Jog_Fwd`'s first frame, the runs' fist; the rig's own
   library `rig/Grip`), over any clip, so an idle, walking, crouching hand closes round the item; it fades in and out
   in `GRIP_FADE_S` (0.15 s). `RemotePlayerBody.set_holding` drives it: `ItemViews` marks each body whose hand shows
-  a one-handed item every physics frame and opens the others' hands; a picture's puppet takes it at once. The
-  held item sits on the Hand socket by `ItemView.hand_hold()`: a knife's handle middle on the point, its blade out
+  an item held in the fist every physics frame and opens the others' hands; a picture's puppet takes it at once. The
+  fist holds the knife and the mugs (`ItemView.grips()`), on `RemotePlayerBody.grip_point()` (the profile's Grip
+  socket in the fist's hollow, else the hand point) by `ItemView.hand_hold()`; any other one-handed kind stays on the
+  hand point in the hand its clips play (a fist round a bun or a photo went through it; their holds wait for the
+  art's). The knife's handle middle on the point, its blade out
   past the thumb turned 20° down and 20° out from the fist's line (`KNIFE_TURN`: along the line, the art's relaxed
   hands, thumb side to the body, ran it into the thigh crouching; turned, it keeps about 5 cm off the body over every
   move clip's cycle); a mug by its grip (`MugLooks.grip_of`) 3 cm ahead of the point in the fist's front, upright,
   the glass ahead and 45° out (`MUG_TURN`: seen from ahead and at a player's distance; behind the fist it hid and ran
-  into the wrist); any other kind sits on the point. The jump's clips are slots
+  into the wrist). The jump's clips are slots
   where the character has them (#1772; an Idle stands in otherwise): `Jump_Start` once from the profile's
   `jump_takeoff_s` (a client sees the jump only once the body has left the floor; the alien's key 4 of 24 a second),
   `Jump_Air` looping, `Jump_Land` once, each restarting when switched to. All with no root motion (the
   clips are in place; the body's code moves the body, the collision capsule is unchanged) and no physical bones while
   living. Sockets (`BoneAttachment3D`s on the profile's bones: the alien's `RightHand`, `Hips`, `UpperChest`;
   slice_m1's `Wrist.R`, `Hips`, `Chest`) hold the hand, belt and carry points, each a point in its bone's own frame
-  measured on the art from close-up shots: the hand's in the right hand (the alien's: in the hollow of the grip's
-  fist, between the middle finger's joints and the palm, not the art's relaxed-hand curl centre, #1788), the
+  measured on the art from close-up shots: the hand's in the right hand's curled fingers (the alien's: version 8's
+  middle finger's curl centre), the alien's Grip on the same bone in the hollow of the grip's fist, between the
+  middle finger's joints and the palm (#1788, measured on the fist: the curl centre sits outside it), the
   belt's on the outside of the left hip at the waist, the carry's the bottom of a two-handed item held between both
   palms in front of the chest. Each socket stands upright in the rig at the pose its item shows in, never the rest pose
   (the art's arms-out bind pose, which the clips lower): the hand and belt at the idle clip's first frame, the carry

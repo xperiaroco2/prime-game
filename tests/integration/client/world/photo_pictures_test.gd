@@ -104,10 +104,11 @@ func test_the_held_item_goes_into_the_picture_with_its_puppet() -> void:
 	var views := puppet.find_children("*", "ItemView", true, false)
 	assert_int(views.size()).is_equal(1)
 	assert_int(PhotoLayers.layers_of(views[0])).is_equal(PhotoLayers.PHOTO)
-	# In the hand: held by its hold, the puppet's hand closed round it (#1788).
+	# A film is not held in the fist (#1788): on the hand point, the puppet's hand open.
 	var view := views[0] as ItemView
-	assert_bool(view.transform.is_equal_approx(view.hand_hold())).is_true()
-	assert_bool(puppet.is_holding()).is_true()
+	assert_object(view.get_parent()).is_same(puppet.hand_point())
+	assert_bool(view.transform.is_equal_approx(Transform3D.IDENTITY)).is_true()
+	assert_bool(puppet.is_holding()).is_false()
 
 
 ## A belt item in the higher place alone (the row's belt places are not compacted) is drawn at the

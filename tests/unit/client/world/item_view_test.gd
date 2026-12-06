@@ -40,6 +40,9 @@ func test_a_knife_and_a_mug_are_held_by_their_hold() -> void:
 	assert_float(glass.x).is_greater(0.5)
 	var other: ItemView = auto_free(ItemView.make(3, &"wrench", Color.WHITE))
 	assert_that(other.hand_hold()).is_equal(Transform3D.IDENTITY)
+	assert_bool(knife.grips()).is_true()
+	assert_bool(mug.grips()).is_true()
+	assert_bool(other.grips()).is_false()
 
 
 func test_a_crystal_is_its_model_or_else_the_labelled_box() -> void:

@@ -93,7 +93,7 @@ func test_another_players_items_hang_at_its_attach_points() -> void:
 	await _drawn()
 	var body := _avatars.body_of(OTHER)
 	assert_object(body).is_not_null()
-	_assert_held(_items.view_of(1), body.hand_point())
+	_assert_held(_items.view_of(1), body.grip_point())
 	# #1788: the hand closes round a one-handed item.
 	assert_bool(body.is_holding()).is_true()
 	# The package in front with both hands; the knife it moved to the belt.
@@ -103,6 +103,20 @@ func test_another_players_items_hang_at_its_attach_points() -> void:
 	_assert_at(_items.view_of(1), body.belt_point())
 	assert_bool(_items.view_of(1).is_look_shown()).is_true()
 	# No one-handed item in the hand any more: it opens.
+	assert_bool(body.is_holding()).is_false()
+
+
+## #1788: a one-handed kind not held in the fist (ItemView.grips) sits on the hand point and leaves
+## the hand as its clips play.
+func test_a_kind_not_held_in_the_fist_sits_on_the_hand_point_with_the_hand_open() -> void:
+	_other_at(Vector3(4, 0, 0))
+	_spawn(1, &"wrench", Vector3.ZERO)
+	_model.fold(&"ItemPickedUp", {"peer": OTHER, "item": 1})
+	await _drawn()
+	var body := _avatars.body_of(OTHER)
+	var view := _items.view_of(1)
+	assert_bool(view.grips()).is_false()
+	_assert_at(view, body.hand_point())
 	assert_bool(body.is_holding()).is_false()
 
 
@@ -263,7 +277,7 @@ func test_a_mug_hangs_round_the_middle_of_another_players_hand() -> void:
 	_spawn(1, &"mug", Vector3.ZERO)
 	_model.fold(&"ItemPickedUp", {"peer": OTHER, "item": 1})
 	await _drawn()
-	var point := _avatars.body_of(OTHER).hand_point()
+	var point := _avatars.body_of(OTHER).grip_point()
 	var view := _items.view_of(1)
 	# Its grip by the hand point: the art's Grip (#1697), else the placeholder's middle; upright,
 	# just ahead of the point in the fist's front, the glass ahead and out (#1788, hand_hold).

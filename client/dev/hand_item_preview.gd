@@ -31,10 +31,12 @@ func _ready() -> void:
 	_body.set_colour(BodyColours.of(0))
 	_body.rotation = Vector3(0.0, PI + deg_to_rad(35.0), 0.0)
 	var held := ItemView.make(1, kind, Color.WHITE)
-	_body.hand_point().add_child(held)
-	# As ItemViews places it at a body's hand point, the hand closed round it.
-	held.transform = held.hand_hold()
-	_body.set_holding(true, true)
+	var point := _body.grip_point() if held.grips() else _body.hand_point()
+	point.add_child(held)
+	# As ItemViews places it: a kind held in the fist by its hold, the hand closed round it.
+	if held.grips():
+		held.transform = held.hand_hold()
+		_body.set_holding(true, true)
 	_body.apply_plan(_plan())
 	_camera = Camera3D.new()
 	add_child(_camera)
