@@ -30,6 +30,18 @@ const CRYSTAL_CHARGE: Dictionary[StringName, float] = {
 ## The crystal model's bounds (energy_crystal.glb: 0.136 m wide, 0.349 m from its origin up).
 const CRYSTAL_SIZE := Vector3(0.14, 0.35, 0.14)
 const KNIFE_COLOUR := Color(0.7, 0.72, 0.75)
+## The knife in a closed hand (#1788, hand_hold): along the fist, its back KNIFE_HANDLE_M (the
+## handle) through the fingers, the handle's middle on the socket's point, and the rest (the blade)
+## forward past the thumb; 0.16 and 0.02 are half its look's length and height (SIZES). A look,
+## "not a decision".
+## A held mug turned half round about the vertical on the hand (#1788, hand_hold): its handle in the
+## fist, its glass behind the fist rather than on the thumb folded across its front. A look, "not a
+## decision".
+const MUG_TURN := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+const KNIFE_HANDLE_M := 0.1
+const KNIFE_HOLD := Transform3D(
+	Basis.IDENTITY, Vector3(0.0, -0.02, -(0.16 - KNIFE_HANDLE_M * 0.5))
+)
 const UNKNOWN_COLOUR := Color(0.85, 0.3, 0.85)
 ## How far above the box an unknown kind's label floats, in metres.
 const LABEL_ABOVE := 0.15
@@ -103,6 +115,18 @@ func is_look_shown() -> bool:
 ## The look's materials and labels, for the tests (no `no_depth_test` anywhere).
 func look() -> Node3D:
 	return _look
+
+
+## Where this view sits on a character's Hand socket, in the socket's frame (#1788; the socket
+## stands upright in the rig at the idle, its -Z the character's forward, its point in the closed
+## fingers): a mug by its grip (MugLooks.grip_of: the handle in the fingers), the knife along the
+## fist (KNIFE_HOLD), any other kind on the point.
+func hand_hold() -> Transform3D:
+	if MugLooks.has(kind):
+		return MUG_TURN * MugLooks.grip_of(_look).affine_inverse()
+	if kind == &"knife":
+		return KNIFE_HOLD
+	return Transform3D.IDENTITY
 
 
 func _build(colour: Color, label_text: String) -> void:

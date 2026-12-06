@@ -5,7 +5,8 @@ extends RefCounted
 ## a bone's pose: a base clip turns UpperLeg.L to base_angle(clip) (and UpperArm.R to 0),
 ## Carry_Upper turns UpperArm.R to CARRY_ARM, Chest to CARRY_CHEST (a lean, as the art's does) and
 ## UpperLeg.L to CARRY_LEG (which its filter must drop), a one-shot turns Chest to SHOT_CHEST.
-## Jog_Fwd also moves the Root bone (a root track).
+## Jog_Fwd also moves the Root bone (a root track). A base clip turns Finger.R (the one bone below
+## the hand's Wrist.R) to 0, Jog_Fwd to GRIP_FINGER: the fist a grip layer takes from it (#1788).
 ## Plus a small ragdoll in the art's prime-ragdoll format.
 
 const AlienStatic = preload("res://client/player/character/alien_look/alien_static.gd")
@@ -22,8 +23,9 @@ const BONES: Array[StringName] = [
 	&"Foot.L",
 	&"Neck",
 	&"Head",
+	&"Finger.R",
 ]
-const PARENTS: Array[int] = [-1, 0, 1, 2, 3, 4, 5, 6, 2, 8, 5, 10]
+const PARENTS: Array[int] = [-1, 0, 1, 2, 3, 4, 5, 6, 2, 8, 5, 10, 7]
 const OFFSETS: Array[Vector3] = [
 	Vector3.ZERO,
 	Vector3(0.0, 0.9, 0.0),
@@ -37,6 +39,7 @@ const OFFSETS: Array[Vector3] = [
 	Vector3(0.0, -0.8, 0.0),
 	Vector3(0.0, 0.25, 0.0),
 	Vector3(0.0, 0.1, 0.0),
+	Vector3(0.0, 0.08, 0.0),
 ]
 const SKELETON_PATH := "Armature/Skeleton3D"
 const CARRY_ARM := 1.0
@@ -44,6 +47,7 @@ const CARRY_LEG := 1.5
 const CARRY_CHEST := 0.4
 const SHOT_CHEST := 0.7
 const SHOT_S := 0.5
+const GRIP_FINGER := 1.2
 const ALBEDO := Color(0.8, 0.6, 0.4)
 ## The dressed scene's garment's own albedo (#1737), and its skin's material name (the art's
 ## `*_body_skin`, AlienStatic.BODY_SUFFIX).
@@ -211,6 +215,7 @@ static func _clip(clip: StringName) -> Animation:
 		_turn(animation, &"UpperLeg.L", base_angle(clip))
 		_turn(animation, &"UpperArm.R", 0.0)
 		_turn(animation, &"Chest", 0.0)
+		_turn(animation, &"Finger.R", GRIP_FINGER if clip == AvatarClips.JOG_FWD else 0.0)
 	if clip == AvatarClips.JOG_FWD:
 		var track := animation.add_track(Animation.TYPE_POSITION_3D)
 		animation.track_set_path(track, NodePath(SKELETON_PATH + ":Root"))

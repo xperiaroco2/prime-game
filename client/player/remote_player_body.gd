@@ -102,6 +102,8 @@ var _lips := Color(0.0, 0.0, 0.0, 0.0)
 var _detail := Color(0.0, 0.0, 0.0, 0.0)
 ## Whether body_yaw holds a drawn pose's yaw yet: the first pose (and snap_look) seeds it.
 var _body_seeded := false
+## Whether the hand holds an item (set_holding, #1788).
+var _holding := false
 
 @onready var _shape: CollisionShape3D = $CollisionShape3D
 @onready var _mesh: MeshInstance3D = $Mesh
@@ -148,6 +150,8 @@ func set_character(with_set: CharacterSet) -> void:
 	add_child(_rig)
 	_rig.set_tint(color)
 	_rig.set_details(_lips, _detail)
+	if _holding:
+		_rig.set_grip(true, true)
 	_show_looks()
 
 
@@ -177,6 +181,19 @@ func extra_clips() -> Array[StringName]:
 func apply_plan(plan: AvatarClips.Plan) -> void:
 	if _rig != null:
 		_rig.apply(plan)
+
+
+## Whether the hand holds an item (#1788; ItemViews, a picture's puppet): the character's hand
+## closes round it (CharacterRig.set_grip), `at_once` without the fade; kept for a character set
+## later. Nothing to see on the capsule.
+func set_holding(on: bool, at_once := false) -> void:
+	_holding = on
+	if _rig != null:
+		_rig.set_grip(on, at_once)
+
+
+func is_holding() -> bool:
+	return _holding
 
 
 ## Plays the one-shot `clip` on the character; nothing without one.

@@ -69,6 +69,10 @@ var booth: BoothBook
 var _views: Dictionary[int, ItemView] = {}
 ## The model's Item each view was built for: ItemSpawned makes a new one, so a reused id shows.
 var _built_for: Dictionary[int, ClientModel.Item] = {}
+## The bodies drawn with an item in the hand this physics frame and the last (#1788): a body that
+## no longer holds one opens its hand (RemotePlayerBody.set_holding).
+var _holding_now: Array[RemotePlayerBody] = []
+var _holding_before: Array[RemotePlayerBody] = []
 
 
 func _init() -> void:
@@ -115,6 +119,8 @@ func clear() -> void:
 	_views.clear()
 	_built_for.clear()
 	flights.clear()
+	_holding_now.clear()
+	_open_empty_hands()
 	if player != null:
 		player.hand_view().show_item(&"", Color.WHITE)
 
@@ -152,8 +158,19 @@ func _physics_process(delta: float) -> void:
 			add_child(view)
 		_place(view, item)
 		_show_picture(view, item, id)
+	_open_empty_hands()
 	_show_own_hand()
 	_send_due()
+
+
+## Opens the hand of each body that held an item last frame and holds none now (#1788).
+func _open_empty_hands() -> void:
+	# Untyped: a body freed since (a player gone) is no RemotePlayerBody to a typed loop variable.
+	for entry: Variant in _holding_before:
+		if is_instance_valid(entry) and not _holding_now.has(entry):
+			(entry as RemotePlayerBody).set_holding(false)
+	_holding_before = _holding_now
+	_holding_now = []
 
 
 func _place(view: ItemView, item: ClientModel.Item) -> void:
@@ -253,8 +270,10 @@ func _place_at_body(view: ItemView, item: ClientModel.Item, body: RemotePlayerBo
 	var at := point.global_transform
 	if item.belted and model.items.get(model.belt_item2(item.holder)) == item:
 		at = at.translated_local(SECOND_BELT_OFFSET)
-	elif not item.belted and MugLooks.has(item.kind):
-		at = at * MugLooks.grip_of(view.look()).affine_inverse()
+	elif not item.belted and not _two_handed(item.kind):
+		at = at * view.hand_hold()
+		body.set_holding(true)
+		_holding_now.append(body)
 	view.global_transform = at
 	view.show_look(true)
 

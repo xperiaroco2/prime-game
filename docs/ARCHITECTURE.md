@@ -4787,14 +4787,23 @@ the four-digit hand of art#434, since #1788);
   showed of the old slot in one frame; a family's blend position turns toward the plan's `blend` at 720°/s by its
   heading, through the family's middle (a strafe's side change sweeps through ahead; set at once, it spun the hips
   half round in one frame), a family that has faded out taking it at once. Then the carry layer filtered to the
-  profile's carry root and every bone below it, a one-shot; both only with their clips). The jump's clips are slots
+  profile's carry root and every bone below it, the grip layer, a one-shot; each only with its clips). The grip
+  (#1788): while the Hand socket holds an item, the bones below the Hand socket's bone (the fingers) take a still
+  pose, the profile's `grip_clip` at `grip_at_s` (the alien: `Jog_Fwd`'s first frame, the runs' fist; the rig's own
+  library `rig/Grip`), over any clip, so an idle, walking, crouching hand closes round the item; it fades in and out
+  in `GRIP_FADE_S` (0.15 s). `RemotePlayerBody.set_holding` drives it: `ItemViews` marks each body whose hand shows
+  a one-handed item every physics frame and opens the others' hands; a picture's puppet takes it at once. The
+  held item sits on the Hand socket by `ItemView.hand_hold()`: a knife lies along the fist, the handle's middle on
+  the point and the blade forward past the thumb; a mug hangs by its grip (`MugLooks`), turned so the glass is
+  behind the fist (forward, it ran into the folded thumb); any other kind sits on the point. The jump's clips are slots
   where the character has them (#1772; an Idle stands in otherwise): `Jump_Start` once from the profile's
   `jump_takeoff_s` (a client sees the jump only once the body has left the floor; the alien's key 4 of 24 a second),
   `Jump_Air` looping, `Jump_Land` once, each restarting when switched to. All with no root motion (the
   clips are in place; the body's code moves the body, the collision capsule is unchanged) and no physical bones while
   living. Sockets (`BoneAttachment3D`s on the profile's bones: the alien's `RightHand`, `Hips`, `UpperChest`;
   slice_m1's `Wrist.R`, `Hips`, `Chest`) hold the hand, belt and carry points, each a point in its bone's own frame
-  measured on the art from close-up shots: the hand's at the right palm (a one-handed item's bottom in the fist), the
+  measured on the art from close-up shots: the hand's in the right hand (the alien's: in the hollow of the grip's
+  fist, between the middle finger's joints and the palm, not the art's relaxed-hand curl centre, #1788), the
   belt's on the outside of the left hip at the waist, the carry's the bottom of a two-handed item held between both
   palms in front of the chest. Each socket stands upright in the rig at the pose its item shows in, never the rest pose
   (the art's arms-out bind pose, which the clips lower): the hand and belt at the idle clip's first frame, the carry

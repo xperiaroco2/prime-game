@@ -4,9 +4,15 @@ extends Node3D
 ## turned to face -Z (the art faces +Z), playing AvatarClips' plan on an AnimationTree:
 ##
 ##   base (a Transition of SLOTS, each through its own TimeScale, cross-faded) -> carry (Blend2 with
-##   Carry_Upper, filtered to the profile's carry root and every bone below it) -> shot (a OneShot
-##   of the pick-up or put-down clip) -> output; the carry and the shot only with their clips
-##   (#1693)
+##   Carry_Upper, filtered to the profile's carry root and every bone below it) -> grip (Blend2
+##   with the profile's grip pose, filtered to the bones below the Hand socket's bone) -> shot (a
+##   OneShot of the pick-up or put-down clip) -> output; the carry, the grip and the shot only with
+##   their clips (#1693, #1788)
+##
+## The grip (#1788) closes the hand round a held item: set_grip() fades it in over GRIP_FADE_S
+## while the Hand socket holds one (ItemViews, a picture's puppet), whatever clip plays, so the
+## relaxed idle, walk, crouch and talk hands hold it as the runs' fist does. Its pose is one still
+## frame of the profile's grip_clip, built at make() into the player's own library GRIP_LIBRARY.
 ##
 ## A slot is a clip (Idle, Sprint_Fwd, Crouch_Idle, Crouch_Fwd, and Walk and Crouch_Run, #1334,
 ## Jog_Fwd and Crouch_Fwd filling those inputs where the character lacks them: no plan names them
@@ -65,6 +71,14 @@ const SLOTS: Array[StringName] = [
 ]
 const CARRY_FADE_S := 0.2
 const SHOT_FADE_S := 0.15
+## The grip's fade in and out, seconds (#1788): the fingers close as the item arrives. A look, "not
+## a decision".
+const GRIP_FADE_S := 0.15
+## The rig's own animation library on the character's player, and the grip pose's clip in it: the
+## art's clips stay in the default library.
+const GRIP_LIBRARY := &"rig"
+const GRIP := &"rig/Grip"
+const GRIP_NAME := &"Grip"
 ## The client's port of the art's look scripts (its static skin, art#398): they dress a model from
 ## a look JSON and colour its skin.
 const AlienDress := preload("res://client/player/character/alien_look/alien_dress.gd")
@@ -116,6 +130,11 @@ var _skins: Array[ShaderMaterial] = []
 var _details: Dictionary = {}
 var _has_carry := false
 var _has_shot := false
+## The grip layer (#1788): built where the profile names a grip clip the character has; its weight
+## now and the one it fades to.
+var _has_grip := false
+var _grip_target := 0.0
+var _grip := 0.0
 ## AvatarClips.EXTRA_CLIPS the character has (read once).
 var _extras: Array[StringName] = []
 ## Whether the Walk slot blends into AvatarClips.WALK_DRUNK (#1730): the character has both clips.
@@ -142,6 +161,7 @@ static func make(character: CharacterSet, with_look := false) -> CharacterRig:
 	for clip: StringName in AvatarClips.EXTRA_CLIPS:
 		if rig.player.has_animation(clip):
 			rig._extras.append(clip)
+	rig._has_grip = rig._add_grip_pose()
 	rig._build_tree()
 	rig._add_sockets()
 	rig._own_materials()
@@ -267,6 +287,50 @@ func carry_weight() -> float:
 	return _carry
 
 
+## Closes the hand round a held item (`on`) or opens it to its clips (#1788), fading over
+## GRIP_FADE_S; `at_once`: the weight set now and the pose evaluated again at the clips' time (a
+## picture's puppet, posed before its items were added). Nothing on a character without the grip.
+func set_grip(on: bool, at_once := false) -> void:
+	_grip_target = 1.0 if on and _has_grip else 0.0
+	if not at_once or not _has_grip:
+		return
+	_grip = _grip_target
+	tree.set("parameters/grip/blend_amount", _grip)
+	tree.advance(0.0)
+	skeleton.force_update_all_bone_transforms()
+	for at: Node3D in _sockets.values():
+		(at.get_parent() as BoneAttachment3D).on_skeleton_update()
+
+
+## The grip layer's weight now (0 the clips' hand, 1 closed round the item).
+func grip_weight() -> float:
+	return _grip
+
+
+## Whether this character has the grip layer (a profile's grip_clip it has, and fingers below the
+## Hand socket's bone).
+func has_grip() -> bool:
+	return _has_grip
+
+
+## The bones the grip moves: every bone below the Hand socket's bone (the fingers), not the bone
+## itself; none without a Hand socket or its bone.
+func grip_bones() -> PackedStringArray:
+	var out := PackedStringArray()
+	if not profile.sockets.has(&"Hand"):
+		return out
+	var hand := skeleton.find_bone((profile.sockets[&"Hand"] as Array)[0] as StringName)
+	if hand < 0:
+		return out
+	for i: int in skeleton.get_bone_count():
+		var at := skeleton.get_bone_parent(i)
+		while at >= 0 and at != hand:
+			at = skeleton.get_bone_parent(at)
+		if at == hand:
+			out.append(skeleton.get_bone_name(i))
+	return out
+
+
 ## Whether a one-shot plays (never on a character without its clips).
 func is_shot_active() -> bool:
 	return _has_shot and tree.get("parameters/shot/active") as bool
@@ -353,6 +417,9 @@ func step(delta: float) -> void:
 	_carry = move_toward(_carry, _carry_target, fade)
 	if _has_carry:
 		tree.set("parameters/carry/blend_amount", _carry)
+	_grip = move_toward(_grip, _grip_target, delta / GRIP_FADE_S)
+	if _has_grip:
+		tree.set("parameters/grip/blend_amount", _grip)
 	_fade_left -= delta
 
 
@@ -367,6 +434,9 @@ func pose_now(seconds := FAMILY_XFADE_S) -> void:
 	_carry = _carry_target
 	if _has_carry:
 		tree.set("parameters/carry/blend_amount", _carry)
+	_grip = _grip_target
+	if _has_grip:
+		tree.set("parameters/grip/blend_amount", _grip)
 	tree.advance(0.0)
 	tree.advance(seconds)
 	skeleton.force_update_all_bone_transforms()
@@ -431,6 +501,19 @@ func _build_tree() -> void:
 		blend.connect_node(&"carry", 0, last)
 		blend.connect_node(&"carry", 1, &"carry_clip")
 		last = &"carry"
+	if _has_grip:
+		var grip_clip := AnimationNodeAnimation.new()
+		grip_clip.animation = GRIP
+		blend.add_node(&"grip_clip", grip_clip)
+		var grip := AnimationNodeBlend2.new()
+		grip.filter_enabled = true
+		var path := String(model.get_path_to(skeleton)) + ":"
+		for bone: String in grip_bones():
+			grip.set_filter_path(NodePath(path + bone), true)
+		blend.add_node(&"grip", grip)
+		blend.connect_node(&"grip", 0, last)
+		blend.connect_node(&"grip", 1, &"grip_clip")
+		last = &"grip"
 	if _has_shot:
 		var shot_clip := AnimationNodeAnimation.new()
 		for clip: StringName in AvatarClips.shot_clips() + AvatarClips.OPTIONAL_SHOTS:
@@ -577,6 +660,43 @@ func _first_frame(clip: Animation, path: NodePath, bone: int) -> Transform3D:
 	if track >= 0:
 		size = clip.scale_track_interpolate(track, 0.0)
 	return Transform3D(Basis(turn) * Basis.from_scale(size), origin)
+
+
+## The grip's pose (#1788): a still clip of grip_bones()' keys in the profile's grip_clip at its
+## grip_at_s, added as GRIP in the player's own library GRIP_LIBRARY (never into the art's library,
+## which every rig of the scene shares). False, and nothing added, without a grip clip, its clip on
+## this character or a finger it keys.
+func _add_grip_pose() -> bool:
+	if profile.grip_clip == &"" or not player.has_animation(profile.grip_clip):
+		return false
+	var source := player.get_animation(profile.grip_clip)
+	var bones := grip_bones()
+	var pose := Animation.new()
+	pose.length = 1.0
+	pose.loop_mode = Animation.LOOP_LINEAR
+	for track: int in source.get_track_count():
+		var bone := source.track_get_path(track).get_concatenated_subnames()
+		if not bones.has(bone):
+			continue
+		var at := profile.grip_at_s
+		var type := source.track_get_type(track)
+		var own := pose.add_track(type)
+		pose.track_set_path(own, source.track_get_path(track))
+		match type:
+			Animation.TYPE_ROTATION_3D:
+				pose.rotation_track_insert_key(own, 0.0, source.rotation_track_interpolate(track, at))
+			Animation.TYPE_POSITION_3D:
+				pose.position_track_insert_key(own, 0.0, source.position_track_interpolate(track, at))
+			Animation.TYPE_SCALE_3D:
+				pose.scale_track_insert_key(own, 0.0, source.scale_track_interpolate(track, at))
+			_:
+				pose.remove_track(own)
+	if pose.get_track_count() == 0:
+		return false
+	var library := AnimationLibrary.new()
+	library.add_animation(GRIP_NAME, pose)
+	player.add_animation_library(GRIP_LIBRARY, library)
+	return true
 
 
 ## `node`'s transform in the rig's frame, from the local transforms (no tree needed).

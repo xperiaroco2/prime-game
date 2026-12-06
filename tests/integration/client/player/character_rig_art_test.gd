@@ -10,13 +10,16 @@ extends GdUnitTestSuite
 const Check := preload("res://tools/assets/asset_check.gd")
 const STEP := 1.0 / 60.0
 ## How far a socket may sit from the art's landmark it is measured against, in metres: the alien's
-## hand sits a few cm from its middle knuckle (in its curled fingers: it has no grip pose; version
-## 8's four-digit hand moved it 2.3 cm, #1788), so 6 cm, not slice_m1's 4 (#1693).
+## hand sits a few cm from its middle knuckle (in its closed fingers, #1788), so 6 cm, not
+## slice_m1's 4 (#1693).
 const NEAR := 0.06
+## How far the Hand socket may sit from the middle of the closed middle finger (its proximal joint
+## to its distal one), in metres: inside the fist (#1788).
+const IN_FIST := 0.035
 
 
-## Idle, the Hand socket is in the right hand's curled fingers (the alien has no grip pose): at the
-## middle finger's base, below the wrist.
+## Idle, the Hand socket is in the right hand's fingers: by the middle finger's base, below the
+## wrist.
 func test_idle_the_hand_socket_is_in_the_right_fingers() -> void:
 	var rig := await _rig()
 	if rig == null:
@@ -27,6 +30,32 @@ func test_idle_the_hand_socket_is_in_the_right_fingers() -> void:
 	assert_float(hand.distance_to(knuckle)).override_failure_message("Hand").is_less(NEAR)
 	assert_float(hand.y).is_less(wrist.y)
 	assert_float(hand.x).is_greater(0.0)
+
+
+## #1788: holding an item in the idle, the right hand closes into the grip clip's fist (its
+## fingers as in Jog_Fwd's first frame) and the Hand socket is inside it, within IN_FIST of the
+## closed middle finger's middle.
+func test_idle_holding_the_right_hand_closes_round_the_hand_socket() -> void:
+	var rig := await _rig()
+	if rig == null:
+		return
+	assert_bool(rig.has_grip()).is_true()
+	rig.set_grip(true)
+	_run(rig, CharacterRig.GRIP_FADE_S + 0.1)
+	await get_tree().process_frame
+	var skeleton := rig.skeleton
+	var jog := rig.player.get_animation(AvatarClips.JOG_FWD)
+	var prefix := String(rig.model.get_path_to(skeleton)) + ":"
+	for bone: String in ["RightMiddleProximal", "RightIndexIntermediate", "RightThumbDistal"]:
+		var track := jog.find_track(NodePath(prefix + bone), Animation.TYPE_ROTATION_3D)
+		assert_int(track).override_failure_message(bone).is_not_equal(-1)
+		var want := jog.rotation_track_interpolate(track, 0.0)
+		var have := skeleton.get_bone_pose_rotation(skeleton.find_bone(bone))
+		assert_float(have.angle_to(want)).override_failure_message(bone).is_less(0.02)
+	var hand := _socket_in_rig(rig, &"Hand").origin
+	var base := _bone_in_rig(rig, &"RightMiddleProximal").origin
+	var tip := _bone_in_rig(rig, &"RightMiddleDistal").origin
+	assert_float(hand.distance_to((base + tip) * 0.5)).is_less(IN_FIST)
 
 
 ## Idle, the Belt socket is on the outside of the left hip (beyond the hip joint), at its height.

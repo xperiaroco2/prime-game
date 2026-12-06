@@ -32,9 +32,9 @@ func _ready() -> void:
 	_body.rotation = Vector3(0.0, PI + deg_to_rad(35.0), 0.0)
 	var held := ItemView.make(1, kind, Color.WHITE)
 	_body.hand_point().add_child(held)
-	# As ItemViews places it at a body's hand point.
-	if MugLooks.has(kind):
-		held.transform = MugLooks.grip_of(held.look()).affine_inverse()
+	# As ItemViews places it at a body's hand point, the hand closed round it.
+	held.transform = held.hand_hold()
+	_body.set_holding(true, true)
 	_body.apply_plan(_plan())
 	_camera = Camera3D.new()
 	add_child(_camera)

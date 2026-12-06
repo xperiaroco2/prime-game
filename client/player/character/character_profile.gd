@@ -29,6 +29,12 @@ var clip_mps: Dictionary[StringName, float] = {}
 ## there, as a client sees a jump only once the body has left the floor. 0 plays it whole:
 ## slice_m1's is unmeasured (it is kept for its files and the tests' fixture, no player wears it).
 var jump_takeoff_s := 0.0
+## The hand's grip (#1788): while the Hand socket holds an item, the bones below the Hand socket's
+## bone (the fingers) take their pose in clip `grip_clip` at `grip_at_s` seconds, over whatever
+## clip plays, so a relaxed idle hand closes round the item. Empty: no grip layer (the fingers
+## play their clips).
+var grip_clip: StringName = &""
+var grip_at_s := 0.0
 ## The factor the GLB is imported at (its `.import` nodes/root_scale, applied to the meshes, the
 ## skeleton and the clips) and the ragdoll data is scaled by: the art's sizes to the game's eye.
 var scale := 1.0
@@ -83,10 +89,12 @@ func rate_factor(base: StringName, slot: StringName, blend: Vector2) -> float:
 
 
 ## The shipped character: the base alien (art#398's HANDOFF and swap note; its package at version 8,
-## the four-digit hand of art#434, #1788). Its sockets: the Hand in the curled fingers (it has no
-## grip pose; version 8's middle finger's curl centre), the Belt on the hip, the Carry in front of
-## the chest (fitted on the idle clip: no carry clip); the art measured them on the GLB at its own
-## size, so each point is scaled to the drawn one.
+## the four-digit hand of art#434, #1788). Its sockets: the Hand in the hollow of the grip's fist
+## (#1788: a held item closes the fingers into the runs' fist, so the point is measured on that
+## fist, between the middle finger's proximal and distal joints and the palm, not on the art's
+## relaxed-hand curl centre (-0.0213, 0.1443, 0.0022), which sits outside the closed fingers), the
+## Belt on the hip, the Carry in front of the chest (fitted on the idle clip: no carry clip); the
+## art measured them on the GLB at its own size, so each point is scaled to the drawn one.
 static func alien() -> CharacterProfile:
 	var out := CharacterProfile.new()
 	out.glb = "res://assets/characters/alien_chameleon/alien_chameleon.glb"
@@ -96,9 +104,12 @@ static func alien() -> CharacterProfile:
 	# Jump_Start's key 4 of 24 a second: the hips reach standing height, the feet leave the floor
 	# (art#422's measure of the package's keys; keys 0-3 are the push from the crouch).
 	out.jump_takeoff_s = 4.0 / 24.0
+	# The runs' fist (version 8, art#431: the thumb folded down across the index's middle phalanx),
+	# the same through the run's cycle: the hand that holds an item.
+	out.grip_clip = AvatarClips.JOG_FWD
 	out.carry_root = &"Chest"
 	out.sockets = {
-		&"Hand": [&"RightHand", Vector3(-0.0213, 0.1443, 0.0022) * ALIEN_SCALE, false],
+		&"Hand": [&"RightHand", Vector3(-0.05, 0.08, 0.002) * ALIEN_SCALE, false],
 		&"Belt": [&"Hips", Vector3(0.1810, 0.0455, -0.0533) * ALIEN_SCALE, false],
 		&"Carry": [&"UpperChest", Vector3(0.0147, -0.3519, 0.4038) * ALIEN_SCALE, true],
 	}

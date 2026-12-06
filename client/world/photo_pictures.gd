@@ -284,6 +284,10 @@ func _hold(body: RemotePlayerBody, id: int, belted: bool, second := false) -> vo
 	point.add_child(view)
 	if second:
 		view.position = ItemViews.SECOND_BELT_OFFSET
+	elif not belted and point == body.hand_point():
+		# Held as the live view holds it (#1788): placed by its hold, the hand closed round it now.
+		view.transform = view.hand_hold()
+		body.set_holding(true, true)
 
 
 func _free(render: Render) -> void:
