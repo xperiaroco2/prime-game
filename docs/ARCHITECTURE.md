@@ -4688,7 +4688,8 @@ unchanged.
 
 #### 4.7.53 The animated character (#522)
 The art character on the avatars, its clips from a pure mapping, and the knocked-down body as its skeleton's ragdoll.
-**The character is the base alien** (`assets/characters/alien_chameleon/`, art#398, §11.3);
+**The character is the base alien** (`assets/characters/alien_chameleon/`, art#398, §11.3; its package's version 8,
+the four-digit hand of art#434, since #1788);
 `assets/characters/slice_m1/` stays for its files and the tests' fixture.
 - **`CharacterProfile`** (`client/player/character/character_profile.gd`, #1693): what the game needs of a character
   beyond its scene, one per character (`alien()`, `slice_m1()`): its GLB, ragdoll and look files; the bones it hangs

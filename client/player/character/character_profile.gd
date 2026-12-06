@@ -82,10 +82,11 @@ func rate_factor(base: StringName, slot: StringName, blend: Vector2) -> float:
 	return assumed / maxf(move_mps(base, slot, blend), 0.01)
 
 
-## The shipped character: the base alien (art#398's HANDOFF and swap note). Its sockets: the Hand in
-## the curled fingers (it has no grip pose), the Belt on the hip, the Carry in front of the chest
-## (fitted on the idle clip: no carry clip); the art measured them on the GLB at its own size, so
-## each point is scaled to the drawn one.
+## The shipped character: the base alien (art#398's HANDOFF and swap note; its package at version 8,
+## the four-digit hand of art#434, #1788). Its sockets: the Hand in the curled fingers (it has no
+## grip pose; version 8's middle finger's curl centre), the Belt on the hip, the Carry in front of
+## the chest (fitted on the idle clip: no carry clip); the art measured them on the GLB at its own
+## size, so each point is scaled to the drawn one.
 static func alien() -> CharacterProfile:
 	var out := CharacterProfile.new()
 	out.glb = "res://assets/characters/alien_chameleon/alien_chameleon.glb"
@@ -97,7 +98,7 @@ static func alien() -> CharacterProfile:
 	out.jump_takeoff_s = 4.0 / 24.0
 	out.carry_root = &"Chest"
 	out.sockets = {
-		&"Hand": [&"RightHand", Vector3(-0.0262, 0.1645, 0.0123) * ALIEN_SCALE, false],
+		&"Hand": [&"RightHand", Vector3(-0.0213, 0.1443, 0.0022) * ALIEN_SCALE, false],
 		&"Belt": [&"Hips", Vector3(0.1810, 0.0455, -0.0533) * ALIEN_SCALE, false],
 		&"Carry": [&"UpperChest", Vector3(0.0147, -0.3519, 0.4038) * ALIEN_SCALE, true],
 	}
