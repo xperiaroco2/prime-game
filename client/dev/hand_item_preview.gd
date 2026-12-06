@@ -1,10 +1,11 @@
 extends Node3D
 ## The item in the shipped character's hand for `tools\run.cmd shot` (#1788, ARCHITECTURE §4.7.53):
-## one remote body wearing the shipped character with `kind` on its Hand socket, playing `base`,
-## turned so its right hand faces the camera. `close` frames the hand from 0.6 m (the camera
-## follows it every frame, so a moving clip stays in the shot); else the body from a player's
-## distance at the game's eye height. Without the LFS art the body stays a capsule. Dev only:
-## nothing here reaches the game.
+## one remote body wearing the shipped character with `kind` in its hand as ItemViews draws it (a
+## knife or a mug on the Grip socket by its hold, the hand closed; any other kind on the Hand
+## socket), playing `base`, turned so its right hand faces the camera. `close` frames the hand
+## from 0.6 m (the camera follows it every frame, so a moving clip stays in the shot); else the
+## body from a player's distance at the game's eye height. Without the LFS art the body stays a
+## capsule. Dev only: nothing here reaches the game.
 
 const MODE := "res://content/modes/base_mode.tres"
 const BODY := preload("res://client/player/remote_player_body.tscn")

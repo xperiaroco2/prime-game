@@ -111,6 +111,29 @@ func test_the_held_item_goes_into_the_picture_with_its_puppet() -> void:
 	assert_bool(puppet.is_holding()).is_false()
 
 
+## A knife and a mug are held in the fist (#1788): on the puppet's grip point by their hold, its
+## hand closed at once, as the live view draws them.
+func test_a_knife_goes_into_the_puppet_s_closed_fist() -> void:
+	await _assert_in_the_fist(&"knife")
+
+
+func test_a_mug_goes_into_the_puppet_s_closed_fist() -> void:
+	await _assert_in_the_fist(&"mug")
+
+
+func _assert_in_the_fist(kind: StringName) -> void:
+	C.hold(_model, 43, kind, C.OTHER)
+	_shoot(0, [C.row(C.OTHER, FixturePhotoModes.SPOT_AT, Vector3.FORWARD, false, 43)])
+	await _frames(1)
+	var puppet := _pictures.puppets()[0]
+	var views := puppet.find_children("*", "ItemView", true, false)
+	assert_int(views.size()).is_equal(1)
+	var view := views[0] as ItemView
+	assert_object(view.get_parent()).is_same(puppet.grip_point())
+	assert_bool(view.transform.is_equal_approx(view.hand_hold())).is_true()
+	assert_bool(puppet.is_holding()).is_true()
+
+
 ## A belt item in the higher place alone (the row's belt places are not compacted) is drawn at the
 ## first belt socket, as the live view draws it (#1218).
 func test_the_belt_is_drawn_as_the_live_view_draws_it() -> void:

@@ -29,7 +29,6 @@ func _ready() -> void:
 	camera.make_current()
 
 
-## A remote body of `colour` at `at`, facing the camera.
 ## The knife `view` in `body`'s hand as ItemViews holds it (#1788): on the grip point by its hold,
 ## the hand closed round it.
 func _hold(body: RemotePlayerBody, view: ItemView) -> void:
@@ -38,6 +37,7 @@ func _hold(body: RemotePlayerBody, view: ItemView) -> void:
 	body.set_holding(true, true)
 
 
+## A remote body of `colour` at `at`, facing the camera.
 func _add_player(rules: PlayerRules, at: Vector3, colour: int) -> RemotePlayerBody:
 	var player := BODY.instantiate() as RemotePlayerBody
 	player.rules = rules

@@ -35,11 +35,11 @@ const KNIFE_COLOUR := Color(0.7, 0.72, 0.75)
 const KNIFE_HANDLE_M := 0.1
 ## The held knife (#1788), in the grip socket's frame: the handle's middle KNIFE_AT from the
 ## point, the blade turned KNIFE_TURN from the socket's forward, 60 degrees down, out of the
-## fist's bottom between the curled fingers and the palm. Measured on the art's fist over every
-## move clip's cycle (the handle 1.6 cm or more off every finger, the blade 4.4 cm or more off the
-## body): along the fist's hollow the blade crossed the groin and ran 9 cm into the thigh
-## crouching (the art turns the hollow toward the body), and 40 degrees off it the handle crossed
-## the fingers. A look, "not a decision".
+## fist's bottom between the curled fingers and the palm. Measured once, on version 8's fist over
+## every move clip's cycle (the handle 1.6 cm or more off every finger, the blade 4.4 cm or more
+## off the body; no test holds it): along the fist's hollow the blade crossed the groin and ran
+## 9 cm into the thigh crouching (the art turns the hollow toward the body), and 40 degrees off it
+## the handle crossed the fingers. A look, "not a decision".
 const KNIFE_TURN := Basis(Vector3.RIGHT, -PI / 3.0)
 const KNIFE_AT := Vector3(0.01, -0.02, 0.02)
 ## A held mug (#1788, hand_hold), in the grip socket's frame: its grip (the handle's middle) at

@@ -4645,7 +4645,8 @@ unchanged.
   host-tick timeline the avatars are drawn on (behind by the interpolation delay). Between two whole ticks the item is
   on the straight segment from point(k) to point(k + 1), the segment `FlightTicks` sweeps; at a whole tick it is
   `ItemFlight.point()` exactly, no second copy of the formula. Before the drawn tick reaches the launch the item stays
-  at the thrower body's hand point (`carry_point()` for a two-handed kind), so it leaves the hand as the body is seen
+  at the thrower body's hand point (`carry_point()` for a two-handed kind; the knife and mugs `grip_point()` by
+  `ItemView.hand_hold()`, §4.7.53), so it leaves the hand as the body is seen
   throwing it; with no body drawn it is hidden; no point before the launch is ever computed. A spectator watching the
   thrower from its eyes sees no such item there: `LifeView` hides the views that `ItemFlights.awaiting_launch_of(peer)`
   names, with the watched peer's hand and belt items.
@@ -4797,8 +4798,9 @@ the four-digit hand of art#434, since #1788);
   fist holds the knife and the mugs (`ItemView.grips()`), on `RemotePlayerBody.grip_point()` (the profile's Grip
   socket in the fist's hollow, else the hand point) by `ItemView.hand_hold()`; any other one-handed kind stays on the
   hand point in the hand its clips play (a fist round a bun or a photo went through it; their holds wait for the
-  art's). Both holds were searched on the art's fist (the grip pose's finger joints) and its body over every move
-  clip's cycle. The knife's handle middle at `KNIFE_AT` from the point, its blade 60° down from the socket's forward
+  art's). Both holds were searched once on version 8's fist (the grip pose's finger joints) and body over every move
+  clip's cycle; no test holds the clearances, so a new fist or body needs them measured again. The knife's handle
+  middle at `KNIFE_AT` from the point, its blade 60° down from the socket's forward
   out of the fist's bottom, between the curled fingers and the palm (`KNIFE_TURN`; the handle 1.6 cm or more off every
   finger, the blade 4.4 cm or more off the body). Along the fist's hollow, which the art turns toward the body, the
   blade crossed the groin and ran 9 cm into the thigh crouching; 40° off the hollow, the handle crossed the fingers. A
@@ -4850,7 +4852,8 @@ the four-digit hand of art#434, since #1788);
 - The living avatars: `RemotePlayerBody.set_character` puts the rig in the capsule's place; the collision capsule, the
   head (its pitch, the spectate camera's eye), the mouth and the sight point stay the capsule's; the capsule mesh and
   the visor hide, the rig hides by the capsule's rule (knocked down, or watched from its eyes) and takes the body
-  colour; `hand_point()`, `belt_point()` and `carry_point()` return its sockets, so the item views follow the bones
+  colour; `hand_point()`, `grip_point()` (the Grip socket, else the hand point), `belt_point()` and `carry_point()`
+  return its sockets, so the item views follow the bones
   (the tree runs in the physics callback; the skeleton applies its pose in its deferred update, so a socket, and an
   item on it, may show the previous step's bone pose: a one-step lag, accepted). `AvatarViews` (its `character` and
   `mode` set by `Game`) plays each frame `AvatarClips.plan` of the drawn move since its last frame (a move faster than

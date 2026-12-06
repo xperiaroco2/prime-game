@@ -136,7 +136,8 @@ func test_no_grip_layer_without_the_profile_s_grip_clip() -> void:
 
 
 ## #1788: a body marked holding before it has its character (ItemViews marks it every frame) closes
-## the new rig's hand at once.
+## the new rig's hand at once, and opens it when no longer marked. Its grip point is the profile's
+## Grip socket, apart from the hand point, where the profile has one.
 func test_a_body_holding_before_its_character_closes_the_new_hand() -> void:
 	var body := BODY.instantiate() as RemotePlayerBody
 	body.rules = FixtureModes.player_rules()
@@ -145,11 +146,17 @@ func test_a_body_holding_before_its_character_closes_the_new_hand() -> void:
 	body.set_holding(true)
 	var profile := CharacterProfile.slice_m1()
 	profile.grip_clip = AvatarClips.JOG_FWD
+	profile.sockets[&"Grip"] = [&"Wrist.R", Vector3(0.0, 0.05, 0.0), false]
 	body.set_character(CharacterSet.from_scene(Fixture.scene(), Fixture.ragdoll(), profile))
 	assert_bool(body.is_holding()).is_true()
-	assert_float(body.character().grip_weight()).is_equal(1.0)
+	var rig := body.character()
+	assert_float(rig.grip_weight()).is_equal(1.0)
+	assert_object(body.grip_point()).is_same(rig.socket(&"Grip"))
+	assert_object(body.grip_point()).is_not_same(body.hand_point())
 	body.set_holding(false)
 	assert_bool(body.is_holding()).is_false()
+	_run(rig, CharacterRig.GRIP_FADE_S + 2.0 * STEP)
+	assert_float(rig.grip_weight()).is_equal(0.0)
 
 
 func test_a_one_shot_plays_over_the_base_and_returns() -> void:
