@@ -4811,9 +4811,10 @@ the four-digit hand of art#434, since #1788);
   hollow, then sits out beside the hand). It bends the hand at most `AIM_MOST_BEND` (60°) off the forearm, or as far as the clip already
   had it; for a blade, where that falls short (the runs' high swing, whose forearm points up; at most 38° up then),
   it first turns the forearm about the elbow's hinge by the least turn within `AIM_MOST_ELBOW` (60°) that lets the
-  wrist reach, the elbow kept between 15° and 150°: the alien's blade points ahead and 15° or more down in every
-  frame of every move clip,
-  and its mug stays within 10° of upright (`character_rig_art_test` holds both). Its weight fades with the grip
+  wrist reach (the best of 10° tries refined between its neighbours, so it follows the pose smoothly), the elbow
+  kept between 15° and 150° (an elbow straighter than 15° is left alone): the alien's blade points ahead and 16° or
+  more down in every frame of every move clip (measured; `character_rig_art_test` holds ahead and 5° or more down),
+  and its mug stays within 10° of upright (the test holds it). Its weight fades with the grip
   (`GRIP_FADE_S`); a picture's puppet takes it at once (`aim_now`). `RemotePlayerBody.set_holding` drives the grip,
   the layer and the aim: `ItemViews` marks each body whose hand shows an item held in the fist every physics frame
   and opens the others' hands. The fist holds the knife and the mugs
@@ -4825,7 +4826,7 @@ the four-digit hand of art#434, since #1788);
   measured again. The knife in a fist grip: the handle across the palm along the hollow (its middle at `KNIFE_AT`,
   3.5 cm or more off every finger), the blade out between the thumb and the index finger, the butt at the little
   finger; aimed, no vertex of the body is inside the blade's box in any move clip, the nearest 5.8 cm off it in
-  `Crouch_Fwd`. A mug by its grip (`MugLooks.grip_of`) at `MUG_AT`, the fingers through the handle's top, the glass
+  `Crouch_Fwd`, 7.5 cm or more elsewhere. A mug by its grip (`MugLooks.grip_of`) at `MUG_AT`, the fingers through the handle's top, the glass
   behind the fist along the hollow (`MUG_TURN`, 150° from the forward: only there does it clear the curled fingers),
   the aim heading it out beside the hand, so it shows from the front and the out side; the hold 4 cm under the
   socket keeps the glass's top off the own forearm, which the runs raise (no body vertex inside the glass in any move

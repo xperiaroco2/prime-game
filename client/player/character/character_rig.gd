@@ -99,7 +99,8 @@ const WRIST_NAME := &"Wrist"
 const AIM_AHEAD := Vector3(0.24, -0.31, -1.0)
 ## How far WristAim bends the hand off the forearm at most (the clips' own bend, if more, stays):
 ## where the run's forearm points ahead, a blade fully ahead hooked the wrist down at a right angle
-## (#1788); there it points ahead and at most about 38 degrees up instead.
+## (#1788); there the wrist alone points it ahead and at most 38 degrees up, AIM_MOST_ELBOW below
+## level.
 const AIM_MOST_BEND := PI / 3.0
 ## How far WristAim may also straighten or bend the elbow for a blade the wrist alone cannot hold
 ## ahead (the runs' high swing, whose forearm points up; #1788). A look, "not a decision".

@@ -87,15 +87,39 @@ func test_it_heads_after_uprighting_a_tilted_hand() -> void:
 	assert_vector(line.normalized()).is_equal_approx(
 		Vector3(1.0, 0.0, 1.0).normalized(), Vector3.ONE * 1e-4
 	)
+	# Exactly the other way (the shortest arc would turn about any square axis here, tipping it).
 	skeleton.set_bone_pose_rotation(1, Quaternion.IDENTITY)
 	skeleton.force_update_all_bone_transforms()
-	aim.heading = Vector3.BACK
+	aim.turn_axis = Vector3.RIGHT
+	aim.heading = Vector3.LEFT
 	aim.aim_now()
 	hand = skeleton.get_bone_global_pose(1).basis
 	assert_vector((hand * Vector3.UP).normalized()).is_equal_approx(Vector3.UP, Vector3.ONE * 1e-4)
-	assert_vector((hand * Vector3.FORWARD).normalized()).is_equal_approx(
-		Vector3.BACK, Vector3.ONE * 1e-4
+	assert_vector((hand * Vector3.RIGHT).normalized()).is_equal_approx(
+		Vector3.LEFT, Vector3.ONE * 1e-4
 	)
+
+
+## Within most_bend the item is turned upright first and headed only within the bend left: up lands
+## on the target even where the whole heading would bend the wrist too far.
+func test_upright_wins_over_the_heading_within_the_bend() -> void:
+	var aim := _aim()
+	var skeleton := aim.get_skeleton()
+	skeleton.set_bone_pose_rotation(0, Quaternion(Vector3.RIGHT, deg_to_rad(-50.0)))
+	skeleton.force_update_all_bone_transforms()
+	aim.axis = Vector3(0.0, cos(deg_to_rad(30.0)), sin(deg_to_rad(30.0)))
+	aim.target = Vector3.UP
+	aim.turn_axis = Vector3.FORWARD
+	aim.heading = Vector3(0.3, 0.0, 1.0)
+	aim.aim_now()
+	var hand := skeleton.get_bone_global_pose(1).basis
+	var fore := skeleton.get_bone_global_pose(0).basis.y.normalized()
+	assert_vector((hand * aim.axis).normalized()).is_equal_approx(Vector3.UP, Vector3.ONE * 1e-3)
+	assert_float(hand.y.normalized().angle_to(fore)).is_less(BEND + 0.001)
+	# The heading only part way: the whole of it bends the wrist 80 degrees here.
+	var line := hand * Vector3.FORWARD
+	line.y = 0.0
+	assert_float(line.angle_to(aim.heading)).is_greater(0.1)
 
 
 ## Where the wrist's capped turn falls short, it first turns the forearm about the elbow's hinge,
@@ -124,6 +148,39 @@ func test_it_turns_the_elbow_where_the_wrist_falls_short() -> void:
 	assert_float(hand.y.normalized().angle_to(fore)).is_less(BEND + 0.001)
 	# The elbow stays a hinge: the forearm moves in the upper arm's and its own plane (x = 0).
 	assert_float(absf(fore.x)).is_less(1e-4)
+
+
+## The elbow turns by the least that lets the wrist reach (a 25 degree share here, not its most),
+## refined between its tries' 10 degree steps, and by its weight's part of that.
+func test_the_elbow_turns_the_least_that_reaches() -> void:
+	# 85 degrees about X: the wrist's 60, the elbow's 25.
+	var target := Basis(Vector3.RIGHT, deg_to_rad(85.0)) * Vector3.UP
+	var aim := _arm(PI / 3.0)
+	aim.target = target
+	aim.aim_now()
+	var skeleton := aim.get_skeleton()
+	var fore := skeleton.get_bone_global_pose(1).basis.y.normalized()
+	assert_float(fore.angle_to(Vector3.BACK)).is_equal_approx(deg_to_rad(25.0), 0.01)
+	var hand := skeleton.get_bone_global_pose(2).basis
+	assert_float((hand * aim.axis).angle_to(target)).is_less(0.02)
+	var half := _arm(PI / 3.0)
+	half.target = target
+	half.weight = 0.5
+	half.aim_now()
+	fore = half.get_skeleton().get_bone_global_pose(1).basis.y.normalized()
+	assert_float(fore.angle_to(Vector3.BACK)).is_equal_approx(deg_to_rad(12.5), 0.01)
+
+
+## Straightening stops at ELBOW_STRAIGHT, never through a straight arm into a hyperextended one.
+func test_the_elbow_never_straightens_past_its_limit() -> void:
+	var aim := _arm(PI / 3.0, deg_to_rad(20.0))
+	var skeleton := aim.get_skeleton()
+	var now := skeleton.get_bone_global_pose(2).basis * aim.axis
+	aim.target = Basis(Vector3.RIGHT, deg_to_rad(-100.0)) * now
+	aim.aim_now()
+	var fore := skeleton.get_bone_global_pose(1).basis.y.normalized()
+	var elbow := Vector3.UP.signed_angle_to(fore, Vector3.RIGHT)
+	assert_float(elbow).is_greater(WristAim.ELBOW_STRAIGHT - 0.001)
 
 
 ## weight 0 leaves the hand as posed; a weight between turns that much of the way.
@@ -160,17 +217,17 @@ func _aim() -> WristAim:
 	return aim
 
 
-## An arm of three bones: the upper arm up +Y from the origin, the forearm 0.3 m up it bent 90
-## degrees ahead (+Z, toward BACK), the hand 0.25 m along it; the aim on the hand, its axis the
-## hand's -Z (up, at rest), with the elbow turn `most_elbow`.
-func _arm(most_elbow: float) -> WristAim:
+## An arm of three bones: the upper arm up +Y from the origin, the forearm 0.3 m up it bent
+## `elbow` (90 degrees: ahead, +Z, toward BACK) about X, the hand 0.25 m along it; the aim on the
+## hand, its axis the hand's -Z (up, at a 90 degree elbow), with the elbow turn `most_elbow`.
+func _arm(most_elbow: float, elbow := PI * 0.5) -> WristAim:
 	var skeleton := Skeleton3D.new()
 	skeleton.add_bone("Upper")
 	skeleton.add_bone("Forearm")
 	skeleton.add_bone("Hand")
 	skeleton.set_bone_parent(1, 0)
 	skeleton.set_bone_parent(2, 1)
-	skeleton.set_bone_rest(1, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.3, 0.0)))
+	skeleton.set_bone_rest(1, Transform3D(Basis(Vector3.RIGHT, elbow), Vector3(0.0, 0.3, 0.0)))
 	skeleton.set_bone_rest(2, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.25, 0.0)))
 	skeleton.reset_bone_poses()
 	var aim := WristAim.new()

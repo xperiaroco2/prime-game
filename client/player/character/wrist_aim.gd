@@ -15,8 +15,10 @@ extends SkeletonModifier3D
 
 ## Halvings of the turn when it would bend the wrist too far.
 const STEPS := 10
-## The elbow turns tried each way, up to most_elbow.
+## The elbow turns tried each way, up to most_elbow, and the thirds-search steps that refine the
+## best of them.
 const ELBOW_TRIES := 6
+const ELBOW_REFINE := 16
 ## How straight and how bent an elbow it leaves at most (the upper arm's line to the forearm's).
 const ELBOW_STRAIGHT := PI / 12.0
 const ELBOW_BENT := PI * 5.0 / 6.0
@@ -84,7 +86,10 @@ static func _short(turn: Quaternion) -> Quaternion:
 
 ## Turns the forearm about the elbow's hinge (the axis square to the upper arm and the forearm) by
 ## the least turn, within most_elbow and an elbow neither straighter than ELBOW_STRAIGHT nor bent
-## past ELBOW_BENT, that lets the wrist's capped turn bring `axis` nearest `target`.
+## past ELBOW_BENT, that lets the wrist's capped turn bring `axis` nearest `target`: the best of
+## ELBOW_TRIES turns each way, then refined between its neighbours, so the turn follows the pose
+## smoothly from frame to frame. An elbow straighter than ELBOW_STRAIGHT has no hinge to trust and
+## is left alone.
 func _bend_elbow(skeleton: Skeleton3D) -> void:
 	var forearm := skeleton.get_bone_parent(bone)
 	var upper := skeleton.get_bone_parent(forearm) if forearm >= 0 else -1
@@ -92,33 +97,51 @@ func _bend_elbow(skeleton: Skeleton3D) -> void:
 		return
 	var fore := skeleton.get_bone_global_pose(forearm)
 	var arm := skeleton.get_bone_global_pose(upper).basis.y.normalized()
-	var hinge := arm.cross(fore.basis.y.normalized())
-	if hinge.is_zero_approx():
+	var elbow := arm.angle_to(fore.basis.y)
+	if elbow < ELBOW_STRAIGHT:
 		return
-	hinge = hinge.normalized()
+	# A turn by +a about arm x forearm bends the elbow to elbow + a.
+	var hinge := arm.cross(fore.basis.y).normalized()
 	var hand := skeleton.get_bone_global_pose(bone).basis
+	var low := minf(maxf(-most_elbow, ELBOW_STRAIGHT - elbow), 0.0)
+	var high := maxf(minf(most_elbow, ELBOW_BENT - elbow), 0.0)
+	var step := (high - low) / float(2 * ELBOW_TRIES)
+	if step <= 0.0:
+		return
 	var best := 0.0
-	var best_cost := INF
-	for i: int in range(-ELBOW_TRIES, ELBOW_TRIES + 1):
-		var angle := most_elbow * float(i) / float(ELBOW_TRIES)
-		var swing := Basis(hinge, angle)
-		var turned := swing * fore.basis
-		var elbow := arm.angle_to(turned.y)
-		if angle != 0.0 and (elbow < ELBOW_STRAIGHT or elbow > ELBOW_BENT):
-			continue
-		var moved := swing * hand
-		var now := (moved * axis).normalized()
-		var turn := _short(Quaternion(now, target.normalized()))
-		var reach := _reach(turn, moved.y.normalized(), Transform3D(turned, fore.origin))
-		var left := (Basis(Quaternion.IDENTITY.slerp(turn, reach)) * now).angle_to(target)
-		var cost := left + ELBOW_COST * absf(angle)
+	var best_cost := _elbow_cost(0.0, hinge, fore, hand)
+	for i: int in 2 * ELBOW_TRIES + 1:
+		var angle := low + step * float(i)
+		var cost := _elbow_cost(angle, hinge, fore, hand)
 		if cost < best_cost:
 			best_cost = cost
 			best = angle
-	if best == 0.0:
+	var from := maxf(low, best - step)
+	var to := minf(high, best + step)
+	for i: int in ELBOW_REFINE:
+		var one := lerpf(from, to, 1.0 / 3.0)
+		var two := lerpf(from, to, 2.0 / 3.0)
+		if _elbow_cost(one, hinge, fore, hand) <= _elbow_cost(two, hinge, fore, hand):
+			to = two
+		else:
+			from = one
+	best = (from + to) * 0.5
+	if absf(best) < 1e-4:
 		return
 	fore.basis = Basis(hinge, best * clampf(weight, 0.0, 1.0)) * fore.basis
 	skeleton.set_bone_global_pose(forearm, fore)
+
+
+## What turning the forearm `angle` about `hinge` costs: how far the wrist's capped turn then
+## leaves `axis` from `target`, plus ELBOW_COST per radian of the turn.
+func _elbow_cost(angle: float, hinge: Vector3, fore: Transform3D, hand: Basis) -> float:
+	var swing := Basis(hinge, angle)
+	var moved := swing * hand
+	var now := (moved * axis).normalized()
+	var turn := _short(Quaternion(now, target.normalized()))
+	var reach := _reach(turn, moved.y.normalized(), Transform3D(swing * fore.basis, fore.origin))
+	var left := (Basis(Quaternion.IDENTITY.slerp(turn, reach)) * now).angle_to(target)
+	return left + ELBOW_COST * absf(angle)
 
 
 ## The turn about `to` (the target, unit) that brings `along`, flattened square to it, onto
