@@ -104,12 +104,16 @@ const AIM_AHEAD := Vector3(0.24, -0.31, -1.0)
 const AIM_MOST_BEND := PI / 3.0
 ## How far WristAim may also straighten or bend the elbow for a blade the wrist alone cannot hold
 ## ahead (the runs' high swing, whose forearm points up; #1788). A look, "not a decision".
-const AIM_MOST_ELBOW := PI / 3.0
+const AIM_MOST_ELBOW := PI * 5.0 / 12.0
+## Where WristAim turns a blade's fist about the blade, in the rig's frame: the back of the hand
+## (the Grip socket's +X, out at the idle) out, the palm toward the body, so no swing shows the fist
+## palm up under its blade (#1788). A look, "not a decision".
+const AIM_KNUCKLES := Vector3.RIGHT
 ## Where an upright item's fist turns its hollow (the profile's grip_aim, flattened), in the rig's
-## frame: 170 degrees from ahead, back and a little in, so a mug's glass behind the fist along it
-## sits out beside the hand, seen from the front and the out side, and clears the forearm the runs
-## raise (#1788). A look, "not a decision".
-const AIM_UPRIGHT_HEADING := Vector3(-0.17, 0.0, 0.98)
+## frame: 190 degrees from ahead, back and a little out, so a mug's glass behind the fist along it
+## sits beside the hand, seen from the front (at 170 the runs swung it behind the fist), and clears
+## the forearm the runs raise (#1788). A look, "not a decision".
+const AIM_UPRIGHT_HEADING := Vector3(0.17, 0.0, 0.98)
 ## The client's port of the art's look scripts (its static skin, art#398): they dress a model from
 ## a look JSON and colour its skin.
 const AlienDress := preload("res://client/player/character/alien_look/alien_dress.gd")
@@ -586,7 +590,8 @@ func _aim_toward(wrist: Wrist) -> void:
 	if wrist == Wrist.BLADE:
 		_aim.axis = (grip * profile.grip_aim).normalized()
 		_aim.target = (to_skeleton * AIM_AHEAD).normalized()
-		_aim.turn_axis = Vector3.ZERO
+		_aim.turn_axis = (grip * Vector3.RIGHT).normalized()
+		_aim.heading = (to_skeleton * AIM_KNUCKLES).normalized()
 		_aim.most_elbow = AIM_MOST_ELBOW
 	else:
 		_aim.axis = (grip * Vector3.UP).normalized()

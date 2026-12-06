@@ -50,7 +50,7 @@ const KNIFE_AT := Vector3(-0.02, 0.015, 0.02)
 ## MUG_AT, the handle upright with the fingers through its top, and the glass behind the fist
 ## along the fist's hollow, turned MUG_TURN (150 degrees from the socket's forward toward its +X),
 ## low enough that its top clears the own forearm the runs raise: as a hand carries a mug by its
-## handle. The hand holds it upright and turns the fist's hollow back and a little in (wrist():
+## handle. The hand holds it upright and turns the fist's hollow back and a little out (wrist():
 ## Wrist.UPRIGHT), so the glass sits out beside the fist, seen from the front and the out side.
 ## Ahead of the fist or out of its side the curled fingers went through the glass. A look, "not a
 ## decision".

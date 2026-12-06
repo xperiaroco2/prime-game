@@ -28,6 +28,9 @@ const MOVE_CLIPS: Array[StringName] = [
 ]
 ## How far down the held knife's blade points at least in any move clip, in degrees (#1788).
 const BLADE_DOWN_DEG := 5.0
+## How far out (+X, the rig's right) the back of the knife's fist faces at least (#1788: never the
+## palm out, the fist seen from below): the dot of its outward normal with +X.
+const KNUCKLES_OUT := 0.5
 ## How far the held mug may tilt off upright in any move clip, in degrees (#1788).
 const MUG_TILT_DEG := 10.0
 
@@ -99,7 +102,7 @@ func test_idle_holding_the_knife_the_wrist_points_the_blade_ahead_and_out() -> v
 
 ## #1788: holding the knife, in every sampled frame of every move clip the wrist's aim keeps the
 ## blade (its hold's -Z on the Grip socket) ahead (-Z) and BLADE_DOWN_DEG or more down (the elbow
-## straightened where the wrist cannot reach); holding a mug,
+## straightened where the wrist cannot reach), the back of the fist out; holding a mug,
 ## it keeps the glass's up (the Grip socket's) within MUG_TILT_DEG of upright.
 func test_the_aim_keeps_the_blade_ahead_and_the_mug_upright_in_every_move_clip() -> void:
 	var rig := await _rig()
@@ -122,6 +125,7 @@ func test_the_aim_keeps_the_blade_ahead_and_the_mug_upright_in_every_move_clip()
 			assert_float(blade.z).override_failure_message(at).is_less(-0.85)
 			var down := -rad_to_deg(asin(blade.y))
 			assert_float(down).override_failure_message(at).is_greater(BLADE_DOWN_DEG)
+			assert_float(_back_of_fist(rig).x).override_failure_message(at).is_greater(KNUCKLES_OUT)
 		rig.set_grip(true, false, CharacterRig.Wrist.UPRIGHT)
 		_run(rig, 0.5)
 		for i: int in 8:
@@ -236,3 +240,18 @@ func _socket_in_rig(rig: CharacterRig, socket_name: StringName) -> Transform3D:
 	var socket := rig.socket(socket_name)
 	var attach := socket.get_parent() as BoneAttachment3D
 	return _bone_in_rig(rig, StringName(attach.bone_name)) * socket.transform
+
+
+## The back of the right fist, in the rig's frame: away from the palm (the middle finger's curl,
+## its proximal to its distal joint), square to the hand's long axis.
+func _back_of_fist(rig: CharacterRig) -> Vector3:
+	var skeleton := rig.skeleton
+	var to_rig := rig.global_transform.affine_inverse() * skeleton.global_transform
+	var hand := to_rig * skeleton.get_bone_global_pose(skeleton.find_bone(&"RightHand"))
+	var knuckle := (
+		to_rig * skeleton.get_bone_global_pose(skeleton.find_bone(&"RightMiddleProximal"))
+	)
+	var tip := to_rig * skeleton.get_bone_global_pose(skeleton.find_bone(&"RightMiddleDistal"))
+	var long := hand.basis.y.normalized()
+	var curl := tip.origin - knuckle.origin
+	return -(curl - long * curl.dot(long)).normalized()

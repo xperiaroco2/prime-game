@@ -181,6 +181,62 @@ func test_the_elbow_never_straightens_past_its_limit() -> void:
 	var fore := skeleton.get_bone_global_pose(1).basis.y.normalized()
 	var elbow := Vector3.UP.signed_angle_to(fore, Vector3.RIGHT)
 	assert_float(elbow).is_greater(WristAim.ELBOW_STRAIGHT - 0.001)
+	# It did straighten: faded near the limit, so only part of the 5 degrees there are.
+	assert_float(elbow).is_less(deg_to_rad(19.5))
+
+
+## Near its limit the straightening fades in, never jumping: as the clips' elbow opens from 10 to
+## 40 degrees in half-degree steps under a target that asks for more straightening than it has,
+## the aimed elbow is the clips' under ELBOW_STRAIGHT, never under ELBOW_STRAIGHT above it, and
+## moves less than a degree a step; at 20 degrees the forearm has moved, but only part way.
+func test_the_elbow_s_straightening_fades_in_near_its_limit() -> void:
+	var last := -1.0
+	for i: int in 61:
+		var clip := deg_to_rad(10.0 + 0.5 * float(i))
+		var aimed := _straightened(clip)
+		if clip < WristAim.ELBOW_STRAIGHT:
+			assert_float(aimed).is_equal_approx(clip, 1e-4)
+		else:
+			assert_float(aimed).is_greater(WristAim.ELBOW_STRAIGHT - 0.001)
+		if last >= 0.0:
+			assert_float(absf(aimed - last)).override_failure_message(str(i)).is_less(
+				deg_to_rad(1.0)
+			)
+		last = aimed
+	var at_20 := _straightened(deg_to_rad(20.0))
+	assert_float(at_20).is_less(deg_to_rad(19.5))
+	assert_float(at_20).is_greater(deg_to_rad(15.5))
+
+
+## A folded elbow (within ELBOW_STRAIGHT of folded flat) has no hinge to trust: the forearm stays.
+func test_a_folded_elbow_is_left_alone() -> void:
+	var aim := _arm(PI / 3.0, deg_to_rad(170.0))
+	var skeleton := aim.get_skeleton()
+	var before := skeleton.get_bone_global_pose(1).basis.y.normalized()
+	aim.target = Vector3(0.0, -0.5, 1.0).normalized()
+	aim.aim_now()
+	var after := skeleton.get_bone_global_pose(1).basis.y.normalized()
+	assert_vector(after).is_equal_approx(before, Vector3.ONE * 1e-5)
+
+
+## Frame to frame the elbow follows a target that moves smoothly: swept down past the wrist's
+## reach in half-degree steps, the forearm turns less than a degree a step, never popping between
+## its tries.
+func test_the_elbow_follows_a_moving_target_smoothly() -> void:
+	var aim := _arm(PI / 3.0)
+	var skeleton := aim.get_skeleton()
+	var last := Vector3.ZERO
+	for i: int in 121:
+		skeleton.reset_bone_poses()
+		skeleton.force_update_all_bone_transforms()
+		aim.target = Basis(Vector3.RIGHT, deg_to_rad(40.0 + 0.5 * float(i))) * Vector3.UP
+		aim.aim_now()
+		var fore := skeleton.get_bone_global_pose(1).basis.y.normalized()
+		if i > 0:
+			assert_float(fore.angle_to(last)).override_failure_message(str(i)).is_less(
+				deg_to_rad(1.0)
+			)
+		last = fore
 
 
 ## weight 0 leaves the hand as posed; a weight between turns that much of the way.
@@ -241,3 +297,15 @@ func _arm(most_elbow: float, elbow := PI * 0.5) -> WristAim:
 	auto_free(skeleton)
 	skeleton.force_update_all_bone_transforms()
 	return aim
+
+
+## The elbow (signed, about X) an `_arm` bent `elbow` is left at by an aim that asks the hand's line
+## 100 degrees back toward a straight arm.
+func _straightened(elbow: float) -> float:
+	var aim := _arm(PI / 3.0, elbow)
+	var skeleton := aim.get_skeleton()
+	var now := skeleton.get_bone_global_pose(2).basis * aim.axis
+	aim.target = Basis(Vector3.RIGHT, deg_to_rad(-100.0)) * now
+	aim.aim_now()
+	var fore := skeleton.get_bone_global_pose(1).basis.y.normalized()
+	return Vector3.UP.signed_angle_to(fore, Vector3.RIGHT)

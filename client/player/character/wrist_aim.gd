@@ -18,12 +18,14 @@ const STEPS := 10
 ## The elbow turns tried each way, up to most_elbow, and the thirds-search steps that refine the
 ## best of them.
 const ELBOW_TRIES := 6
-const ELBOW_REFINE := 16
+const ELBOW_REFINE := 12
 ## How straight and how bent an elbow it leaves at most (the upper arm's line to the forearm's).
 const ELBOW_STRAIGHT := PI / 12.0
 const ELBOW_BENT := PI * 5.0 / 6.0
 ## How much an elbow turn costs against what it gains, per radian (the least turn that does wins).
 const ELBOW_COST := 0.15
+## How much the spin's miss of the heading costs against the line's, per radian.
+const HEADING_COST := 0.3
 
 var bone := -1
 var axis := Vector3.FORWARD
@@ -49,25 +51,44 @@ func aim_now() -> void:
 	var skeleton := get_skeleton()
 	if skeleton == null or bone < 0 or weight <= 0.0 or target.is_zero_approx():
 		return
-	if most_elbow > 0.0 and turn_axis.is_zero_approx():
+	if most_elbow > 0.0:
 		_bend_elbow(skeleton)
 	var pose := skeleton.get_bone_global_pose(bone)
-	var now := (pose.basis * axis).normalized()
-	if now.is_zero_approx():
-		return
-	var to := target.normalized()
 	var parent := skeleton.get_bone_parent(bone)
 	var forearm := Transform3D.IDENTITY
 	if parent >= 0:
 		forearm = skeleton.get_bone_global_pose(parent)
-	var long := pose.basis.y.normalized()
-	var turn := _within(_short(Quaternion(now, to)), long, forearm, parent >= 0)
-	if not turn_axis.is_zero_approx() and not heading.is_zero_approx():
-		var spin := _about_target(Basis(turn) * pose.basis * turn_axis, to)
-		turn = _within(_short(spin), Basis(turn) * long, forearm, parent >= 0) * turn
-	turn = _short(turn)
+	var turn := _turn(pose.basis, forearm, parent >= 0)
 	pose.basis = Basis(Quaternion.IDENTITY.slerp(turn, clampf(weight, 0.0, 1.0))) * pose.basis
 	skeleton.set_bone_global_pose(bone, pose)
+
+
+## The whole turn of a hand at `hand` (its global basis) on a forearm at `forearm`: the arc onto
+## the target, then the spin about it to the heading, each within the bend left (when `capped`).
+func _turn(hand: Basis, forearm: Transform3D, capped: bool) -> Quaternion:
+	var now := (hand * axis).normalized()
+	if now.is_zero_approx():
+		return Quaternion.IDENTITY
+	var to := target.normalized()
+	var long := hand.y.normalized()
+	var turn := _within(_short(Quaternion(now, to)), long, forearm, capped)
+	if not turn_axis.is_zero_approx() and not heading.is_zero_approx():
+		var spin := _about_target(Basis(turn) * hand * turn_axis, to)
+		turn = _within(_short(spin), Basis(turn) * long, forearm, capped) * turn
+	return _short(turn)
+
+
+## How far `hand`'s turn_axis, flattened square to the target, heads off heading (0 without one).
+func _heading_miss(hand: Basis) -> float:
+	if turn_axis.is_zero_approx() or heading.is_zero_approx():
+		return 0.0
+	var to := target.normalized()
+	var along := hand * turn_axis
+	var from := along - to * along.dot(to)
+	var onto := heading - to * heading.dot(to)
+	if from.is_zero_approx() or onto.is_zero_approx():
+		return 0.0
+	return from.angle_to(onto)
 
 
 ## As much of `turn` as keeps the hand's long axis `long` within most_bend of the forearm (when
@@ -88,8 +109,9 @@ static func _short(turn: Quaternion) -> Quaternion:
 ## the least turn, within most_elbow and an elbow neither straighter than ELBOW_STRAIGHT nor bent
 ## past ELBOW_BENT, that lets the wrist's capped turn bring `axis` nearest `target`: the best of
 ## ELBOW_TRIES turns each way, then refined between its neighbours, so the turn follows the pose
-## smoothly from frame to frame. An elbow straighter than ELBOW_STRAIGHT has no hinge to trust and
-## is left alone.
+## smoothly from frame to frame; none where the wrist reaches alone. An elbow within ELBOW_STRAIGHT
+## of straight or of folded has no hinge to trust and is left alone, the turn faded out over the
+## next ELBOW_STRAIGHT toward either, so it never jumps there.
 func _bend_elbow(skeleton: Skeleton3D) -> void:
 	var forearm := skeleton.get_bone_parent(bone)
 	var upper := skeleton.get_bone_parent(forearm) if forearm >= 0 else -1
@@ -98,7 +120,7 @@ func _bend_elbow(skeleton: Skeleton3D) -> void:
 	var fore := skeleton.get_bone_global_pose(forearm)
 	var arm := skeleton.get_bone_global_pose(upper).basis.y.normalized()
 	var elbow := arm.angle_to(fore.basis.y)
-	if elbow < ELBOW_STRAIGHT:
+	if elbow < ELBOW_STRAIGHT or elbow > PI - ELBOW_STRAIGHT:
 		return
 	# A turn by +a about arm x forearm bends the elbow to elbow + a.
 	var hinge := arm.cross(fore.basis.y).normalized()
@@ -110,6 +132,8 @@ func _bend_elbow(skeleton: Skeleton3D) -> void:
 		return
 	var best := 0.0
 	var best_cost := _elbow_cost(0.0, hinge, fore, hand)
+	if best_cost < 1e-5:
+		return
 	for i: int in 2 * ELBOW_TRIES + 1:
 		var angle := low + step * float(i)
 		var cost := _elbow_cost(angle, hinge, fore, hand)
@@ -128,20 +152,23 @@ func _bend_elbow(skeleton: Skeleton3D) -> void:
 	best = (from + to) * 0.5
 	if absf(best) < 1e-4:
 		return
-	fore.basis = Basis(hinge, best * clampf(weight, 0.0, 1.0)) * fore.basis
+	var fade := (
+		smoothstep(ELBOW_STRAIGHT, 2.0 * ELBOW_STRAIGHT, elbow)
+		* (1.0 - smoothstep(PI - 2.0 * ELBOW_STRAIGHT, PI - ELBOW_STRAIGHT, elbow))
+	)
+	fore.basis = Basis(hinge, best * fade * clampf(weight, 0.0, 1.0)) * fore.basis
 	skeleton.set_bone_global_pose(forearm, fore)
 
 
 ## What turning the forearm `angle` about `hinge` costs: how far the wrist's capped turn then
-## leaves `axis` from `target`, plus ELBOW_COST per radian of the turn.
+## leaves `axis` from `target`, plus HEADING_COST per radian its spin leaves turn_axis off heading
+## (a blade's fist palm up), plus ELBOW_COST per radian of the turn.
 func _elbow_cost(angle: float, hinge: Vector3, fore: Transform3D, hand: Basis) -> float:
 	var swing := Basis(hinge, angle)
 	var moved := swing * hand
-	var now := (moved * axis).normalized()
-	var turn := _short(Quaternion(now, target.normalized()))
-	var reach := _reach(turn, moved.y.normalized(), Transform3D(swing * fore.basis, fore.origin))
-	var left := (Basis(Quaternion.IDENTITY.slerp(turn, reach)) * now).angle_to(target)
-	return left + ELBOW_COST * absf(angle)
+	var aimed := Basis(_turn(moved, Transform3D(swing * fore.basis, fore.origin), true)) * moved
+	var left := (aimed * axis).angle_to(target)
+	return left + HEADING_COST * _heading_miss(aimed) + ELBOW_COST * absf(angle)
 
 
 ## The turn about `to` (the target, unit) that brings `along`, flattened square to it, onto
