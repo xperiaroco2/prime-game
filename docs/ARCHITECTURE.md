@@ -4789,23 +4789,31 @@ the four-digit hand of art#434, since #1788);
   showed of the old slot in one frame; a family's blend position turns toward the plan's `blend` at 720°/s by its
   heading, through the family's middle (a strafe's side change sweeps through ahead; set at once, it spun the hips
   half round in one frame), a family that has faded out taking it at once. Then the carry layer filtered to the
-  profile's carry root and every bone below it, the grip layer, a one-shot; each only with its clips). The grip
+  profile's carry root and every bone below it, the grip layer, the wrist layer, a one-shot; each only with its
+  clips). The grip
   (#1788): while the hand holds an item in its fist, the bones below the Hand socket's bone (the fingers) take a still
   pose, the profile's `grip_clip` at `grip_at_s` (the alien: `Jog_Fwd`'s first frame, the runs' fist; the rig's own
   library `rig/Grip`), over any clip, so an idle, walking, crouching hand closes round the item; it fades in and out
-  in `GRIP_FADE_S` (0.15 s). `RemotePlayerBody.set_holding` drives it: `ItemViews` marks each body whose hand shows
-  an item held in the fist every physics frame and opens the others' hands; a picture's puppet takes it at once. The
-  fist holds the knife and the mugs (`ItemView.grips()`), on `RemotePlayerBody.grip_point()` (the profile's Grip
-  socket in the fist's hollow, else the hand point) by `ItemView.hand_hold()`; any other one-handed kind stays on the
-  hand point in the hand its clips play (a fist round a bun or a photo went through it; their holds wait for the
+  in `GRIP_FADE_S` (0.15 s). For an item that turns the wrist (`ItemView.turns_wrist()`: the knife) the wrist layer
+  fades in with it: the Hand socket's bone at its rotation in that frame (its rest where the clip keys none) times the
+  profile's `grip_wrist`, in the bone's own frame (the alien: 28° back, 34° toward the little finger, a 36° twist out;
+  the rig's `rig/Wrist`), over any clip; a mug (upright) and the empty hand keep the clips' wrist, and a profile
+  whose `grip_wrist` is the identity builds no wrist layer. `RemotePlayerBody.set_holding` drives both: `ItemViews`
+  marks each body whose hand shows an item held in the fist every physics frame and opens the others' hands; a
+  picture's puppet takes it at once. The fist holds the knife and the mugs (`ItemView.grips()`), on
+  `RemotePlayerBody.grip_point()` (the profile's Grip socket in the fist's hollow, else the hand point) by
+  `ItemView.hand_hold()`; any other one-handed kind stays on the hand point in the hand its clips play (a fist round a bun or a photo went through it; their holds wait for the
   art's). Both holds were searched once on version 8's fist (the grip pose's finger joints) and body over every move
   clip's cycle; no test holds the clearances, so a new fist or body needs them measured again. The knife in a fist
-  grip: the handle across the palm in the hollow (its middle at `KNIFE_AT`, 2.9 cm or more off every finger), the
-  blade out between the thumb and the index finger, ahead, 5° up and 20° in (`KNIFE_TURN`, 19° off the hollow's line,
-  which the art turns up and in), the butt at the little finger; it keeps 5 cm or more off the body and the own
-  forearm except in `Crouch_Fwd`, whose hand the art presses to the thigh with the hollow toward it: there the knife
-  crosses the thigh, a 10 cm blade too (no hold near the hollow's line clears it). Nearer the hollow's line the blade
-  ran up the forearm into the torso; out of the fist's bottom, the handle left the heel of the hand. A mug by its grip (`MugLooks.grip_of`) at `MUG_AT`, upright, the fingers through the handle's top, the
+  grip: the handle across the palm along the hollow (`ItemView.FIST_HOLLOW`, little finger to index; its middle at
+  `KNIFE_AT`, 3.5 cm or more off every finger), the blade out between the thumb and the index finger, the butt at
+  the little finger. The art's wrist turns the hollow up and toward the body, so no hold in the fist cleared it (in
+  `Crouch_Fwd`, which presses the hand to the thigh, the blade crossed the thigh, a 10 cm one too; nearer the
+  hollow's line it ran up the forearm into the torso; out of the fist's bottom the handle left the heel of the
+  hand): the wrist layer turns it, and the blade points ahead, out and 27° up at the idle, 2.6 cm off the thigh in
+  `Crouch_Fwd` and 5.9 cm or more off the body and the own forearm in every other move clip (the turn was searched
+  within the wrist's reach: at most 60° back, 70° forward, 35° toward the little finger, 20° toward the thumb, a 70°
+  twist). A mug by its grip (`MugLooks.grip_of`) at `MUG_AT`, upright, the fingers through the handle's top, the
   glass behind the fist and out (`MUG_TURN`, 150° from the forward), low enough that its top clears the wrist. Ahead
   of the fist, the curled fingers went through the glass and the glass ran into the hip and thigh. The package's fist
   is loose, its little finger straight: seen from the palm side the fingers part. The jump's clips are slots

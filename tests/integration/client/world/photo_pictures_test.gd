@@ -112,16 +112,16 @@ func test_the_held_item_goes_into_the_picture_with_its_puppet() -> void:
 
 
 ## A knife and a mug are held in the fist (#1788): on the puppet's grip point by their hold, its
-## hand closed at once, as the live view draws them.
+## hand closed at once, as the live view draws them; the knife's wrist turned, the mug's not.
 func test_a_knife_goes_into_the_puppet_s_closed_fist() -> void:
-	await _assert_in_the_fist(&"knife")
+	await _assert_in_the_fist(&"knife", true)
 
 
 func test_a_mug_goes_into_the_puppet_s_closed_fist() -> void:
-	await _assert_in_the_fist(&"mug")
+	await _assert_in_the_fist(&"mug", false)
 
 
-func _assert_in_the_fist(kind: StringName) -> void:
+func _assert_in_the_fist(kind: StringName, wrist: bool) -> void:
 	C.hold(_model, 43, kind, C.OTHER)
 	_shoot(0, [C.row(C.OTHER, FixturePhotoModes.SPOT_AT, Vector3.FORWARD, false, 43)])
 	await _frames(1)
@@ -132,6 +132,7 @@ func _assert_in_the_fist(kind: StringName) -> void:
 	assert_object(view.get_parent()).is_same(puppet.grip_point())
 	assert_bool(view.transform.is_equal_approx(view.hand_hold())).is_true()
 	assert_bool(puppet.is_holding()).is_true()
+	assert_bool(puppet.turns_wrist()).is_equal(wrist)
 
 
 ## A belt item in the higher place alone (the row's belt places are not compacted) is drawn at the

@@ -60,6 +60,29 @@ func test_idle_holding_the_right_hand_closes_round_the_grip_socket() -> void:
 	assert_float(hand.distance_to((base + tip) * 0.5)).is_less(IN_FIST)
 
 
+## #1788: holding the knife in the idle, the wrist turns (the profile's grip_wrist) so the blade
+## (its hold's -Z on the Grip socket) points ahead (-Z), out from the body (+X) and at most 40
+## degrees up; with the clips' wrist (a mug's) the fist's hollow, along which the blade lies, turns
+## toward the body (-X).
+func test_idle_holding_the_knife_the_wrist_points_the_blade_ahead_and_out() -> void:
+	var rig := await _rig()
+	if rig == null:
+		return
+	assert_bool(rig.has_wrist()).is_true()
+	var knife := ItemView.make(1, &"knife", Color.WHITE)
+	var hold := knife.hand_hold()
+	knife.free()
+	rig.set_grip(true, true)
+	var hollow := (_socket_in_rig(rig, &"Grip").basis * hold.basis * Vector3.FORWARD).normalized()
+	assert_float(hollow.x).is_less(0.0)
+	rig.set_grip(true, true, true)
+	assert_float(rig.wrist_weight()).is_equal(1.0)
+	var blade := (_socket_in_rig(rig, &"Grip").basis * hold.basis * Vector3.FORWARD).normalized()
+	assert_float(blade.z).is_less(-0.7)
+	assert_float(blade.x).is_greater(0.1)
+	assert_float(rad_to_deg(asin(blade.y))).is_less(40.0)
+
+
 ## Idle, the Belt socket is on the outside of the left hip (beyond the hip joint), at its height.
 func test_idle_the_belt_socket_is_on_the_outside_of_the_left_hip() -> void:
 	var rig := await _rig()

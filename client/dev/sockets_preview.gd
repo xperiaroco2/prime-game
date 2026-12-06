@@ -20,11 +20,11 @@ func _ready() -> void:
 	var holding := _add_player(rules, character, Vector3(-0.9, 0.0, 0.0), 25.0, 0)
 	var held := ItemView.make(1, hand_kind, Color.WHITE)
 	# As ItemViews places it (#1788): a kind held in the fist on the grip point by its hold, the
-	# hand closed round it; any other on the hand point.
+	# hand closed round it (the knife's wrist turned); any other on the hand point.
 	if held.grips():
 		holding.grip_point().add_child(held)
 		held.transform = held.hand_hold()
-		holding.set_holding(true, true)
+		holding.set_holding(true, true, held.turns_wrist())
 	else:
 		holding.hand_point().add_child(held)
 	var belted := _add_player(rules, character, Vector3(0.0, 0.0, 0.0), -70.0, 1)

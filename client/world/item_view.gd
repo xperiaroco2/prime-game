@@ -33,17 +33,18 @@ const KNIFE_COLOUR := Color(0.7, 0.72, 0.75)
 ## The knife's back in a closed hand (#1788, hand_hold), metres: the handle, its middle at KNIFE_AT
 ## in the fist, the rest (the blade) out of the fist.
 const KNIFE_HANDLE_M := 0.1
-## The held knife (#1788), in the grip socket's frame: a fist grip, the handle across the palm in
-## the fist's hollow (its middle at KNIFE_AT, 2.9 cm or more off every finger), the blade out
-## between the thumb and the index finger, ahead, 5 degrees up and 20 inward (KNIFE_TURN, 19
-## degrees off the hollow's line, which the art turns up and in), the butt at the little finger.
-## Measured once, on version 8's fist and body over every move clip's cycle (no test holds it):
-## the knife keeps 5 cm or more off the body and the own forearm, but in Crouch_Fwd, whose hand
-## the art presses to the thigh with the hollow toward it, it crosses the thigh, a 10 cm blade
-## too. Nearer the hollow's line the blade ran up the forearm into the torso. A look, "not a
-## decision".
-const KNIFE_TURN := Basis(Vector3.UP, PI / 9.0) * Basis(Vector3.RIGHT, PI / 36.0)
-const KNIFE_AT := Vector3(-0.01, 0.02, 0.02)
+## The held knife (#1788), in the grip socket's frame: a fist grip, the handle across the palm
+## along the fist's hollow (FIST_HOLLOW, from the little finger to the index; KNIFE_TURN within a
+## degree of it), its middle at KNIFE_AT, 3.5 cm or more off every finger, the blade out between
+## the thumb and the index finger, the butt at the little finger. The art's wrist turns the hollow
+## up and toward the body, so the hand holding it turns its wrist (turns_wrist,
+## CharacterProfile.grip_wrist): the blade then points ahead, out and a little up. Measured once,
+## on version 8's fist and body over every move clip's cycle (no test holds it): the knife keeps
+## 5.9 cm or more off the body and the own forearm, 2.6 cm off the thigh in Crouch_Fwd, which
+## presses the hand to it. A look, "not a decision".
+const FIST_HOLLOW := Vector3(-0.34, 0.41, -0.85)
+const KNIFE_TURN := Basis(Vector3.UP, PI / 8.0) * Basis(Vector3.RIGHT, PI * 2.0 / 15.0)
+const KNIFE_AT := Vector3(-0.02, 0.015, 0.02)
 ## A held mug (#1788, hand_hold), in the grip socket's frame: its grip (the handle's middle) at
 ## MUG_AT, the handle upright with the fingers through its top, and the glass behind the fist
 ## turned MUG_TURN out (150 degrees from the socket's forward toward its +X), low enough that its
@@ -133,6 +134,13 @@ func look() -> Node3D:
 ## through it.
 func grips() -> bool:
 	return kind == &"knife" or MugLooks.has(kind)
+
+
+## Whether the hand holding this kind in its fist turns its wrist (#1788,
+## CharacterProfile.grip_wrist): the knife, whose blade the turn points ahead and off the body. A
+## mug keeps the clips' wrist, upright.
+func turns_wrist() -> bool:
+	return kind == &"knife"
 
 
 ## Where this view sits on the socket it is held at, in the socket's frame (#1788; a socket stands

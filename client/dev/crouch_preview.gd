@@ -30,11 +30,11 @@ func _ready() -> void:
 
 
 ## The knife `view` in `body`'s hand as ItemViews holds it (#1788): on the grip point by its hold,
-## the hand closed round it.
+## the hand closed round it and its wrist turned.
 func _hold(body: RemotePlayerBody, view: ItemView) -> void:
 	body.grip_point().add_child(view)
 	view.transform = view.hand_hold()
-	body.set_holding(true, true)
+	body.set_holding(true, true, view.turns_wrist())
 
 
 ## A remote body of `colour` at `at`, facing the camera.

@@ -7,6 +7,8 @@ extends GdUnitTestSuite
 const Fixture := preload("res://tests/integration/client/player/character_fixture.gd")
 const STEP := 1.0 / 60.0
 const BODY := preload("res://client/player/remote_player_body.tscn")
+## The fixture profile's wrist turn about X (#1788), in radians.
+const WRIST_TURN := 0.4
 
 var _set: CharacterSet
 
@@ -136,25 +138,36 @@ func test_no_grip_layer_without_the_profile_s_grip_clip() -> void:
 
 
 ## #1788: a body marked holding before it has its character (ItemViews marks it every frame) closes
-## the new rig's hand at once, and opens it when no longer marked. Its grip point is the profile's
-## Grip socket, apart from the hand point, where the profile has one.
+## the new rig's hand at once, its wrist turned for a knife, and opens it when no longer marked.
+## Its grip point is the profile's Grip socket, apart from the hand point, where the profile has
+## one.
 func test_a_body_holding_before_its_character_closes_the_new_hand() -> void:
 	var body := BODY.instantiate() as RemotePlayerBody
 	body.rules = FixtureModes.player_rules()
 	add_child(body)
 	auto_free(body)
-	body.set_holding(true)
+	body.set_holding(true, false, true)
 	var profile := CharacterProfile.slice_m1()
 	profile.grip_clip = AvatarClips.JOG_FWD
+	profile.grip_wrist = Quaternion(Vector3.RIGHT, WRIST_TURN)
 	profile.sockets[&"Grip"] = [&"Wrist.R", Vector3(0.0, 0.05, 0.0), false]
 	body.set_character(CharacterSet.from_scene(Fixture.scene(), Fixture.ragdoll(), profile))
 	assert_bool(body.is_holding()).is_true()
+	assert_bool(body.turns_wrist()).is_true()
 	var rig := body.character()
 	assert_float(rig.grip_weight()).is_equal(1.0)
+	assert_float(rig.wrist_weight()).is_equal(1.0)
 	assert_object(body.grip_point()).is_same(rig.socket(&"Grip"))
 	assert_object(body.grip_point()).is_not_same(body.hand_point())
-	body.set_holding(false)
+	# A mug in the hand: the fist stays, the wrist plays its clips.
+	body.set_holding(true)
+	assert_bool(body.turns_wrist()).is_false()
+	_run(rig, CharacterRig.GRIP_FADE_S + 2.0 * STEP)
+	assert_float(rig.grip_weight()).is_equal(1.0)
+	assert_float(rig.wrist_weight()).is_equal(0.0)
+	body.set_holding(false, false, true)
 	assert_bool(body.is_holding()).is_false()
+	assert_bool(body.turns_wrist()).is_false()
 	_run(rig, CharacterRig.GRIP_FADE_S + 2.0 * STEP)
 	assert_float(rig.grip_weight()).is_equal(0.0)
 
