@@ -13,9 +13,9 @@ func test_the_crystal_kinds_take_the_crystal_s_size() -> void:
 	assert_bool(ItemView.size_of(&"wrench").is_equal_approx(ItemView.UNKNOWN_SIZE)).is_true()
 
 
-## #1788: the knife's handle middle sits at KNIFE_AT in the fist and its blade points down and
-## ahead (-Z) out of the fist's bottom; a mug hangs by its grip at MUG_AT, upright, the glass behind
-## and out (+X); any other kind sits on the point.
+## #1788: the knife's handle middle sits at KNIFE_AT in the fist and its blade points ahead (-Z)
+## and up, a little inward (-X); a mug hangs by its grip at MUG_AT, upright, the glass behind and
+## out (+X); any other kind sits on the point.
 func test_a_knife_and_a_mug_are_held_by_their_hold() -> void:
 	var knife: ItemView = auto_free(ItemView.make(1, &"knife", Color.WHITE))
 	var hold := knife.hand_hold()
@@ -23,9 +23,9 @@ func test_a_knife_and_a_mug_are_held_by_their_hold() -> void:
 	var handle := Vector3(0.0, size.y * 0.5, size.z * 0.5 - ItemView.KNIFE_HANDLE_M * 0.5)
 	assert_vector(hold * handle).is_equal_approx(ItemView.KNIFE_AT, Vector3.ONE * 1e-6)
 	var blade := hold.basis * Vector3.FORWARD
-	assert_float(blade.y).is_less(-0.8)
-	assert_float(blade.z).is_less(-0.4)
-	assert_float(absf(blade.x)).is_less(1e-6)
+	assert_float(blade.z).is_less(-0.7)
+	assert_float(blade.y).is_greater(0.6)
+	assert_float(blade.x).is_between(-0.1, 0.0)
 	# The tip, the look's front, lies past the handle's middle by the knife's length less the
 	# handle's half.
 	var tip := hold * Vector3(0.0, size.y * 0.5, -size.z * 0.5)

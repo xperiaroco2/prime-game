@@ -4799,16 +4799,16 @@ the four-digit hand of art#434, since #1788);
   socket in the fist's hollow, else the hand point) by `ItemView.hand_hold()`; any other one-handed kind stays on the
   hand point in the hand its clips play (a fist round a bun or a photo went through it; their holds wait for the
   art's). Both holds were searched once on version 8's fist (the grip pose's finger joints) and body over every move
-  clip's cycle; no test holds the clearances, so a new fist or body needs them measured again. The knife's handle
-  middle at `KNIFE_AT` from the point, its blade 60° down from the socket's forward
-  out of the fist's bottom, between the curled fingers and the palm (`KNIFE_TURN`; the handle 1.6 cm or more off every
-  finger, the blade 4.4 cm or more off the body). Along the fist's hollow, which the art turns toward the body, the
-  blade crossed the groin and ran 9 cm into the thigh crouching; 40° off the hollow, the handle crossed the fingers. A
-  mug by its grip (`MugLooks.grip_of`) at `MUG_AT` in the hollow, upright, the fingers through the handle, the glass
-  behind the fist and out (`MUG_TURN`, 150° from the forward; the handle 1.8 cm or more off every finger, the glass
-  3.5 cm or more off the body). Ahead of the fist, the curled fingers went through the glass and the glass ran into
-  the hip and thigh. The package's fist is loose, its little finger straight: seen from the palm side the fingers
-  part. The jump's clips are slots
+  clip's cycle; no test holds the clearances, so a new fist or body needs them measured again. The knife in a fist
+  grip: the handle across the palm in the hollow (its middle at `KNIFE_AT`, 2.4 cm or more off every finger), the
+  blade out between the thumb and the index finger, 40° up from the socket's forward and 5° in (`KNIFE_TURN`, 21° off
+  the hollow's line), the butt at the little finger; it keeps 3 cm or more off the body except in `Crouch_Fwd`, whose
+  hand the art presses to the thigh with the hollow toward it: there the knife crosses the thigh by about 4 cm, a
+  10 cm blade too (no hold near the hollow's line clears it). Out of the fist's bottom, the handle left the heel of
+  the hand. A mug by its grip (`MugLooks.grip_of`) at `MUG_AT`, upright, the fingers through the handle's top, the
+  glass behind the fist and out (`MUG_TURN`, 150° from the forward), low enough that its top clears the wrist. Ahead
+  of the fist, the curled fingers went through the glass and the glass ran into the hip and thigh. The package's fist
+  is loose, its little finger straight: seen from the palm side the fingers part. The jump's clips are slots
   where the character has them (#1772; an Idle stands in otherwise): `Jump_Start` once from the profile's
   `jump_takeoff_s` (a client sees the jump only once the body has left the floor; the alien's key 4 of 24 a second),
   `Jump_Air` looping, `Jump_Land` once, each restarting when switched to. All with no root motion (the

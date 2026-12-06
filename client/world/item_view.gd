@@ -33,23 +33,24 @@ const KNIFE_COLOUR := Color(0.7, 0.72, 0.75)
 ## The knife's back in a closed hand (#1788, hand_hold), metres: the handle, its middle at KNIFE_AT
 ## in the fist, the rest (the blade) out of the fist.
 const KNIFE_HANDLE_M := 0.1
-## The held knife (#1788), in the grip socket's frame: the handle's middle KNIFE_AT from the
-## point, the blade turned KNIFE_TURN from the socket's forward, 60 degrees down, out of the
-## fist's bottom between the curled fingers and the palm. Measured once, on version 8's fist over
-## every move clip's cycle (the handle 1.6 cm or more off every finger, the blade 4.4 cm or more
-## off the body; no test holds it): along the fist's hollow the blade crossed the groin and ran
-## 9 cm into the thigh crouching (the art turns the hollow toward the body), and 40 degrees off it
-## the handle crossed the fingers. A look, "not a decision".
-const KNIFE_TURN := Basis(Vector3.RIGHT, -PI / 3.0)
-const KNIFE_AT := Vector3(0.01, -0.02, 0.02)
+## The held knife (#1788), in the grip socket's frame: a fist grip, the handle across the palm in
+## the fist's hollow (its middle at KNIFE_AT, 2.4 cm or more off every finger), the blade out
+## between the thumb and the index finger, 40 degrees up from the socket's forward and 5 inward
+## (KNIFE_TURN, 21 degrees off the hollow's line), the butt at the little finger. Measured once,
+## on version 8's fist and body over every move clip's cycle (no test holds it): the knife keeps
+## 3 cm or more off the body, but in Crouch_Fwd, whose hand the art presses to the thigh with the
+## hollow toward it, it crosses the thigh by about 4 cm, a 10 cm blade too. A look, "not a
+## decision".
+const KNIFE_TURN := Basis(Vector3.UP, PI / 36.0) * Basis(Vector3.RIGHT, PI * 2.0 / 9.0)
+const KNIFE_AT := Vector3(-0.03, 0.02, 0.03)
 ## A held mug (#1788, hand_hold), in the grip socket's frame: its grip (the handle's middle) at
-## MUG_AT in the fist's hollow, the handle upright with the fingers through it, and the glass
-## behind the fist turned MUG_TURN out (150 degrees from the socket's forward toward its +X).
-## Measured on the art's fist over every move clip's cycle (the handle 1.8 cm or more off every
-## finger, the glass 3.5 cm or more off the body): ahead of the fist the curled fingers went
+## MUG_AT, the handle upright with the fingers through its top, and the glass behind the fist
+## turned MUG_TURN out (150 degrees from the socket's forward toward its +X), low enough that its
+## top clears the wrist. Measured once, on version 8's fist and body over every move clip's cycle
+## (no test holds it): the glass keeps off the body; ahead of the fist the curled fingers went
 ## through the glass and the glass ran into the hip and thigh. A look, "not a decision".
 const MUG_TURN := Basis(Vector3.UP, -PI * 5.0 / 6.0)
-const MUG_AT := Vector3(-0.01, 0.02, 0.03)
+const MUG_AT := Vector3(-0.01, -0.015, 0.03)
 const UNKNOWN_COLOUR := Color(0.85, 0.3, 0.85)
 ## How far above the box an unknown kind's label floats, in metres.
 const LABEL_ABOVE := 0.15
