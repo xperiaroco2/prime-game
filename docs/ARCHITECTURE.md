@@ -4806,19 +4806,22 @@ the four-digit hand of art#434, since #1788);
   socket is on the Hand socket's bone) turns the hand bone every frame by the shortest arc that brings a line of the
   fist onto a direction in the rig: for a blade the fist's hollow (the profile's `grip_aim`, the alien's =
   `ItemView.FIST_HOLLOW`, along which the blade lies) onto `CharacterRig.AIM_AHEAD` (ahead, 17° down, a little out);
-  for an upright item the Grip socket's up onto the rig's up, then (within the bend left) about it until the hollow heads
-  `AIM_UPRIGHT_HEADING` (190° from ahead, back and a little out: the glass, behind the fist along the hollow, then
-  sits beside the hand, seen from the front; at 170° the runs swung it behind the fist there, pale through the hand).
-  In the runs the bend cap leaves the heading mostly unreached; the glass stays beside the fist. It bends the hand at most `AIM_MOST_BEND` (60°) off the forearm, or as far as the clip already
-  had it; for a blade, where that falls short (the runs' high swing, whose forearm points up; at most 38° up then),
+  for an upright item, after twisting the fist `AIM_UPRIGHT_TWIST` (105°) about the hand's own long axis, the Grip
+  socket's up onto the rig's up: the glass, behind the fist along the hollow, then shows beside the hand from the
+  front and before it from the out side. A fixed twist, the same in every frame: a spin toward a heading fixed in
+  the rig turned the fist up to 46° in 0.05 s as the run's arm swung and wrung the wrist 147° in the crouch walk,
+  and with no twist the glass hid behind the fist from the front. It bends the hand at most `AIM_MOST_BEND` (60°) off the forearm (an upright item `AIM_UPRIGHT_MOST_BEND`, 75°,
+  and the elbow up to `AIM_UPRIGHT_MOST_ELBOW`, 60°: the twisted fist tipped the mug 34° at the run's swing with the
+  wrist's 60° alone), or as far as the clip already had it; for a blade, where that falls short (the runs' high swing, whose forearm points up; at most 38° up then),
   it first turns the forearm about the elbow's hinge by the least turn within `AIM_MOST_ELBOW` (75°) that lets the
   wrist reach (the best of tries 1/12 of the range apart, refined between its neighbours, so it follows the pose
   smoothly; none where the wrist reaches alone). The aim never bends the elbow past 150° or straightens it under 15°
   (a clip's own elbow past 150° stays); an elbow within 15° of straight or folded has no hinge to trust and is left
   alone, the turn faded in over the next 15°. A blade's fist also spins about the blade until its back (the Grip
-  socket's +X) heads `AIM_KNUCKLES` (out), and the elbow's choice weighs that spin's miss (`WristAim.HEADING_COST`),
-  so no swing shows the fist palm up under the blade: the alien's blade points ahead and 16.8° or more down, the
-  back of the fist out (its normal's +X 0.96 or more), in every frame of every move clip (measured;
+  socket's +X) heads `AIM_KNUCKLES` (out and a little up: straight out, the curled fingers touched the thigh in
+  `Crouch_Fwd`), and the elbow's choice weighs that spin's miss (`WristAim.HEADING_COST`),
+  so no swing shows the fist palm up under the blade: the alien's blade points ahead and 17° or more down, the
+  back of the fist out (its normal's +X 0.78 or more), in every frame of every move clip (measured;
   `character_rig_art_test` holds ahead, 5° or more down and the back out 0.5 or more; it needs the LFS art, so CI skips it),
   and its mug stays within 10° of upright (the test holds it). Its weight fades with the grip
   (`GRIP_FADE_S`); a picture's puppet takes it at once (`aim_now`). `RemotePlayerBody.set_holding` drives the grip,
@@ -4831,10 +4834,12 @@ the four-digit hand of art#434, since #1788);
   the CPU (the headless renderer bakes no skin); no test holds the clearances, so a new fist or body needs them
   measured again. The knife in a fist grip: the handle across the palm along the hollow (its middle at `KNIFE_AT`,
   3.5 cm or more off every finger), the blade out between the thumb and the index finger, the butt at the little
-  finger; aimed, no vertex of the body is inside the blade's box in any move clip, the nearest 3.5 cm off it in
-  `Crouch_Fwd`, 6.6 cm or more elsewhere. A mug by its grip (`MugLooks.grip_of`) at `MUG_AT`, the fingers through the handle's top, the glass
+  finger; aimed, no vertex of the body is inside the blade's box in any move clip, the nearest 6.7 cm off it in
+  `Crouch_Fwd`, 7.2 cm or more elsewhere; the fist itself 4.5 cm or more off the rest of the body. A mug by its grip (`MugLooks.grip_of`) at `MUG_AT`, the fingers through the handle's top, the glass
   behind the fist along the hollow (`MUG_TURN`, 150° from the forward: only there does it clear the curled fingers),
-  the aim heading it out beside the hand, so it shows from the front and the out side; the hold 4 cm under the
+  the aim's twist turning it out beside the hand, so it shows from the front and the out side (no body
+  vertex inside the glass, the nearest 0.7 cm off it in `Sprint_Fwd`; the fist 2 cm or more off the body but in
+  `Walk`, where the long curled thumb's tip comes to 0.3 cm of the thigh); the hold 4 cm under the
   socket keeps the glass's top off the own forearm, which the runs raise (no body vertex inside the glass in any move
   clip). The package's fist
   is loose, its little finger straight: seen from the palm side the fingers part. The jump's clips are slots

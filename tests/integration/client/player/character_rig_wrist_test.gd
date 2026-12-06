@@ -80,14 +80,19 @@ func test_no_wrist_layer_without_the_profile_s_wrist_turn() -> void:
 ## Holding a blade with a Grip socket on the hand's bone and the profile's grip_aim, the rig's
 ## WristAim brings the fist's hollow (grip_aim on the Grip socket) onto AIM_AHEAD over the clips
 ## (the fixture's wrist bends less than AIM_MOST_BEND for it), on top of the wrist layer, fading in
-## and out with the grip; an upright item (a mug) brings the Grip socket's up onto the rig's up and
-## heads the hollow to AIM_UPRIGHT_HEADING, the wrist layer off.
+## and out with the grip, its back heading AIM_KNUCKLES; an upright item (a mug) twists the fist
+## AIM_UPRIGHT_TWIST and brings the Grip socket's up onto the rig's up, with the upright's bend and
+## elbow, no heading, the wrist layer off.
 func test_the_aim_points_a_blade_ahead_and_holds_a_mug_upright() -> void:
 	var rig := _grip_rig(Quaternion(Vector3.RIGHT, WRIST_TURN), Quaternion.IDENTITY, HOLLOW)
 	assert_object(rig.aim()).is_not_null()
 	rig.set_grip(true, false, CharacterRig.Wrist.BLADE)
 	assert_int(rig.aims_for()).is_equal(CharacterRig.Wrist.BLADE)
 	var ahead := CharacterRig.AIM_AHEAD.normalized()
+	assert_float(rig.aim().twist).is_equal(0.0)
+	assert_float(rig.aim().most_bend).is_equal(CharacterRig.AIM_MOST_BEND)
+	assert_float(rig.aim().most_elbow).is_equal(CharacterRig.AIM_MOST_ELBOW)
+	assert_bool(rig.aim().heading.is_zero_approx()).is_false()
 	for clip: StringName in [AvatarClips.IDLE, AvatarClips.CROUCH_FWD, AvatarClips.SPRINT_FWD]:
 		rig.apply(Fixture.plan(clip))
 		_run(rig, 0.5)
@@ -103,11 +108,10 @@ func test_the_aim_points_a_blade_ahead_and_holds_a_mug_upright() -> void:
 	assert_float(rig.aim_weight()).is_equal(1.0)
 	assert_float(rig.wrist_weight()).is_equal(0.0)
 	assert_float((grip * Vector3.UP).angle_to(Vector3.UP)).is_less(0.01)
-	var heading := CharacterRig.AIM_UPRIGHT_HEADING
-	heading.y = 0.0
-	var hollow := grip * HOLLOW
-	hollow.y = 0.0
-	assert_float(hollow.angle_to(heading)).is_less(0.01)
+	assert_float(rig.aim().twist).is_equal(CharacterRig.AIM_UPRIGHT_TWIST)
+	assert_float(rig.aim().most_bend).is_equal(CharacterRig.AIM_UPRIGHT_MOST_BEND)
+	assert_float(rig.aim().most_elbow).is_equal(CharacterRig.AIM_UPRIGHT_MOST_ELBOW)
+	assert_bool(rig.aim().heading.is_zero_approx()).is_true()
 	rig.set_grip(false)
 	_run(rig, CharacterRig.GRIP_FADE_S * 0.5)
 	assert_float(rig.aim_weight()).is_between(0.2, 0.8)

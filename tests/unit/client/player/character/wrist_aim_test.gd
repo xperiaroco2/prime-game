@@ -239,6 +239,37 @@ func test_the_elbow_follows_a_moving_target_smoothly() -> void:
 		last = fore
 
 
+## `twist` turns the hand about its own long axis first, the same in every frame, before the arc:
+## with the line on the target already, the hand only twists, its long axis where it was; with a
+## tilt to make, the line still lands on the target, the hand a quarter turn off the plain arc's.
+func test_it_twists_the_hand_about_its_own_axis_first() -> void:
+	var aim := _aim()
+	aim.axis = Vector3.UP
+	aim.target = Vector3.UP
+	aim.twist = -PI / 2.0
+	aim.aim_now()
+	var skeleton := aim.get_skeleton()
+	var hand := skeleton.get_bone_global_pose(1).basis
+	assert_vector(hand.y.normalized()).is_equal_approx(Vector3.UP, Vector3.ONE * 1e-4)
+	assert_vector(hand * Vector3.FORWARD).is_equal_approx(
+		Basis(Vector3.UP, -PI / 2.0) * Vector3.FORWARD, Vector3.ONE * 1e-4
+	)
+	# A tilted target: the axis lands on it, and the hand's forward stays twisted off the plain arc.
+	skeleton.reset_bone_poses()
+	skeleton.force_update_all_bone_transforms()
+	aim.target = (Basis(Vector3.RIGHT, -0.3) * Vector3.UP).normalized()
+	aim.twist = 0.0
+	aim.aim_now()
+	var plain := skeleton.get_bone_global_pose(1).basis
+	skeleton.reset_bone_poses()
+	skeleton.force_update_all_bone_transforms()
+	aim.twist = -PI / 2.0
+	aim.aim_now()
+	hand = skeleton.get_bone_global_pose(1).basis
+	assert_vector((hand * aim.axis).normalized()).is_equal_approx(aim.target, Vector3.ONE * 1e-4)
+	assert_float((hand * Vector3.FORWARD).angle_to(plain * Vector3.FORWARD)).is_greater(1.4)
+
+
 ## weight 0 leaves the hand as posed; a weight between turns that much of the way.
 func test_its_weight_fades_the_turn() -> void:
 	var aim := _aim()

@@ -1,17 +1,18 @@
 class_name WristAim
 extends SkeletonModifier3D
 ## Holds a held item's line steady (#1788, ARCHITECTURE §4.7.53): after the clips and the rig's
-## layers pose the skeleton, it turns `bone` (the hand) by the shortest arc that brings `axis` (a
+## layers pose the skeleton, it twists `bone` (the hand) by `twist` about its own long axis (a
+## mug's fist turned so the glass shows), turns it by the shortest arc that brings `axis` (a
 ## direction in the bone's own frame: a blade's line, a mug's up) onto `target` (a direction in the
 ## skeleton's frame: ahead and a little down, or up), and where `turn_axis` is set, about `target`
-## too until `turn_axis` heads where `heading` does (a mug's fist turned so the glass shows), every
-## frame of every clip. It turns only so far that the hand's long axis (its +Y) stays within
-## `most_bend` of the forearm's (the parent bone's +Y), or of where the clips held it, if that was
-## further: a wrist bends no further. Where that leaves the line short of `target`, it may first
-## straighten or bend the elbow by up to `most_elbow` (none for an upright item); the rest of the
-## arm is the clips'. `weight` fades the turn in and out with the grip (CharacterRig.set_grip); 0
-## leaves the arm as the clips pose it. The rig also runs it at once (aim_now) where it poses
-## without a frame (a picture's puppet). `target` and `heading` need not be unit.
+## too until `turn_axis` heads where `heading` does (a blade's fist, its back out), every frame of
+## every clip. It turns only so far that the hand's long axis (its +Y) stays within `most_bend` of
+## the forearm's (the parent bone's +Y), or of where the clips held it, if that was further: a
+## wrist bends no further. Where that leaves the line short of `target`, it may first straighten or
+## bend the elbow by up to `most_elbow`; the rest of the arm is the clips'. `weight` fades the
+## turn in and out with the grip (CharacterRig.set_grip); 0 leaves the arm as the clips pose it.
+## The rig also runs it at once (aim_now) where it poses without a frame (a picture's puppet).
+## `target` and `heading` need not be unit.
 
 ## Halvings of the turn when it would bend the wrist too far.
 const STEPS := 10
@@ -37,6 +38,10 @@ var most_bend := PI
 ## or bending it, where the wrist alone cannot reach the target: 0 never (#1788: a blade in the
 ## runs' high swing, whose forearm points up).
 var most_elbow := 0.0
+## A twist of the hand about its own long axis (+Y) before the arc, in radians: a fixed turn of
+## the fist and what it holds, the same in every frame (an upright mug's glass turned out beside the
+## fist). A spin to a heading fixed in the rig would turn the fist as fast as the arm swings.
+var twist := 0.0
 var weight := 0.0
 
 
@@ -71,11 +76,14 @@ func _turn(hand: Basis, forearm: Transform3D, capped: bool) -> Quaternion:
 		return Quaternion.IDENTITY
 	var to := target.normalized()
 	var long := hand.y.normalized()
+	var fixed := Quaternion(long, twist)
+	hand = Basis(fixed) * hand
+	now = (hand * axis).normalized()
 	var turn := _within(_short(Quaternion(now, to)), long, forearm, capped)
 	if not turn_axis.is_zero_approx() and not heading.is_zero_approx():
 		var spin := _about_target(Basis(turn) * hand * turn_axis, to)
 		turn = _within(_short(spin), Basis(turn) * long, forearm, capped) * turn
-	return _short(turn)
+	return _short(turn * fixed)
 
 
 ## How far `hand`'s turn_axis, flattened square to the target, heads off heading (0 without one).

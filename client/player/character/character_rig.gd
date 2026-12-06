@@ -21,7 +21,7 @@ extends Node3D
 ## pointed it up the forearm in the runs); an upright item (a mug) keeps the clips' wrist under a
 ## WristAim that holds the Grip socket's up upright (the run's swing tipped the glass); the empty
 ## hand and any other item keep the clips' wrist. Each aim bends the hand at most AIM_MOST_BEND off
-## the forearm and fades with the grip.
+## the forearm (an upright item's, AIM_UPRIGHT_MOST_BEND) and fades with the grip.
 ##
 ## A slot is a clip (Idle, Sprint_Fwd, Crouch_Idle, Crouch_Fwd, and Walk and Crouch_Run, #1334,
 ## Jog_Fwd and Crouch_Fwd filling those inputs where the character lacks them: no plan names them
@@ -106,14 +106,22 @@ const AIM_MOST_BEND := PI / 3.0
 ## ahead (the runs' high swing, whose forearm points up; #1788). A look, "not a decision".
 const AIM_MOST_ELBOW := PI * 5.0 / 12.0
 ## Where WristAim turns a blade's fist about the blade, in the rig's frame: the back of the hand
-## (the Grip socket's +X, out at the idle) out, the palm toward the body, so no swing shows the fist
-## palm up under its blade (#1788). A look, "not a decision".
-const AIM_KNUCKLES := Vector3.RIGHT
-## Where an upright item's fist turns its hollow (the profile's grip_aim, flattened), in the rig's
-## frame: 190 degrees from ahead, back and a little out, so a mug's glass behind the fist along it
-## sits beside the hand, seen from the front (at 170 the runs swung it behind the fist), and clears
-## the forearm the runs raise (#1788). A look, "not a decision".
-const AIM_UPRIGHT_HEADING := Vector3(0.17, 0.0, 0.98)
+## (the Grip socket's +X, out at the idle) out and a little up, the palm toward the body and down,
+## so no swing shows the fist palm up under its blade (#1788), and the curled fingers clear the
+## thigh in the crouch walk (straight out, they touched it). A look, "not a decision".
+const AIM_KNUCKLES := Vector3(0.89, 0.45, 0.0)
+## How far WristAim twists an upright item's fist about the hand before turning it upright: 105
+## degrees, so a mug's glass, behind the fist along its hollow, shows beside the hand from the
+## front and before it from the out side, and the curled fingers keep off the thigh (at 90 they
+## touched it in the idle and the crouch walk; #1788). A fixed twist: one toward a heading fixed in
+## the rig turned the fist as fast as the arm swung, and from the front it hid the glass behind the
+## fist. A look, "not a decision".
+const AIM_UPRIGHT_TWIST := -PI * 7.0 / 12.0
+## How far WristAim bends the hand and turns the elbow at most for an upright item: the twisted
+## fist needs more than AIM_MOST_BEND to stand a mug upright at the runs' swing (34 degrees off
+## upright with the wrist alone; #1788). A look, "not a decision".
+const AIM_UPRIGHT_MOST_BEND := PI * 5.0 / 12.0
+const AIM_UPRIGHT_MOST_ELBOW := PI / 3.0
 ## The client's port of the art's look scripts (its static skin, art#398): they dress a model from
 ## a look JSON and colour its skin.
 const AlienDress := preload("res://client/player/character/alien_look/alien_dress.gd")
@@ -581,7 +589,7 @@ func _can_aim(wrist: Wrist) -> bool:
 
 ## Points the aim at what `wrist` asks, in the hand bone's and the skeleton's frames: the blade's
 ## line in the fist (grip_aim, the Grip socket's frame) on AIM_AHEAD, or the Grip socket's up on
-## the rig's up with the fist's line turned to AIM_UPRIGHT_HEADING (none without grip_aim). A
+## the rig's up, the fist twisted AIM_UPRIGHT_TWIST about the hand first (none without grip_aim). A
 ## change takes the new one at once (an item swapped in the hand).
 func _aim_toward(wrist: Wrist) -> void:
 	_aim_for = wrist
@@ -592,13 +600,17 @@ func _aim_toward(wrist: Wrist) -> void:
 		_aim.target = (to_skeleton * AIM_AHEAD).normalized()
 		_aim.turn_axis = (grip * Vector3.RIGHT).normalized()
 		_aim.heading = (to_skeleton * AIM_KNUCKLES).normalized()
+		_aim.most_bend = AIM_MOST_BEND
 		_aim.most_elbow = AIM_MOST_ELBOW
+		_aim.twist = 0.0
 	else:
 		_aim.axis = (grip * Vector3.UP).normalized()
 		_aim.target = (to_skeleton * Vector3.UP).normalized()
-		_aim.turn_axis = (grip * profile.grip_aim).normalized()
-		_aim.heading = (to_skeleton * AIM_UPRIGHT_HEADING).normalized()
-		_aim.most_elbow = 0.0
+		_aim.turn_axis = Vector3.ZERO
+		_aim.heading = Vector3.ZERO
+		_aim.twist = AIM_UPRIGHT_TWIST
+		_aim.most_bend = AIM_UPRIGHT_MOST_BEND
+		_aim.most_elbow = AIM_UPRIGHT_MOST_ELBOW
 
 
 ## Asks the Transition for the pending slot once no cross-fade runs.
