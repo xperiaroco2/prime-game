@@ -4799,7 +4799,8 @@ the four-digit hand of art#434, since #1788);
   palms in front of the chest. Each socket stands upright in the rig at the pose its item shows in, never the rest pose
   (the art's arms-out bind pose, which the clips lower): the hand and belt at the idle clip's first frame, the carry
   with `Carry_Upper`'s first frame on the carry layer's bones (the art's carry leans the chest forward, so a socket
-  fitted at idle would tip the package). A `shot` close-up: `client/dev/sockets_preview.tscn` (needs the LFS art). A
+  fitted at idle would tip the package). A `shot` close-up: `client/dev/sockets_preview.tscn` (needs the LFS art); the hand item on a chosen clip,
+  the camera following the hand: `client/dev/hand_item_preview.tscn` (`base`, `kind`, `close`, `close_from`; #1788). A
   tint multiplies each surface's own (a look's skin through the look) albedo: the body colour (§4.7.50) stays on the
   character. A character that names its skin (a material ending in `_static_skin` or `_body_skin`, the art's names)
   takes the player's colour on the skin alone, its clothes keeping the art's colours (#1737), a dead body's as a living

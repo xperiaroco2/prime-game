@@ -47,14 +47,23 @@ func _process(_delta: float) -> void:
 	_frame()
 
 
-## The plan that plays `base` in place: a move's family at straight ahead, else the clip alone.
+## The plan that plays `base` in place: a move clip (Locomotion.POINTS) as its family at its own
+## heading, a clip the rig has a slot for alone, any other the idle with a warning.
 func _plan() -> AvatarClips.Plan:
 	var plan := AvatarClips.Plan.new()
 	plan.base = base
-	plan.slot = base
-	if base in [AvatarClips.JOG_FWD, AvatarClips.STRAFE_LEFT, AvatarClips.STRAFE_RIGHT]:
-		plan.slot = Locomotion.FRONT
-		plan.blend = Locomotion.blend_position(0.0)
+	for point: Dictionary in Locomotion.POINTS:
+		if point["clip"] == base:
+			plan.slot = point["family"] as StringName
+			plan.blend = Locomotion.blend_position(deg_to_rad(point["heading_deg"] as float))
+			plan.back = plan.slot == Locomotion.BACK
+			return plan
+	if CharacterRig.SLOTS.has(base):
+		plan.slot = base
+	else:
+		push_warning("hand_item_preview: no slot plays %s; the idle stands in" % base)
+		plan.base = AvatarClips.IDLE
+		plan.slot = AvatarClips.IDLE
 	return plan
 
 

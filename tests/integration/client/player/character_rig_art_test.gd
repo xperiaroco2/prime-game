@@ -10,8 +10,8 @@ extends GdUnitTestSuite
 const Check := preload("res://tools/assets/asset_check.gd")
 const STEP := 1.0 / 60.0
 ## How far a socket may sit from the art's landmark it is measured against, in metres: the alien's
-## hand sits 4.7 cm from its middle knuckle (in its curled fingers: it has no grip pose), so 6 cm,
-## not slice_m1's 4 (#1693).
+## hand sits a few cm from its middle knuckle (in its curled fingers: it has no grip pose; version
+## 8's four-digit hand moved it 2.3 cm, #1788), so 6 cm, not slice_m1's 4 (#1693).
 const NEAR := 0.06
 
 
