@@ -171,6 +171,44 @@ func test_the_elbow_turns_the_least_that_reaches() -> void:
 	assert_float(fore.angle_to(Vector3.BACK)).is_equal_approx(deg_to_rad(12.5), 0.01)
 
 
+## With a heading set (a blade's fist, its back out) the elbow still turns where the wrist falls
+## short, and the spin about the target heads the back where it should.
+func test_the_elbow_turns_with_a_heading_set() -> void:
+	var target := Basis(Vector3.RIGHT, deg_to_rad(85.0)) * Vector3.UP
+	var aim := _arm(PI / 3.0)
+	aim.target = target
+	aim.turn_axis = Vector3.RIGHT
+	aim.heading = Vector3(1.0, 0.3, 0.0)
+	aim.aim_now()
+	var skeleton := aim.get_skeleton()
+	var fore := skeleton.get_bone_global_pose(1).basis.y.normalized()
+	assert_float(fore.angle_to(Vector3.BACK)).is_greater(deg_to_rad(20.0))
+	var hand := skeleton.get_bone_global_pose(2).basis
+	assert_float((hand * aim.axis).angle_to(target)).is_less(0.02)
+	assert_float(aim._heading_miss(hand)).is_less(0.02)
+	assert_float(hand.y.normalized().angle_to(fore)).is_less(BEND + 0.001)
+
+
+## A twisted hand under a target past the wrist's reach: the elbow helps, the wrist stays within
+## most_bend, the line lands, and the hand stays twisted off the plain aim's.
+func test_a_twisted_hand_past_the_wrist_s_reach() -> void:
+	var target := Basis(Vector3.RIGHT, deg_to_rad(85.0)) * Vector3.UP
+	var plain := _arm(PI / 3.0)
+	plain.target = target
+	plain.aim_now()
+	var plain_hand := plain.get_skeleton().get_bone_global_pose(2).basis
+	var aim := _arm(PI / 3.0)
+	aim.target = target
+	aim.twist = -PI * 7.0 / 12.0
+	aim.aim_now()
+	var skeleton := aim.get_skeleton()
+	var fore := skeleton.get_bone_global_pose(1).basis.y.normalized()
+	var hand := skeleton.get_bone_global_pose(2).basis
+	assert_float(hand.y.normalized().angle_to(fore)).is_less(BEND + 0.001)
+	assert_float((hand * aim.axis).angle_to(target)).is_less(0.02)
+	assert_float(hand.x.angle_to(plain_hand.x)).is_greater(1.4)
+
+
 ## Straightening stops at ELBOW_STRAIGHT, never through a straight arm into a hyperextended one.
 func test_the_elbow_never_straightens_past_its_limit() -> void:
 	var aim := _arm(PI / 3.0, deg_to_rad(20.0))

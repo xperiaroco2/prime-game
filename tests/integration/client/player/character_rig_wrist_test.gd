@@ -101,6 +101,10 @@ func test_the_aim_points_a_blade_ahead_and_holds_a_mug_upright() -> void:
 		assert_float(rig.wrist_weight()).is_equal(1.0)
 		var hollow := (modified * HOLLOW).normalized()
 		assert_float(hollow.angle_to(ahead)).override_failure_message(clip).is_less(0.01)
+		# The back of the fist (the Grip socket's +X) heads AIM_KNUCKLES about the blade.
+		var back := _square_to(modified * Vector3.RIGHT, ahead)
+		var knuckles := _square_to(CharacterRig.AIM_KNUCKLES, ahead)
+		assert_float(back.angle_to(knuckles)).override_failure_message(clip).is_less(0.02)
 	rig.set_grip(true, false, CharacterRig.Wrist.UPRIGHT)
 	assert_int(rig.aims_for()).is_equal(CharacterRig.Wrist.UPRIGHT)
 	_run(rig, CharacterRig.GRIP_FADE_S + 2.0 * STEP)
@@ -112,6 +116,14 @@ func test_the_aim_points_a_blade_ahead_and_holds_a_mug_upright() -> void:
 	assert_float(rig.aim().most_bend).is_equal(CharacterRig.AIM_UPRIGHT_MOST_BEND)
 	assert_float(rig.aim().most_elbow).is_equal(CharacterRig.AIM_UPRIGHT_MOST_ELBOW)
 	assert_bool(rig.aim().heading.is_zero_approx()).is_true()
+	# The twist turns the fist, and the glass along its hollow, about the up from the plain arc's.
+	var twisted := _square_to(grip * HOLLOW, Vector3.UP)
+	rig.aim().twist = 0.0
+	_run(rig, 2.0 * STEP)
+	var plain := _square_to(await _modified(rig) * HOLLOW, Vector3.UP)
+	assert_float(twisted.angle_to(plain)).is_equal_approx(
+		absf(CharacterRig.AIM_UPRIGHT_TWIST), 0.02
+	)
 	rig.set_grip(false)
 	_run(rig, CharacterRig.GRIP_FADE_S * 0.5)
 	assert_float(rig.aim_weight()).is_between(0.2, 0.8)
@@ -180,6 +192,11 @@ func _run(rig: CharacterRig, seconds: float) -> void:
 		rig.step(STEP)
 		rig.tree.advance(STEP)
 		left -= STEP
+
+
+## `along` flattened square to `about` (unit), as the aim's heading reads it.
+func _square_to(along: Vector3, about: Vector3) -> Vector3:
+	return along - about * along.dot(about)
 
 
 func _angle(rig: CharacterRig, bone: StringName) -> float:
