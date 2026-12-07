@@ -76,7 +76,9 @@ func _turn(hand: Basis, forearm: Transform3D, capped: bool) -> Quaternion:
 		return Quaternion.IDENTITY
 	var to := target.normalized()
 	var long := hand.y.normalized()
-	var fixed := Quaternion(long, twist)
+	var fixed := Quaternion.IDENTITY
+	if not is_zero_approx(twist) and not long.is_zero_approx():
+		fixed = Quaternion(long, twist)
 	hand = Basis(fixed) * hand
 	now = (hand * axis).normalized()
 	var turn := _within(_short(Quaternion(now, to)), long, forearm, capped)
@@ -117,9 +119,9 @@ static func _short(turn: Quaternion) -> Quaternion:
 ## the least turn, within most_elbow and an elbow neither straighter than ELBOW_STRAIGHT nor bent
 ## past ELBOW_BENT, that lets the wrist's capped turn bring `axis` nearest `target`: the best of
 ## ELBOW_TRIES turns each way, then refined between its neighbours, so the turn follows the pose
-## smoothly from frame to frame; none where the wrist reaches alone. An elbow within ELBOW_STRAIGHT
-## of straight or of folded has no hinge to trust and is left alone, the turn faded out over the
-## next ELBOW_STRAIGHT toward either, so it never jumps there.
+## smoothly from frame to frame; none where the wrist alone reaches the target and the heading. An
+## elbow within ELBOW_STRAIGHT of straight or of folded has no hinge to trust and is left alone,
+## the turn faded out over the next ELBOW_STRAIGHT toward either, so it never jumps there.
 func _bend_elbow(skeleton: Skeleton3D) -> void:
 	var forearm := skeleton.get_bone_parent(bone)
 	var upper := skeleton.get_bone_parent(forearm) if forearm >= 0 else -1

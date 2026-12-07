@@ -4812,10 +4812,10 @@ the four-digit hand of art#434, since #1788);
   the rig turned the fist up to 46° in 0.05 s as the run's arm swung and wrung the wrist 147° in the crouch walk,
   and with no twist the glass hid behind the fist from the front. It bends the hand at most `AIM_MOST_BEND` (60°) off the forearm (an upright item `AIM_UPRIGHT_MOST_BEND`, 75°,
   and the elbow up to `AIM_UPRIGHT_MOST_ELBOW`, 60°: the twisted fist tipped the mug 34° at the run's swing with the
-  wrist's 60° alone), or as far as the clip already had it; for a blade, where that falls short (the runs' high swing, whose forearm points up; at most 38° up then),
-  it first turns the forearm about the elbow's hinge by the least turn within `AIM_MOST_ELBOW` (75°) that lets the
+  wrist's 60° alone), or as far as the clip already had it; where that falls short (a blade in the runs' high swing,
+  whose forearm points up, at most 38° up then; a twisted mug at the run's swing), it first turns the forearm about the elbow's hinge by the least turn within `AIM_MOST_ELBOW` (75°) that lets the
   wrist reach (the best of tries 1/12 of the range apart, refined between its neighbours, so it follows the pose
-  smoothly; none where the wrist reaches alone). The aim never bends the elbow past 150° or straightens it under 15°
+  smoothly; none where the wrist alone reaches the target and, for a blade, the heading). The aim never bends the elbow past 150° or straightens it under 15°
   (a clip's own elbow past 150° stays); an elbow within 15° of straight or folded has no hinge to trust and is left
   alone, the turn faded in over the next 15°. A blade's fist also spins about the blade until its back (the Grip
   socket's +X) heads `AIM_KNUCKLES` (out and a little up: straight out, the curled fingers touched the thigh in
