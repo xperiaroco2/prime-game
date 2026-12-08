@@ -2,9 +2,9 @@ class_name StubTable
 extends RefCounted
 ## The pinball table with no physics (#1398, the table interface of ARCHITECTURE §7.1.22): sends
 ## the reports server/'s table (#1399) sends, as commands server/ originates (peer 0), each naming
-## a game and (all but a hit) a ball. play() runs a script against the live game, one report per
-## tick: &"launch" (a ball one above the highest on the table), [&"hit", target id] and &"lost" (the
-## lowest ball on the table).
+## a game and a ball (play()'s hits name none). play() runs a script against the live game, one
+## report per tick: &"launch" (a ball one above the highest on the table), [&"hit", target id] and
+## &"lost" (the lowest ball on the table).
 
 
 ## BallLaunched of ball `ball` in game `serial`.

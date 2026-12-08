@@ -180,3 +180,29 @@ func test_a_new_game_drops_the_unsent_moments() -> void:
 	assert_int(_played(game).serial).is_equal(serial + 1)
 	assert_int(Pinball.seated(game.state)).is_equal(P2)
 	assert_array(_moments(game, P1)).is_empty()
+
+
+func test_a_hit_in_the_tick_the_countdown_ends_still_goes_out() -> void:
+	var game := _seated_after_launch()
+	for peer: int in [P1, P2]:
+		FixtureBaseMode.ready(game, peer)
+	var hits := 0
+	# A hit every tick until the row out of the countdown (EndPinball) runs: the last tick's hit is
+	# sent by EndPinball, as Loading runs no PinballTicks.
+	while game.phase_id() != "loading" and hits < 400:
+		StubTable.hit(game, _played(game).serial, &"bumper", 1)
+		hits += 1
+		FixtureModes.run_ticks(game, 1)
+	assert_str(game.phase_id()).is_equal("loading")
+	assert_int(_moments(game, P2).size()).is_equal(hits)
+	assert_array(_played(game).moments).is_empty()
+
+
+func test_no_combo_points_raise_no_combo_flag() -> void:
+	var game := _seated_after_launch()
+	_played(game).rules = FixturePinball.rules()
+	_played(game).rules.combo_points = 0
+	_hit(game, &"orbit_left")
+	var second := _hit(game, &"orbit_right")
+	assert_bool(second["combo"]).is_false()
+	assert_int(second["points"]).is_equal(FixturePinball.ORBIT)

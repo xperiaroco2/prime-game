@@ -14,7 +14,7 @@ extends RefCounted
 ##
 ## The table (the balls' physics, server/, #1399, #1753) reports into core through four commands
 ## that server/ originates (Intents.TABLE_REPORTS), each naming the game it belongs to (`game`, the
-## serial PinballState carries) and all but TargetHit the ball (`ball`, the table's id):
+## serial PinballState carries) and the ball (`ball`, the table's id; a hit may name none):
 ## BallLaunched, TargetHit (`target`, a PinballTarget's id) and BallLost (report()), and BallMoved,
 ## a ball's place for the snapshots (shown_balls()). A report of a game that is not the live one
 ## (none seated, or another game since) is ignored: a report in flight at a release is a normal
@@ -358,7 +358,7 @@ static func _hit(ctx: MatchContext, played: Machine, target: StringName, ball: i
 		var window := Ticks.from_seconds(rules.combo_s)
 		if rules.combo_s > 0.0 and ctx.tick - played.orbit_tick <= window:
 			gained += rules.combo_points
-			moment.combo = true
+			moment.combo = rules.combo_points > 0
 		played.orbit_tick = ctx.tick
 	var before := played.score
 	played.score = mini(played.score + gained, MAX_SCORE)
