@@ -83,6 +83,8 @@ var mirror := MirrorReflection.new()
 ## The ship's match console (#1604): its screen by the lobby's spawn.
 var console := MatchConsole.new()
 var strips := StripPictures.new()
+## Where the crosshair names a station drawn off its use spot (#1748: the tap on the bar's counter).
+var station_aims := StationAims.new()
 
 var _model: ClientModel
 var _mode: GameMode
@@ -140,6 +142,7 @@ func _init() -> void:
 	interactions.station_of_hit = station_of_hit
 	interactions.station_near_hit = car_repair.station_of_point
 	interactions.aim_of = aim_point
+	interactions.station_aim = station_aims.aim_of
 	interactions.viewfinder = viewfinder
 	hand_over.interactions = interactions
 	interactions.chair_spots = chair_spots
@@ -199,6 +202,7 @@ func setup(client: ClientSession, game_mode: GameMode, views: AvatarViews) -> vo
 	hums.model = _model
 	hums.mode = game_mode
 	hums.host_tick = views.host_tick
+	station_aims.mode = game_mode
 	interactions.setup(client, game_mode)
 	hand_over.setup(client, game_mode)
 	viewfinder.model = _model
@@ -333,9 +337,11 @@ func on_event(event_name: StringName, fields: Dictionary) -> void:
 
 
 ## The level now (Game's), or null: StationViews finds the Generator's station scenes in it,
-## CookingViews Cooking's, ToggleViews the world toggles' parts (#1295).
+## CookingViews Cooking's, ToggleViews the world toggles' parts (#1295), StationAims the stations'
+## `Aim` markers (#1748).
 func set_level(level: Node) -> void:
 	toggles.level = level
+	station_aims.level = level
 	pinball.level = level
 	mirror.level = level
 	console.level = level

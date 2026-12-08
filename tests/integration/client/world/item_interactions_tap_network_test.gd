@@ -10,6 +10,8 @@ extends GdUnitTestSuite
 const NetPair := preload("res://tests/integration/client/player/net_pair.gd")
 ## The most physics frames an answer of the host takes to arrive.
 const ANSWER_FRAMES := 60
+## An `Aim` 1.3 m above the tap's marker: off the floor sphere's ray from the joiner's eye (#1748).
+const AIM_ABOVE := Vector3(0, 1.3, 0)
 
 var _pair: NetPair
 var _rejected: Array[StringName] = []
@@ -84,6 +86,64 @@ func test_e_at_the_tap_pours_a_mug_and_the_right_button_drinks_it() -> void:
 	# DrunkTicks takes a point a second (FixtureBar.POINT_S): within the wait, at most one went.
 	assert_int(model.drunk).is_between(FixtureBar.AMOUNT - 1, FixtureBar.AMOUNT)
 	await _pair.stop()
+
+
+## #1748, through the joined Game's own ItemWorld (StationAims given the level and the mode, then
+## ItemInteractions' station_aim): with an `Aim` under the tap's marker in the client's level, the
+## crosshair names the tap at that point, and no longer at the sphere above its floor point; E
+## there pours, the host refusing nothing.
+func test_an_aim_under_the_tap_s_marker_moves_where_the_tap_is_named() -> void:
+	assert_bool(await _pair.start()).is_true()
+	var model := _pair.client.client().model
+	var player := _pair.client.player()
+	var keys := _pair.client.items().interactions
+	var tap := _tap_of(model)
+	assert_int(tap).is_greater_equal(0)
+	var marker := _own_tap_marker()
+	assert_object(marker).is_not_null()
+	var aim := Marker3D.new()
+	aim.name = StationAims.AIM
+	aim.position = AIM_ABOVE
+	marker.add_child(aim)
+	var aim_at := NetPair.BAR_TAP + AIM_ABOVE
+	assert_bool(await _pair.walk_to(player, NetPair.BAR_TAP + Vector3(-1.0, 0, 0))).is_true()
+	for i: int in ANSWER_FRAMES:
+		_pair.aim(player, aim_at)
+		await _pair.frames(1)
+		if keys.station_target() == tap:
+			break
+	assert_int(keys.station_target()).is_equal(tap)
+	for i: int in ANSWER_FRAMES:
+		_pair.aim(player, TargetChoice.aim_point(model.stations[tap]))
+		await _pair.frames(1)
+		if keys.station_target() != tap:
+			break
+	assert_int(keys.station_target()).override_failure_message("the floor sphere").is_equal(-1)
+	# Back on the Aim, E pours: the host's AtStation and StationInSight (the floor point) accept it.
+	_pair.client.client().event_received.connect(_on_event)
+	for i: int in ANSWER_FRAMES:
+		_pair.aim(player, aim_at)
+		await _pair.frames(1)
+		if keys.station_target() == tap:
+			break
+	assert_int(keys.station_target()).is_equal(tap)
+	assert_int(keys.interact()).is_greater(0)
+	var joiner := _pair.peer_of(_pair.client)
+	for i: int in ANSWER_FRAMES:
+		if model.hand_item(joiner) >= 0 or not _rejected.is_empty():
+			break
+		await _pair.frames(1)
+	assert_array(_rejected).is_empty()
+	assert_int(model.hand_item(joiner)).is_greater_equal(0)
+	await _pair.stop()
+
+
+## The `tap` marker in the joined Game's own level (not the host's).
+func _own_tap_marker() -> Node3D:
+	for node: Node in get_tree().get_nodes_in_group(&"spawn_tap"):
+		if _pair.client.is_ancestor_of(node):
+			return node as Node3D
+	return null
 
 
 ## The tap's station id in `model`, or -1.

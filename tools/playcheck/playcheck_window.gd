@@ -436,9 +436,10 @@ func _aim() -> void:
 
 
 ## What the aim faces now (a non-finite vector: nothing): the next waypoint at eye height, dropping
-## each the feet at `feet` have reached; then the nearest station of the kind (its use spot's aim
-## sphere, TargetChoice), the chest of the avatar of `aim player`'s player, or the middle of the
-## nearest resting item of the kind.
+## each the feet at `feet` have reached; then the nearest station of the kind (its aim sphere,
+## TargetChoice.station_aim_point: the level's `Aim` at its device, else above its use spot), the
+## chest of the avatar of `aim player`'s player, or the middle of the nearest resting item of the
+## kind.
 func _aim_target(model: ClientModel, feet: Vector3, eye: Vector3) -> Vector3:
 	while not _waypoints.is_empty():
 		var point: Array = _waypoints[0]
@@ -454,7 +455,8 @@ func _aim_target(model: ClientModel, feet: Vector3, eye: Vector3) -> Vector3:
 		var id := Steps.nearest_station(model, _aim_kind, eye)
 		if id < 0:
 			return Vector3.INF
-		return model.stations[id].position + Vector3.UP * TargetChoice.STATION_AIM_LIFT_M
+		var aims := _game.items().station_aims
+		return TargetChoice.station_aim_point(model.stations[id], aims.aim_of)
 	var item_id := Steps.nearest_resting(model, _aim_kind, eye)
 	if item_id < 0:
 		return Vector3.INF

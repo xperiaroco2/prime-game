@@ -14,10 +14,11 @@ extends RefCounted
 ## Stations (#801, §4.7.54): choose_target() weighs the item against the stations StationUse
 ## offers. A station is a candidate only where the ray meets its device (the station scene's own
 ## collision, hit at `blocked_at`: ItemInteractions asks StationViews whose it is) or its use spot
-## (a sphere of STATION_AIM_RADIUS_M a little above the floor point StationPlaced gives, entered no
-## farther than `blocked_at`), and only while the feet stand in its cylinder (the host's AtStation)
-## less the hint's walking margin. The nearest along the ray wins, an item on a tie: an item lying
-## inside a station's cylinder in front of the device is named, one behind the device's face never.
+## (a sphere of STATION_AIM_RADIUS_M a little above the floor point StationPlaced gives, or around
+## the level's `Aim` at the device, StationAims, #1748; entered no farther than `blocked_at`), and
+## only while the feet stand in its cylinder (the host's AtStation) less the hint's walking margin.
+## The nearest along the ray wins, an item on a tie: an item lying inside a station's cylinder in
+## front of the device is named, one behind the device's face never.
 
 ## How far the camera's ray looks for an item, in metres: past any reach the host grants, since
 ## the reach is checked from the feet afterwards.
@@ -119,9 +120,10 @@ static func choose(
 ## What the crosshair names (see the class doc): the item choose() offers within `item_reach` of
 ## the feet (0: none), or a station StationUse offers that the ray meets, at its device
 ## (`device_station`, the station whose scene the level's ray hit at `blocked_at`; -1 for none) or
-## at its use spot, while `feet` stand in its cylinder less the hint's margin; the nearest along the
-## ray, an item on a tie; NONE for nothing. The host's InSight of a station (StationInSight) needs
-## the physics space: ItemInteractions casts it afterwards.
+## at its use spot (station_aim_point: `station_aim`'s point, else its floor point's), while `feet`
+## stand in its cylinder less the hint's margin; the nearest along the ray, an item on a tie; NONE
+## for nothing. The host's InSight of a station (StationInSight) needs the physics space:
+## ItemInteractions casts it afterwards.
 static func choose_target(
 	model: ClientModel,
 	mode: GameMode,
@@ -131,7 +133,8 @@ static func choose_target(
 	feet: Vector3,
 	item_reach: float,
 	device_station: int,
-	aim_of: Callable = Callable()
+	aim_of: Callable = Callable(),
+	station_aim: Callable = Callable()
 ) -> Target:
 	var best := Target.new()
 	var length := minf(blocked_at, RAY_M)
@@ -155,7 +158,9 @@ static func choose_target(
 		if not stands_at(station, mode, feet) or not StationUse.usable(model, mode, id):
 			continue
 		var t := blocked_at if id == device_station else INF
-		var spot := enters_at(eye, look, aim_point(station), STATION_AIM_RADIUS_M)
+		var spot := enters_at(
+			eye, look, station_aim_point(station, station_aim), STATION_AIM_RADIUS_M
+		)
 		if spot >= 0.0 and spot <= length:
 			t = minf(t, spot)
 		if t < best.t:
@@ -166,6 +171,16 @@ static func choose_target(
 ## The middle of a station's use-spot sphere: STATION_AIM_LIFT_M above its floor point.
 static func aim_point(station: ClientModel.Station) -> Vector3:
 	return station.position + Vector3.UP * STATION_AIM_LIFT_M
+
+
+## The middle of the sphere the ray names `station` by: the point `station_aim` gives (StationAims.
+## aim_of: station -> Vector3 or null; the level's `Aim` at a device drawn off its use spot, #1748),
+## else aim_point.
+static func station_aim_point(
+	station: ClientModel.Station, station_aim: Callable = Callable()
+) -> Vector3:
+	var at: Variant = station_aim.call(station) if station_aim.is_valid() else null
+	return at if at is Vector3 else aim_point(station)
 
 
 ## Whether `feet` stand in `station`'s cylinder as the host's AtStation measures it (its kind's

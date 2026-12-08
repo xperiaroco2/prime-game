@@ -80,6 +80,10 @@ var station_near_hit := Callable()
 ## Where the crosshair aims at an item lying on a cooking station (CookingViews.aim_of, #776):
 ## id -> Vector3 or null (TargetChoice.aim_at); unset: such an item is never named.
 var aim_of := Callable()
+## Where the crosshair aims at a station whose device the level draws off its use spot (StationAims.
+## aim_of, #1748: the tap on the bar's counter): station -> Vector3 or null
+## (TargetChoice.station_aim_point); unset: every station's use-spot sphere sits on its floor point.
+var station_aim := Callable()
 ## The photo camera's viewfinder (ItemWorld's, #786); null: a tap on a loaded camera opens nothing.
 var viewfinder: PhotoViewfinder
 ## The level's marker positions of a spawn group (ItemWorld's: the loaded scene's Marker3Ds in it,
@@ -476,7 +480,16 @@ func cast_target() -> TargetChoice.Target:
 				station_near_hit.call(hit["collider"] as Object, hit["position"] as Vector3) as int
 			)
 	var picked := TargetChoice.choose_target(
-		model, mode, eye, look, blocked_at, player.global_position, _reach_m, device, aim_of
+		model,
+		mode,
+		eye,
+		look,
+		blocked_at,
+		player.global_position,
+		_reach_m,
+		device,
+		aim_of,
+		station_aim
 	)
 	var seen := Vector3.ZERO
 	if picked.is_item():

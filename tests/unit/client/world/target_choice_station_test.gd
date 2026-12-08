@@ -47,6 +47,51 @@ func test_the_use_spot_names_its_station_where_no_scene_stands() -> void:
 	assert_bool(_choose(look, wall_at, FEET, 0.0, NO_DEVICE).is_station()).is_false()
 
 
+## #1748: a station whose `station_aim` names a point (StationAims: the level's `Aim` at a device
+## drawn off its use spot, the lobby's tap on the counter) is named by the sphere there, and no
+## longer by the one above its floor point; the others keep theirs.
+func test_a_station_s_aim_point_moves_its_sphere_off_the_floor() -> void:
+	var lifted := Vector3(0, 1.3, 20.8)
+	var aim := func(station: ClientModel.Station) -> Variant:
+		if station == _model.stations[G.GENERATOR]:
+			return lifted
+		return null
+	assert_vector(TargetChoice.station_aim_point(_model.stations[G.GENERATOR], aim)).is_equal(
+		lifted
+	)
+	assert_vector(TargetChoice.station_aim_point(_model.stations[G.GENERATOR])).is_equal(
+		TargetChoice.aim_point(_model.stations[G.GENERATOR])
+	)
+	var at_aim := TargetChoice.choose_target(
+		_model,
+		_mode,
+		EYE,
+		(lifted - EYE).normalized(),
+		TargetChoice.RAY_M,
+		FEET,
+		0.0,
+		NO_DEVICE,
+		Callable(),
+		aim
+	)
+	assert_bool(at_aim.is_station()).is_true()
+	assert_int(at_aim.id).is_equal(G.GENERATOR)
+	var floor_spot := TargetChoice.aim_point(_model.stations[G.GENERATOR])
+	var at_floor := TargetChoice.choose_target(
+		_model,
+		_mode,
+		EYE,
+		(floor_spot - EYE).normalized(),
+		TargetChoice.RAY_M,
+		FEET,
+		0.0,
+		NO_DEVICE,
+		Callable(),
+		aim
+	)
+	assert_bool(at_floor.is_station()).override_failure_message("the floor sphere").is_false()
+
+
 func test_an_item_inside_the_cylinder_in_front_of_the_device_wins_and_one_behind_it_never() -> void:
 	# A knife 0.85 m from the floor point, inside the 1 m cylinder, in front of the device's face
 	# and aside of the use spot's sphere, which the ray would meet first.
