@@ -38,6 +38,7 @@ task stations. Read `docs/GDD.md` and `docs/ARCHITECTURE.md`'s content API (its 
   the first map, any a scenario names: `tests/fixtures/scenario_levels.gd`, ARCHITECTURE §9.7), on a flat fake (floor
   y = 0): there no station marker (`circle` or `zone`, #681) below it and no two of different tags at one (x, z).
   Other maps are read as placed (GE12, #798): a station marker may stand off y = 0 there.
+  A device off its use spot: an `Aim` Marker3D (no group) under the marker, aimed at there (#1748, §4.7.54).
 - **Task stations** (every station kind's marker: Delivery's `circle`, the zone task's `zone`, #649; the [zone task
   ADR](../docs/decisions/2026-10-09-m7-zone-task.md) ZD10, ZE2, ZE9): the host snaps the marker down to the floor
   below it when read, and the station's cylinder (the zone: 1.5 m radius, 2.5 m high; the circle: 1 m, 2 m) stands
