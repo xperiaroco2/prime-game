@@ -19,10 +19,11 @@ extends RefCounted
 ## a ball's place for the snapshots (shown_balls()). A report of a game that is not the live one
 ## (none seated, or another game since) is ignored: a report in flight at a release is a normal
 ## race. Every change but BallMoved goes out as one public PinballState, the whole state
-## (announce()). The goals (the skill shot, the lanes and the multiplier, the drops and the dock,
-## the multiball, the orbits' combo, the ball save, the end-of-ball bonus) are UsePinball's
-## PinballRules (#1753); the table reads back what it needs: how many balls core/ wants on the table
-## and the drops down.
+## (announce()); each scored hit and each ball saved is also a public PinballMoment (#1760), queued
+## and emitted at the tick (flush_moments(), PinballTicks), one per target and ball a tick. The
+## goals (the skill shot, the lanes and the multiplier, the drops and the dock, the multiball, the
+## orbits' combo, the ball save, the end-of-ball bonus) are UsePinball's PinballRules (#1753); the
+## table reads back what it needs: how many balls core/ wants on the table and the drops down.
 ##
 ## A game ends (end(): the best updated, the seat freed) after its last ball, on the seated
 ## player's Interact again (UsePinball), through PinballTicks when the seated player is no longer
@@ -89,6 +90,8 @@ class Machine:
 	## The players present at the last PinballState: PinballTicks tells the state again when one is
 	## missing (a joiner; every player after ResetMatch made a new Machine).
 	var told: Dictionary[int, bool] = {}
+	## The moments of this tick not emitted yet (flush_moments): a spinner's turns add up.
+	var moments: Array[PinballMomentEvent] = []
 
 
 ## What the session keeps (ResetMatch does not clear it; nothing is written to disk).
@@ -164,6 +167,7 @@ static func start(
 	played.hits = 0
 	played.orbit_tick = -1000000
 	played.bonus = 0
+	played.moments.clear()
 	played.points.clear()
 	for target: PinballTarget in targets:
 		if target != null:
@@ -285,7 +289,7 @@ static func report(ctx: MatchContext, command: MatchCommand) -> void:
 			# scores nothing; a hit naming no ball counts for the game (StubTable's).
 			if not played.in_play or (ball >= 0 and not played.balls.has(ball)):
 				return
-			_hit(ctx, played, target)
+			_hit(ctx, played, target, ball)
 		Intents.BALL_LOST:
 			if not played.balls.has(ball):
 				return
@@ -310,15 +314,17 @@ static func _launched(ctx: MatchContext, played: Machine, ball: int) -> void:
 		played.skill_lane = ctx.rng(rules.rng_purpose).randi_range(0, rules.lanes.size() - 1)
 
 
-# The hit of `target`: its points and the goals it reaches.
-static func _hit(ctx: MatchContext, played: Machine, target: StringName) -> void:
+# The hit of `target` by `ball`: its points and the goals it reaches, and its moment.
+static func _hit(ctx: MatchContext, played: Machine, target: StringName, ball: int) -> void:
 	var rules := played.rules
 	var gained: int = played.points[target]
+	var moment := PinballMomentEvent.new()
 	played.hits += 1
 	var lane := rules.lanes.find(target)
 	if played.skill_lane >= 0:
 		if lane == played.skill_lane:
 			gained += rules.skill_points
+			moment.skill = true
 		played.skill_lane = -1
 	if lane >= 0:
 		played.lanes |= 1 << lane
@@ -336,6 +342,7 @@ static func _hit(ctx: MatchContext, played: Machine, target: StringName) -> void
 		played.dock_lit = false
 		if rules.multiball_balls > 1:
 			played.multiball = true
+			moment.multiball = true
 			played.wanted = mini(rules.multiball_balls, PinballRules.MOST_BALLS)
 			# The multiball's own save, or none: a ball's save still running would otherwise save
 			# every drain of the multiball.
@@ -347,11 +354,54 @@ static func _hit(ctx: MatchContext, played: Machine, target: StringName) -> void
 	if rules.orbits.has(target):
 		if played.multiball:
 			gained += rules.jackpot_points
+			moment.jackpot = rules.jackpot_points > 0
 		var window := Ticks.from_seconds(rules.combo_s)
 		if rules.combo_s > 0.0 and ctx.tick - played.orbit_tick <= window:
 			gained += rules.combo_points
+			moment.combo = true
 		played.orbit_tick = ctx.tick
+	var before := played.score
 	played.score = mini(played.score + gained, MAX_SCORE)
+	moment.target = target
+	moment.ball = ball
+	moment.points = played.score - before
+	_queue(played, moment)
+
+
+# Queues `moment` of the live game for flush_moments(); a hit of a target and ball already queued
+# this tick (a spinner's turns) adds to that one: its points, its flags.
+static func _queue(played: Machine, moment: PinballMomentEvent) -> void:
+	moment.game = played.serial
+	if moment.target != &"":
+		for queued: PinballMomentEvent in played.moments:
+			if queued.target == moment.target and queued.ball == moment.ball:
+				queued.points = mini(queued.points + moment.points, MAX_SCORE)
+				queued.skill = queued.skill or moment.skill
+				queued.combo = queued.combo or moment.combo
+				queued.jackpot = queued.jackpot or moment.jackpot
+				queued.multiball = queued.multiball or moment.multiball
+				return
+	played.moments.append(moment)
+
+
+# A ball the save brings back: its moment.
+static func _saved(played: Machine, ball: int) -> void:
+	var moment := PinballMomentEvent.new()
+	moment.ball = ball
+	moment.saved = true
+	_queue(played, moment)
+
+
+## Emits the moments queued since the last call (PinballTicks, each tick), oldest first, to
+## everyone; a game's moments outlive its end by up to that tick (its last ball's).
+static func flush_moments(ctx: MatchContext) -> void:
+	var played := game(ctx.state)
+	if played.moments.is_empty():
+		return
+	var queued := played.moments
+	played.moments = []
+	for moment: PinballMomentEvent in queued:
+		ctx.emit(moment)
 
 
 # The ball `ball` left the table. With another still on it, the multiball ends unless the save
@@ -361,11 +411,14 @@ static func _lost(ctx: MatchContext, played: Machine, ball: int) -> bool:
 	played.balls.erase(ball)
 	var saved := saving(played, ctx.tick)
 	if not played.balls.is_empty():
-		if not saved:
+		if saved:
+			_saved(played, ball)
+		else:
 			_end_multiball(played)
 		return false
 	played.in_play = false
 	if saved:
+		_saved(played, ball)
 		# A single ball's save works once (its light goes out); a multiball's saves every drain
 		# while it runs.
 		if not played.multiball:

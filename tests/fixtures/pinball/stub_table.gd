@@ -12,9 +12,12 @@ static func launch(game: Match, serial: int, ball := 1) -> void:
 	_send(game, Intents.BALL_LAUNCHED, {"game": serial, "ball": ball})
 
 
-## TargetHit of `target` in game `serial`.
-static func hit(game: Match, serial: int, target: StringName) -> void:
-	_send(game, Intents.TARGET_HIT, {"game": serial, "target": String(target)})
+## TargetHit of `target` in game `serial`, by ball `ball` (-1: naming no ball).
+static func hit(game: Match, serial: int, target: StringName, ball := -1) -> void:
+	var args := {"game": serial, "target": String(target)}
+	if ball >= 0:
+		args["ball"] = ball
+	_send(game, Intents.TARGET_HIT, args)
 
 
 ## BallLost of ball `ball` in game `serial`.

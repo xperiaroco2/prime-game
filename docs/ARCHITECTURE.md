@@ -785,6 +785,7 @@ wire schemas of the events and the snapshot are §4.3.
 | `MatchEnded` | the winning side (crew or dissidents; empty when no side won) and, when a win condition reported the `won`, its id as the reason with `numbers` {`time`: the round's play time in whole seconds, when the clock ran}; no names, no roles | everyone | `won` |
 | `Disconnecting` | reason: `load_deadline` (the only one today) | that player (`peer` is its subject, as `Correction`'s, although the payload names none) | right before the `DisconnectPeer` it explains: a missed loading deadline |
 | `PinballState` | the lobby pinball's whole state (§7.1.22): `game` (the game's serial, 0 before the first), `player` (the seated peer, or none), `left`, `right` (the flippers held), `in_play` (a ball on the table), `score`, `balls_left`, `best` and `best_name` (the session's best and its owner's name as it was when the game ended) | everyone: public (§5) | a game starts or ends; a flipper changes; a table report that fits the live game; and to everyone once a present player was not told the state yet (a joiner; every player after `ResetMatch`), only once the session played a game (`PinballTicks`) |
+| `PinballMoment` | a moment of the lobby pinball's play the state alone does not tell (§7.1.22, #1760): `game`, `target` (the `PinballTarget` id hit, or none: a ball saved), `ball` (the table's id, or none), `points` (what it added, its bonuses included), and the flags `skill` (the skill shot made), `combo`, `jackpot`, `multiball` (the multiball started) and `saved` (a ball the save brought back) | everyone: public (§5) | each scored hit and each ball saved, queued by `Pinball.report` and emitted at the tick by `PinballTicks` (`Pinball.flush_moments`), one per target and ball a tick: a spinner's turns in one tick add up; a new game drops those not sent yet |
 
 Directives to `server/` have the audience *server* and reach no peer: `RefuseJoins`, `AllowJoins`,
 `LaunchBody(peer, epoch, origin, velocity)` and `StopBody(peer)` (the host's body of a knocked-down player on a map
@@ -985,6 +986,7 @@ because it reaches no peer.
 | 99 | `PrintStarted` | `peer: peer`, `position: vec3`, `print_ms: u16` | 18; 18 |
 | 100 | `MirrorPlaces` | `stations: list<station>` and `peers: list<peer>`, up to `MAX_MIRROR_PLACES` (16, core's `Mirror.MAX_PLACES`, pinned) each (the lobby mirror's places in use, §7.1.24) | 2 to 98; 98 |
 | 101 | `HitLanded` | `peer: peer` (a strike in a phase with public hits, §7.1.10) | 4; 4 |
+| 102 | `PinballMoment` | `game: u32`, `has_target` then `target: id` (none: a ball saved), `has_ball` then `ball: u16` (none: a hit naming no ball), `points: u32`, flags `bits(skill, combo, jackpot, multiball, saved)` (a moment of the lobby pinball's play, §7.1.22; in `WirePinballRows`) | 11 to 46; 46 |
 
 #### 4.3.5 State and voice
 
@@ -1005,7 +1007,7 @@ The rules of the table:
   The host decodes `Hello` in two steps: the version, and the rest only when the version is its own; another version
   reaches `core/` as `{version}` alone and the rest of its payload is ignored, whatever its length. The version test
   pins both rows byte for byte and decodes a synthetic longer `Hello` of another version to `{version}`.
-- **The version.** `JoinRules.PROTOCOL_VERSION` (`core/`) and the codec's version are one number (60), which a unit
+- **The version.** `JoinRules.PROTOCOL_VERSION` (`core/`) and the codec's version are one number (62), which a unit
   test pins. Every change to a row (a kind, lane, direction, cap, field, its type or its order) bumps it in the same
   PR, and so does a change an older client would misread with no row changed (a new `Rejected` reason, a new meaning of
   a field). A PR sets it to its base's plus one at the rebase before the merge; a skipped number is harmless, the
@@ -1552,7 +1554,10 @@ forgets the game and keeps the best and its name: they are the lobby's, as the h
 snapshots: `ClientModel.fold_snapshot` hands each snapshot it keeps (inside its tick guard, so an older one changes
 nothing) to `ClientPinball.fold_snapshot`, which sets `balls` (the table's ball id -> its place in the table's frame) and `ball_tick`, and a snapshot with no ball block clears them, so no ball stays drawn after its `BallLost`;
 `clear_match()` clears them too. The goals' state (`lanes`, `skill_lane`, `drops`, `dock_lit`, `multiplier`,
-`saving`, `multiball`, `bonus`) is folded with the rest and cleared with the game.
+`saving`, `multiball`, `bonus`) is folded with the rest and cleared with the game. Each `PinballMoment` (#1760) is
+kept, as decoded, among the newest `MOST_MOMENTS` (32) with a running `moment_count`; a view plays those past the count
+it last read (`moments_since`), so none is played twice and a view that missed many plays the newest kept;
+`clear_match()` drops the kept ones and keeps the count.
 Nothing is predicted; the views (the table, the display, the close-up camera) are §4.7.63. Tests:
 `tests/unit/client/net/client_pinball_test.gd`.
 
@@ -2005,8 +2010,8 @@ The C→H kinds 1 to 13, 15 to 25 and 112 (kind 14, `MoveClaimReliable`, has no 
 81 and 82 (`FitChanged`, `PartFitted`), 83 and 84 (`PhotoPrinted`, `PhotoHung`), 85 and 86 (`BurgerPlated`,
 `BurgerServed`), 89 to 91 (`EngineProblemOpened`, `EngineProblemFixed`, `EngineBlast`), 92, 93 and 95 (`GillFlipped`,
 `BreakerChain`, `CrystalChanged`), 94 (`PinballState`), 96 (`BoothStep`), 97 (`BoothReplay`), 98 (`ShipZapped`), 99
-(`PrintStarted`), 100 (`MirrorPlaces`) and 101 (`HitLanded`) sent the wrong way, one drawn per packet, and unassigned
-kinds (0, 27, 31, 102, 111, 113, 127, 128, 200, 255; `chaos_frames_test` fails while a row has one, so a new row moves
+(`PrintStarted`), 100 (`MirrorPlaces`), 101 (`HitLanded`) and 102 (`PinballMoment`) sent the wrong way, one drawn per
+packet, and unassigned kinds (0, 27, 31, 103, 111, 113, 127, 128, 200, 255; `chaos_frames_test` fails while a row has one, so a new row moves
 its unassigned kind to the next free one).
 - Kind 26, `WheelPose`: Lobby, Countdown and Round of `ACCEPTS` list it from the living, as the base mode does, and
   every other phase answers `not_accepted`; the hostile sends one index from 15 to 255, past every list
@@ -5959,7 +5964,8 @@ bound to this machine answers nobody, a Game not in the ship opens no socket). P
   `FilmLoaded` and `ShotTaken` (no shooter, never whether a person counted), `PhotoPrinted` and `PhotoHung`; the ship
   engine's `EngineProblemOpened`, `EngineProblemFixed` and `EngineBlast` (no player and no kind), and its problem kinds'
   `GillFlipped`, `BreakerChain` and `CrystalChanged`; the lobby pinball's `PinballState`, which names the seated player,
-  the score and the best score's owner: what everyone at the machine sees, never in a Round; the lobby mirror's
+  the score and the best score's owner, and its `PinballMoment` (a target hit, its points, a ball saved): what everyone
+  at the machine sees, never in a Round; the lobby mirror's
   `MirrorPlaces`, which names who stands at which place: what everyone in the hall sees, never in a Round. No task has an
   owner, and a subtask's detail stays in `subtask_done` (internal to the task type, not secret). No event names a
   killer; a player who watches the swings and positions (both public by the rules) may still work it out.
@@ -7190,7 +7196,14 @@ lobby's best score and whose it is; it cannot be nudged. `core/pinball/` (`Pinba
   tie keeps the older); the name is the owner's when the game ends (a rename mid-game counts), or the one copied
   when it started for an owner already gone, so it stays after the owner left (provisional: yes). Scores stop at 999,999,999 (`Pinball.MAX_SCORE`).
 - **What everyone sees.** Each change emits one `PinballState` (§4.2, kind 94) to everyone: the whole state, so a
-  missed one is repaired by the next. `PinballTicks` tells it again to everyone when a present player was not told
+  missed one is repaired by the next. What the state alone does not tell is a `PinballMoment` (§4.2, kind 102, #1760),
+  to everyone: each scored hit (its target, ball and points, bonuses included, and the flags of the goals it made: the
+  skill shot, the combo, the jackpot, the multiball's start) and each ball the save brings back (no target). The
+  table's lights, the score pop, the backbox's texts and the sounds play from it (§4.7.63). `Pinball.report` queues
+  them in `Machine.moments` and `PinballTicks` emits them at the tick (`flush_moments`), so a target and ball hit
+  again within one tick (a spinner's turns, several `TargetHit`s of one step) are one moment with the points added up
+  (the outbox goes out after each `Match.apply`, §4.5, so no emitted event can grow); a game's moments go out at the
+  tick its last ball ended it, and a new game drops those not sent. `PinballTicks` tells it again to everyone when a present player was not told
   yet (a joiner; every player after `ResetMatch`, which made a new `Machine`), once the session played a game: before
   that every peer's default (nobody seated, best 0) is the state. The client folds it (§4.6.1.3); the views are §4.7.63.
 - **The goals** (`PinballRules`, §9.4; the engineer's yes on #1741's plan). `UsePinball.rules` names which
@@ -7941,7 +7954,7 @@ shortfalls by each type's `most_layout_problems()`.
 | `DrunkTicks` | tick system | the sobering up (§7.1.20): each drunk player, in ascending peer order, loses one point at each tick its `drunk_stamp` reaches, the stamp moving on by `PlayerRules.drunk_point_s` (at least one tick); the base mode's Lobby and Countdown | none | nothing (a SelfStatus touch) | `core/drunk/drunk_ticks.gd` (`tests/unit/drunk/drunk_ticks_test.gd`) |
 | `LimpTicks` | tick system | the limp's push and get-up (§7.1.21): each limp player, in ascending peer order, gets up at `LimpState.until` (`LifeRules.get_up`); else, `cooldown_s` after its last push, every living, not limp pusher whose accepted point is within `reach_m` horizontally and `height_m` vertically, walking toward the body at `min_speed_mps` or more, adds its direction to the body times its speed (held to the sprint) times `gain`; the sum on the body's horizontal velocity, held to `max_speed_mps`, relaunches it (`LifeRules.push_limp`); the base mode's Lobby and Countdown. `LimpTicks.problems` (read by `GoLimp.check`): a `LifeTicks` beside it, an `EndLimps` on every row out of its phases into one without | `reach_m` (0.5 to 3), `height_m` (0.5 to 3), `min_speed_mps` (0 to 8), `gain` (0.1 to 5), `max_speed_mps` (0.5 to 8), `cooldown_s` (0.05 to 5); bounds placeholders, "not a decision"; the base mode 1.0, 1.8, 0.5, 1.0, 3.0, 0.25 (provisional) | `StopBody` (server), `Correction` (the player), `LaunchBody` (server) | `core/life/limp_ticks.gd` (`tests/unit/life/limp_test.gd`) |
 | `OfferTicks` | tick system | the hand-over offers' ends (GDD §6): each open offer, in giver order, ends (`OfferEnded`) after `timeout_s`, when its item is no longer the giver's hand item, when the two players' feet are more than `reach_m` apart, or when either side is limp, downed, dead or gone (no sight check while open: the take checks it); the base mode's Lobby, Countdown and Round. `OfferTicks.problems` (the mode check): every phase accepting `HandOver`, `TakeOffer` or `CancelOffer` lists it, and every row out of its phases into one without runs an `EndOffers` | `timeout_s`, `reach_m`; the base mode 5.0 (provisional, not a decision) and 2.0 | `OfferEnded` (everyone) | `core/items/offer_ticks.gd` (`tests/unit/items/take_offer_test.gd`) |
-| `PinballTicks` | tick system | the lobby pinball's games (§7.1.22): ends the running game (`Pinball.end`, its score counting for the best) when the seated player is no longer present, alive and standing (gone, knocked down, dead, limp), its station is gone, or its last accepted position is outside the station's cylinder (walked away); then, once the session played a game, one `PinballState` when a present player was not told the current state (a joiner; everyone after `ResetMatch`). The base mode's Lobby and Countdown, after `StationTicks` of the machine. `PinballTicks.problems` (the mode check, through `UsePinball`): a phase that places the machine or accepts `Flippers` lists it, and every row out of its phases into one without runs an `EndPinball` | none | `PinballState` (everyone) | `core/pinball/pinball_ticks.gd` (`tests/unit/pinball/pinball_seat_test.gd`, `pinball_best_test.gd`) |
+| `PinballTicks` | tick system | the lobby pinball's games (§7.1.22): ends the running game (`Pinball.end`, its score counting for the best) when the seated player is no longer present, alive and standing (gone, knocked down, dead, limp), its station is gone, or its last accepted position is outside the station's cylinder (walked away); then, once the session played a game, one `PinballState` when a present player was not told the current state (a joiner; everyone after `ResetMatch`). First each tick, the moments `Pinball.report` queued go out (`Pinball.flush_moments`: one `PinballMoment` per target and ball, oldest first, #1760). The base mode's Lobby and Countdown, after `StationTicks` of the machine. `PinballTicks.problems` (the mode check, through `UsePinball`): a phase that places the machine or accepts `Flippers` lists it, and every row out of its phases into one without runs an `EndPinball` | none | `PinballMoment`, `PinballState` (everyone) | `core/pinball/pinball_ticks.gd` (`tests/unit/pinball/pinball_seat_test.gd`, `pinball_best_test.gd`, `pinball_moments_test.gd`) |
 | `MirrorTicks` | tick system | the lobby mirror's places (§7.1.24): gives up a place whose player is no longer present, alive (or dead in the hall) and standing, whose station is gone, or whose player's last accepted position is outside the station's cylinder (walked away), all of one tick in one `MirrorPlaces`; then, while a place is held, one `MirrorPlaces` when a present player was not told the places (a joiner). The base mode's Lobby and Countdown, after `StationTicks` of the places. `MirrorTicks.problems` (the mode check, through `UseMirror`): a phase that places the mirror lists it, and every row out of its phases into one without runs an `EndMirror` | none | `MirrorPlaces` (everyone) | `core/mirror/mirror_ticks.gd` (`tests/unit/mirror/mirror_places_test.gd`) |
 | `StationTicks` | tick system | places its `kind` on the first marker of the kind's `spawn_tag` when no station of that kind stands (the lobby's tap, which no task type owns; `Stations.kinds_in` lists it, so ModeCheck checks its rules); demands exactly 1 such marker of the phase's level (LayoutCheck); with `every_marker` one station on each such marker, all in one tick, and at least 1 marker demanded (the mirror's places); a joiner gets each standing station again (`JoinRules.hello`: the way a joiner learns the stations) | `kind`, `every_marker` (false) | `StationPlaced` (everyone) | `core/placement/station_ticks.gd` (`tests/unit/placement/station_ticks_test.gd`) |
 | `BoothTicks` | tick system | the photo booth's clock (§9.5.29): the running session (`BoothSessions.advance`) stops (`STOPPED`) when its presser left the match (a downed or limp presser keeps it); a flash due at this tick fires: its record is one row per living present player inside the booth station's cylinder (`StationState.contains`), in ascending peer order, with its peer, colour, position, facing and the crouched, sneaking, posed and limp bits it has at that tick; right after the last flash the print: one strip per player in any frame who is still the same player, present and alive, in peer order, through `GiveItem.give_new` as that player (the cap's vanish first; the hand, the belt, the feet), then `PRINTED` naming the strips' ids, or `STOPPED` when none was made. Only on the lobby's level (`BoothCheck`); a phase without it refuses `StartBooth` | none | `BoothStep` (`FLASH`, `PRINTED`, `STOPPED`), and for the print `ItemVanished`, `ItemSpawned`, `ItemPlaced`, `ItemPickedUp`; all to everyone | `core/booth/booth_ticks.gd`, `core/booth/booth_sessions.gd` (`tests/unit/booth/booth_frames_test.gd`, `tests/unit/booth/booth_print_test.gd`) |

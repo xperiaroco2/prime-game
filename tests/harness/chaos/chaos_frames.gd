@@ -100,13 +100,14 @@ const RANDOM_CLAIMS := Claim.NEAR_ITEM
 ## (#1474), 98 took its place; 98 left it when ShipZapped took it (#1585), 99 took its place; 99
 ## left it when PrintStarted took it (#1489), 100 took its place; 100 left it when MirrorPlaces
 ## took it (#1394), 101 took its place; 101 left it when HitLanded took it (#1731), 102 took its
-## place.
-const UNASSIGNED: Array[int] = [0, 27, 31, 102, 111, 113, 127, 128, 200, 255]
+## place; 102 left it when PinballMoment took it (#1760), 103 took its place.
+const UNASSIGNED: Array[int] = [0, 27, 31, 103, 111, 113, 127, 128, 200, 255]
 ## The host-to-client kinds a chaos peer sends the host (Shape.WRONG_DIRECTION, NetFrame's
 ## `wrong_direction`), one drawn per packet: Rejected, the Generator's events (#797) and the car
 ## repair's (#807, #808), the photo task's (#781, #782), the cooking task's (#773, #1101) and the
 ## ship engine's (#1453), the pinball's (#1398), the photo booth's (#1396, #1474), the print's
-## (#1489), the mirror's (#1394) and the lobby hit's (#1731), each with valid fields.
+## (#1489), the mirror's (#1394), the lobby hit's (#1731) and the pinball's moment (#1760), each
+## with valid fields.
 const WRONG_DIRECTION: Array[StringName] = [
 	&"Rejected",
 	&"SwitchChanged",
@@ -131,6 +132,7 @@ const WRONG_DIRECTION: Array[StringName] = [
 	&"BreakerChain",
 	&"CrystalChanged",
 	&"PinballState",
+	&"PinballMoment",
 	&"BoothStep",
 	&"BoothReplay",
 	&"PrintStarted",
@@ -149,6 +151,18 @@ const WRONG_DIRECTION_FIELDS: Dictionary[StringName, Dictionary] = {
 	&"EngineBlast": {"stage": 1},
 	&"ShipZapped": {"peer": 1},
 	&"HitLanded": {"peer": 1},
+	&"PinballMoment":
+	{
+		"game": 1,
+		"target": &"pop",
+		"ball": 2,
+		"points": 100,
+		"skill": false,
+		"combo": true,
+		"jackpot": false,
+		"multiball": false,
+		"saved": false,
+	},
 	&"GillFlipped": {"station": 1, "slit": 2, "open": true},
 	&"BreakerChain": {"problem": 1, "breakers": [3, 5], "next": 1, "since": 40},
 	&"CrystalChanged": {"station": 2, "charger": 4, "phase": 2, "item": 1, "tick": 200},
