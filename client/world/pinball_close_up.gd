@@ -23,6 +23,10 @@ extends Node3D
 ##
 ## The marker's pose is the engineer's (approved on the M8 review, #1095 c7021998428, answer 8); the
 ## field of view and the ease time are provisional, not a decision.
+##
+## A subtle shake (#1760, the engineer's yes on #1741): shake() moves the lens a few millimetres,
+## fading out over a short time, on a pop's hit and the big events (PinballViews decides which,
+## PinballFeel's numbers). Only this lens: a bystander's camera never shakes.
 
 ## The lens's vertical field of view, degrees, and near plane (provisional).
 const FOV_DEG := 50.0
@@ -41,6 +45,12 @@ var camera := Camera3D.new()
 var _blend := 0.0
 var _up := false
 var _held_by_us := false
+## The shake: its size in metres at first, how long it fades, and how long it has run.
+var _shake_m := 0.0
+var _shake_s := 0.0
+var _shaken_s := 0.0
+## The shake's own jitter (a look, never a game outcome: no seed to share).
+var _jitter := RandomNumberGenerator.new()
 
 
 func _init() -> void:
@@ -109,6 +119,40 @@ func step(delta: float) -> void:
 	camera.global_transform = pose_between(
 		player.get_camera().global_transform, marker.global_transform, _blend
 	)
+	camera.global_position += _shake_offset(delta)
+
+
+## Shakes the lens `meters` at first, fading out over `seconds`, while the close-up is up; a
+## smaller shake while a bigger one runs changes nothing.
+func shake(meters: float, seconds: float) -> void:
+	if not _up or not seated() or seconds <= 0.0:
+		return
+	if shake_now() > meters:
+		return
+	_shake_m = meters
+	_shake_s = seconds
+	_shaken_s = 0.0
+
+
+## The shake's size now, metres (0: none).
+func shake_now() -> float:
+	if _shake_s <= 0.0 or _shaken_s >= _shake_s:
+		return 0.0
+	return _shake_m * (1.0 - _shaken_s / _shake_s)
+
+
+# This frame's shake: a random offset of the shake's size now, its time run on by `delta`.
+func _shake_offset(delta: float) -> Vector3:
+	var size := shake_now()
+	_shaken_s += delta
+	if size <= 0.0:
+		return Vector3.ZERO
+	var way := Vector3(
+		_jitter.randf_range(-1.0, 1.0),
+		_jitter.randf_range(-1.0, 1.0),
+		_jitter.randf_range(-1.0, 1.0)
+	)
+	return way.normalized() * size if way.length() > 0.0 else Vector3.ZERO
 
 
 ## Back to the eye at once (no ease): the lens let go, the eye current if the lens was, the hand
@@ -118,6 +162,7 @@ func snap() -> void:
 		return
 	_up = false
 	_blend = 0.0
+	_shake_s = 0.0
 	var was_current := camera.is_inside_tree() and camera.current
 	if was_current:
 		camera.clear_current(false)

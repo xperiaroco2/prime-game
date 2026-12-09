@@ -3,7 +3,8 @@ extends GdUnitTestSuite
 ## to the marker, becomes current, holds the keys and hides the hand; the seat's end lets the keys
 ## go at once and eases back to the eye; a knockdown, a LoadMatch or a level swap snap back; another
 ## player's seat touches nothing here; the controller's head is never moved; and in the hall the
-## table lies whole inside the close-up's view and fills most of its height.
+## table lies whole inside the close-up's view and fills most of its height; a shake moves only
+## the seated lens, by its size, fading out (#1760).
 
 const PLAYER := preload("res://client/player/player.tscn")
 const LOBBY := "res://levels/lobby/lobby.tscn"
@@ -42,6 +43,40 @@ func before_test() -> void:
 
 func after_test() -> void:
 	_viewport.free()
+
+
+## #1760: a shake moves the seated lens by its size off the pose, fading to nothing over its
+## seconds; a smaller one meanwhile changes nothing; none without a seat; a snap ends it.
+func test_a_shake_moves_only_the_seated_lens_and_fades() -> void:
+	_close_up.shake(PinballFeel.SHAKE_BIG_M, PinballFeel.SHAKE_BIG_S)
+	assert_float(_close_up.shake_now()).is_equal(0.0)
+	_model.pinball.player = OWN
+	var head := _player.get_camera().global_transform
+	_close_up.step(PinballCloseUp.EASE_S * 2.0)
+	(
+		assert_bool(_close_up.camera.global_transform.is_equal_approx(_marker.global_transform))
+		. is_true()
+	)
+	_close_up.shake(PinballFeel.SHAKE_BIG_M, PinballFeel.SHAKE_BIG_S)
+	_close_up.shake(PinballFeel.SHAKE_POP_M, PinballFeel.SHAKE_POP_S)
+	assert_float(_close_up.shake_now()).is_equal(PinballFeel.SHAKE_BIG_M)
+	_close_up.step(0.0)
+	var off := _close_up.camera.global_position.distance_to(_marker.global_position)
+	assert_float(off).is_equal_approx(PinballFeel.SHAKE_BIG_M, 1e-6)
+	_close_up.step(PinballFeel.SHAKE_BIG_S * 0.5)
+	assert_float(_close_up.shake_now()).is_equal_approx(PinballFeel.SHAKE_BIG_M * 0.5, 1e-6)
+	_close_up.step(PinballFeel.SHAKE_BIG_S)
+	_close_up.step(0.0)
+	assert_float(_close_up.shake_now()).is_equal(0.0)
+	(
+		assert_bool(_close_up.camera.global_transform.is_equal_approx(_marker.global_transform))
+		. is_true()
+	)
+	_close_up.shake(PinballFeel.SHAKE_POP_M, PinballFeel.SHAKE_POP_S)
+	_close_up.snap()
+	assert_float(_close_up.shake_now()).is_equal(0.0)
+	# The controller's own head never moves with it.
+	assert_bool(_player.get_camera().global_transform.is_equal_approx(head)).is_true()
 
 
 func test_the_lens_culls_as_every_live_camera() -> void:

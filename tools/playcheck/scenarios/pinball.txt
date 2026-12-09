@@ -17,7 +17,7 @@
 #   seat_esc           window 2: the Esc menu open over the close-up
 #   seat_after_esc     window 2: the close-up again after the Esc menu closed
 # The display reads the copy deck's text if it has the keys, else the raw keys (`pinball.best`,
-# `pinball.score`, `pinball.balls`; #1400). The camera's framing is read from the PNGs. The
+# `pinball.balls`; #1400); the score is the big middle line, bare (#1760). The camera's framing is read from the PNGs. The
 # bystander aims at the station's use spot, so its view looks down at the seat, not at the table.
 players 2
 windows 2

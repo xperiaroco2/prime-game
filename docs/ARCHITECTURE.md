@@ -5334,25 +5334,66 @@ predicted. `PinballViews` (`client/world/pinball_views.gd`, in `ItemWorld` after
   under `PeerBudget`'s 20): a change inside the gap waits, never dropped (a tap in one gap sends both edges a gap
   apart; more changes merge into the newest). Reconcile: when `PinballState` still differs from the last state sent
   `RECONCILE_MSEC` 500 ms after the last send (above a slow round trip) and nothing waits, it goes again.
-- **The display.** `PinballDisplay`: three `Label3D` lines on the display marker: the best and its owner's name, and
-  during a game the score and balls left, re-texted only on a change (or language). The owner's name is in the owner's
+- **The display.** `PinballDisplay`: four `Label3D` lines on the display marker: the best and its owner's name on
+  top, during a game the big score in the middle and the balls left and the multiplier (`Balls 2   ×3`) below
+  (#1760), re-texted only on a change (or language). The owner's name is in the owner's
   roster body colour, found by name (`PinballState` carries a name, not a peer): only a name exactly one roster member
-  has gets a colour; else neutral. Captions are deck keys (`pinball.best`, `pinball.score`, `pinball.balls`; raw until
-  the deck has them, #150) followed by the number. The lines lie on the art screen (#1721): `SCREEN_M` 66 x 38 cm
-  centred on the marker, one row per line inside its 2 cm margin. The three share one pixel size (`shared_pixel`): the
+  has gets a colour; else neutral. Captions are deck keys (`pinball.best`, `pinball.balls`; raw until the deck has
+  them, #150) followed by the number. An event's text takes the middle for `PinballFeel.TEXT_S` 2 s (#1760):
+  `show_moment` gives a moment's (the multiball's launch, else the jackpot with the mode's `jackpot_points`, the skill
+  shot with `+skill_points`, the combo, a ball saved; a plain hit has none), and the state's edges give the
+  multiplier's rise (`×3`) and a ball's end, its `bonus` counted up over `BONUS_COUNT_S` 1.5 s (only when the state
+  added it to the score: a game left mid-ball keeps the last ball's `bonus` and counts nothing); keys
+  `pinball.multiball`, `.jackpot`, `.skill_shot`, `.combo`, `.saved`, `.bonus` (raw until the UI lane's deck rows
+  land: dotted keys need no `literals_allowed.txt` line). The state's own effects (the multiplier's `×3`, the bonus
+  count, and the lights' drain dim) start on the `PinballState`'s receipt, up to the render delay before the ball is
+  seen there; only the moments wait for their ball. The lines lie on the art screen (#1721): `SCREEN_M` 66 x 38 cm
+  centred on the marker, one row per line inside its 2 cm margin. The four share one pixel size (`shared_pixel`): the
   largest, at most `PIXEL_M`, at which the rows fit the height and the best's and game's texts (measured with Label3D's
-  font, outline included) fit the width, so they keep their ratio; only an owner's name wider than its row shrinks
-  alone (`_layout`). The look is the game's UI theme: the best in `ToyDisplayOnLight`, owner and game in
+  font, outline included) fit the width, so they keep their ratio; only an owner's name or a middle text wider than
+  its row shrinks alone (`_layout`). The look is the game's UI theme: the best and the score in `ToyDisplayOnLight`,
+  owner and game in
   `ToyChipLineOnDarkText`, no outline; the owner's name keeps its colour (on CI's Git LFS stand-in fonts the engine's
   fallback font draws and is measured instead: `has_ui_fonts`).
+- **The feedback** (#1760, the decision page of #1741). Each `PinballMoment` (§4.2) folded after the views first looked
+  (`ClientPinball.moments_since`; a joiner plays none from before) waits for its ball: the render tick's lag behind the
+  snapshots' (`ball_tick`), at most `PinballFeel.MOST_LAG_S` 0.3 s; then `PinballViews.play_moment` (a moment of another
+  game is dropped) finds the body hit (`PinballTableView.body_for`: the target's body nearest the ball's drawn place,
+  since the three pops share `pop` and the slings `sling`), and plays the lights, a score pop `+points` over it (a
+  billboard `Label3D` in the UI font, rising `POP_RISE_M` and fading over `POP_S` 0.8 s, at most `MOST_POPS` 8, a body
+  hit again replacing its own, drawn with the depth test like every world marker), the display's text and the shake.
+  While no table is drawn (no marker: the ship, the hall not loaded) the moments are skipped, never played later.
+  `PinballLights` (pure: the own `ClientPinball` and the moments alone) gives each light's level,
+  `PinballTableView.show_lights` draws it as an additive unshaded `material_overlay` (an insert in its colour, a body's
+  flash white, a held flipper at `FLIPPER_LEVEL`) and two planes over the field (a white added flash, a black dim):
+  - the inserts are the table scene's `Marker3D`s under `Inserts`, by name: `InsertLane1..3` (the lanes lit, the skill
+    shot's blinking), `InsertDrop1..3` (the drops down), `InsertDock1..7` (a ring running round while the dock is lit,
+    `RING_LIT` 3 on at `RING_HZ` 10), `InsertMultiplier1..4` (×2 to ×5), `InsertOrbitLeft`/`Right` (the other orbit's
+    arrow blinking through the mode's combo window, both through the multiball), `InsertSave` (blinking while the save
+    runs); a blink is `BLINK_HZ` 4. The greybox draws each as a dark disc (`INSERT_LOOKS`: lanes, multiplier and orbits
+    cyan, drops pink, dock and save amber), lit by its glow; the art's mesh of the same name replaces it;
+  - a hit body flashes `FLASH_S` 0.08 s (a pop's cap, a sling's face); the skill shot and the jackpot flash the field
+    `FIELD_FLASH_S` 0.35 s; the multiball's start blinks every light `MULTIBALL_BLINK_S` 1 s and pulses the cabinet's
+    strips (the art's `pinball_cyan` surfaces under the machine get a glowing copy) for `PULSE_S` 2 s; a drain (out of
+    play with a ball fewer, or the game over) dims the field `DIM_S` 1 s; a game ending with a higher best runs every
+    light round fast instead (`BEST_HZ` 16 for `BEST_S` 3 s); nobody seated: the attract mode, a slow chase round every
+    insert (`ATTRACT_HZ` 4, `CHASE_LIT` 4 on; the order by angle about the inserts' centre);
+  - the shake (`PinballCloseUp.shake`) moves only the seated player's close-up lens (not while it eases out), a random
+    offset of its size fading out: `SHAKE_POP_M` 2 mm over 0.12 s on a pop's hit, `SHAKE_BIG_M` 5 mm over 0.35 s at the
+    multiball's start and the jackpot; a smaller shake meanwhile changes nothing; a bystander's camera never shakes.
+  Every number is in `PinballFeel` (client feel, never a game number). `tests/harness/pinball_play` draws the lights,
+  the pops and the backbox's text line too (its clip).
 - **Provisional** (the engineer's taste): keys Z and Slash, the close-up's fov 50 and ease 0.6 s, the gap and
-  reconcile times, the display sizes (64/56/40); the greybox table's looks. The cabinet, table art and markers are the
-  approved art's (#1702; the close-up 0.1 m nearer the player so the playfield's front edge is in frame).
+  reconcile times, the display sizes (44/40/80/36); the greybox table's looks, the inserts' discs and colours, the
+  feedback's numbers past the decision page's (80 ms, 1 s, 2 s) and the strips' surface. The cabinet, table art and
+  markers are the approved art's (#1702; the close-up 0.1 m nearer the player so the playfield's front edge is in
+  frame).
 - **Tests.** `tests/unit/client/world/pinball_ball_track_test.gd`, `pinball_keys_test.gd`,
   `pinball_table_view_test.gd` (constants against `PinballTableSpec` and `PinballTable.SCENE`),
-  `pinball_display_test.gd` (rows inside the screen, the ratio in both languages, the UI fonts, the owner's colour),
-  `pinball_close_up_test.gd` (`held`, `cull_mask`, every exit and snap, the hall's frustum), `pinball_views_test.gd`
-  (incl. the `shot` previews `client/dev/pinball_close_up_preview.tscn` and `pinball_table_preview.tscn`);
+  `pinball_display_test.gd` (rows inside the screen, the ratio in both languages, the UI fonts, the owner's colour,
+  the event texts), `pinball_close_up_test.gd` (`held`, `cull_mask`, every exit and snap, the hall's frustum, the
+  shake), `pinball_lights_test.gd`, `pinball_views_test.gd` (a moment played on its ball, the shakes; incl. the `shot`
+  previews `client/dev/pinball_close_up_preview.tscn` and `pinball_table_preview.tscn`);
   `controls_test.gd`, `input_actions_test.gd`, `lobby_hall_test.gd` (markers), `item_world_children_test.gd`.
 
 #### 4.7.64 The ship engine's sounds (#1501)

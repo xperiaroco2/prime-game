@@ -4,7 +4,8 @@ extends GdUnitTestSuite
 ## toward the held state at the host's speeds up to its swing, each its own way; each ball shows
 ## where it is put and a drop down hides (#1753); the look numbers are the host's spec's; the art's
 ## meshes in place of the greybox's, the flippers' under their pivots (#1702), and art made for
-## another layout not worn (#1753).
+## another layout not worn (#1753); the inserts, the hit body's flash, the field's flash and dim
+## and the score pops (#1760).
 
 var _table: PinballTableView
 
@@ -26,8 +27,10 @@ func test_every_shape_of_the_scene_is_a_mesh_and_each_flipper_a_pivot() -> void:
 	var shapes := source.find_children("*", "CollisionShape3D", true, false).size()
 	source.free()
 	var meshes := _table.find_children("*", "MeshInstance3D", true, false).size()
-	# One per shape, the playfield and the two balls.
-	assert_int(meshes).is_equal(shapes + 1 + PinballTableView.MOST_BALLS)
+	# One per shape, the playfield, the two balls, an insert's disc per marker (#1760) and the
+	# field's flash and dim planes.
+	var inserts := _table.insert_names().size()
+	assert_int(meshes).is_equal(shapes + 1 + PinballTableView.MOST_BALLS + inserts + 2)
 	for flipper: StringName in PinballTableView.FLIPPERS:
 		var pivot := _table.get_node(NodePath(flipper)) as Node3D
 		assert_object(pivot).is_not_null()
@@ -109,6 +112,116 @@ func test_art_naming_a_body_the_scene_lacks_keeps_the_greybox() -> void:
 	var wall := table.get_node(^"WallLeft") as MeshInstance3D
 	assert_object(wall.mesh as SphereMesh).is_null()
 	assert_object(table.get_node_or_null(^"Kicker")).is_null()
+
+
+## #1760: the scene's insert markers (the names the lights and the art card share) each drawn as
+## a dark disc on the floor, every one in the chase's round.
+func test_every_insert_of_the_scene_is_a_disc_on_the_floor() -> void:
+	var names: Array[StringName] = []
+	for group: Array in [["InsertLane", 3], ["InsertDrop", 3], ["InsertDock", 7]]:
+		for i in group[1] as int:
+			names.append(StringName("%s%d" % [group[0], i + 1]))
+	for i in 4:
+		names.append(StringName("InsertMultiplier%d" % (i + 1)))
+	names.append_array([&"InsertOrbitLeft", &"InsertOrbitRight", &"InsertSave"])
+	assert_array(_table.insert_names()).contains_exactly_in_any_order(names)
+	assert_array(_table.lights.chase).contains_exactly_in_any_order(names)
+	for insert_name in names:
+		var disc := _table.insert_mesh(insert_name)
+		assert_object(disc.mesh).is_instanceof(CylinderMesh)
+		assert_float(disc.position.y).is_equal_approx(PinballTableView.INSERT_Y_M, 1e-6)
+		assert_bool(_table.glowing(disc)).is_false()
+
+
+## #1760: a target id several bodies share (the three pops, the two slings) names the one nearest
+## the ball; no place: the first; an id no body has: none.
+func test_a_shared_target_names_the_body_nearest_the_ball() -> void:
+	var pop3 := (_table.get_node(^"Pop3") as Node3D).position
+	assert_str(_table.body_for(&"pop", pop3 + Vector3(0.01, 0.0, 0.0))).is_equal("Pop3")
+	assert_str(_table.body_for(&"pop", Vector3(0.06, 0.02, -0.29))).is_equal("Pop2")
+	assert_str(_table.body_for(&"sling", Vector3(0.2, 0.02, 0.2))).is_equal("SlingRight")
+	assert_str(_table.body_for(&"sling", Vector3(-0.2, 0.02, 0.2))).is_equal("SlingLeft")
+	assert_str(_table.body_for(&"pop", null)).starts_with("Pop")
+	assert_str(_table.body_for(&"nothing", Vector3.ZERO)).is_empty()
+	assert_str(_table.kind_of(&"Pop1")).is_equal("pop")
+	assert_str(_table.kind_of(&"WallLeft")).is_empty()
+
+
+## #1760: show_lights draws the lights' state: a lit insert glows, a flashing body glows, a held
+## flipper glows, the field's flash and dim show their opacity; all off again after.
+func test_the_lights_are_drawn_on_the_inserts_bodies_flippers_and_field() -> void:
+	var pinball := ClientPinball.new()
+	pinball.game = 1
+	pinball.player = 2
+	pinball.in_play = true
+	pinball.balls_left = 3
+	pinball.lanes = 0b001
+	pinball.left = true
+	_table.lights.step(0.0, pinball)
+	_table.lights.hit({"target": &"pop", "skill": true}, &"Pop1")
+	_table.show_lights(pinball)
+	var pop := _table.get_node(^"Pop1") as MeshInstance3D
+	assert_bool(_table.glowing(pop)).is_true()
+	assert_bool(_table.glowing(_table.get_node(^"Pop2") as MeshInstance3D)).is_false()
+	assert_bool(_table.glowing(_table.insert_mesh(&"InsertLane2"))).is_true()
+	var flipper := _table.get_node(^"FlipperLeft/Mesh") as MeshInstance3D
+	assert_bool(_table.glowing(flipper)).is_true()
+	assert_bool(_table.glowing(_table.get_node(^"FlipperRight/Mesh") as MeshInstance3D)).is_false()
+	assert_float(_table.field_alpha().x).is_greater(0.0)
+	_table.lights.step(PinballFeel.FIELD_FLASH_S, pinball)
+	pinball.left = false
+	_table.show_lights(pinball)
+	assert_bool(_table.glowing(pop)).is_false()
+	assert_bool(_table.glowing(flipper)).is_false()
+	assert_bool(_table.glowing(_table.insert_mesh(&"InsertLane1"))).is_true()
+	assert_bool(_table.glowing(_table.insert_mesh(&"InsertLane2"))).is_false()
+	assert_float(_table.field_alpha().x).is_equal(0.0)
+	assert_object(_table.insert_mesh(&"InsertLane1").material_overlay).is_not_null()
+	assert_object(_table.insert_mesh(&"InsertLane2").material_overlay).is_null()
+
+
+## #1760: a score pop "+points" over its body rises and fades for POP_S, then goes; at most
+## MOST_POPS at once; none for no body or no points; rest() takes them away.
+func test_a_score_pop_rises_over_its_body_and_goes() -> void:
+	_table.pop_score(&"Pop2", 100)
+	_table.pop_score(&"", 100)
+	_table.pop_score(&"Pop1", 0)
+	assert_int(_table.pops().size()).is_equal(1)
+	var label := _table.pops()[0]
+	assert_str(label.text).is_equal("+100")
+	var body := (_table.get_node(^"Pop2") as Node3D).position
+	assert_float(label.position.y).is_greater(body.y)
+	var start := label.position.y
+	_table.step(PinballFeel.POP_S * 0.5)
+	assert_float(label.position.y).is_greater(start)
+	_table.step(PinballFeel.POP_S * 0.6)
+	assert_array(_table.pops()).is_empty()
+	var bodies: Array[StringName] = []
+	bodies.assign(_table._bodies.keys())
+	assert_int(bodies.size()).is_greater(PinballFeel.MOST_POPS + 1)
+	for i in PinballFeel.MOST_POPS + 2:
+		_table.pop_score(bodies[i], 10 + i)
+	assert_int(_table.pops().size()).is_equal(PinballFeel.MOST_POPS)
+	assert_str(_table.pops()[0].text).is_equal("+12")
+	_table.rest()
+	assert_array(_table.pops()).is_empty()
+
+
+## #1760: a body hit again while its pop still shows replaces that pop (two on one spot draw over
+## each other unread); another body's pop stays.
+func test_a_body_hit_again_replaces_its_pop() -> void:
+	_table.pop_score(&"Pop1", 100)
+	_table.pop_score(&"Pop2", 100)
+	_table.step(PinballFeel.POP_S * 0.25)
+	_table.pop_score(&"Pop1", 200)
+	var texts: Array[String] = []
+	for label in _table.pops():
+		texts.append(label.text)
+	assert_array(texts).contains_exactly(["+100", "+200"])
+	var newest := _table.pops()[1]
+	var body := (_table.get_node(^"Pop1") as Node3D).position
+	assert_float(newest.position.y).is_equal_approx(body.y + PinballTableView.POP_UP_M, 0.0001)
+	_table.rest()
 
 
 func test_the_look_numbers_are_the_host_s_spec() -> void:
