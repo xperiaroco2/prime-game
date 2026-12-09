@@ -542,3 +542,65 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3325, 0.02, 0.56)
 
 [node name="Drain" type="Marker3D" parent="." unique_id=2111606369]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.025, 0.02, 0.6)
+
+[node name="Inserts" type="Node3D" parent="." unique_id=1545581651]
+
+[node name="InsertLane1" type="Marker3D" parent="Inserts" unique_id=707799666]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.105, 0, -0.47)
+
+[node name="InsertLane2" type="Marker3D" parent="Inserts" unique_id=1550902912]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.025, 0, -0.47)
+
+[node name="InsertLane3" type="Marker3D" parent="Inserts" unique_id=2123477669]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.055, 0, -0.47)
+
+[node name="InsertDrop1" type="Marker3D" parent="Inserts" unique_id=429098124]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.075, 0, 0.025)
+
+[node name="InsertDrop2" type="Marker3D" parent="Inserts" unique_id=933621969]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.025, 0, 0.025)
+
+[node name="InsertDrop3" type="Marker3D" parent="Inserts" unique_id=1160184353]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.025, 0, 0.025)
+
+[node name="InsertDock1" type="Marker3D" parent="Inserts" unique_id=1765836774]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.025, 0, -0.148)
+
+[node name="InsertDock2" type="Marker3D" parent="Inserts" unique_id=1973192659]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.009, 0, -0.134)
+
+[node name="InsertDock3" type="Marker3D" parent="Inserts" unique_id=542512425]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.023, 0, -0.1)
+
+[node name="InsertDock4" type="Marker3D" parent="Inserts" unique_id=1867275801]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.009, 0, -0.066)
+
+[node name="InsertDock5" type="Marker3D" parent="Inserts" unique_id=240973529]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.059, 0, -0.066)
+
+[node name="InsertDock6" type="Marker3D" parent="Inserts" unique_id=713120603]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.073, 0, -0.1)
+
+[node name="InsertDock7" type="Marker3D" parent="Inserts" unique_id=1922424632]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.059, 0, -0.134)
+
+[node name="InsertMultiplier1" type="Marker3D" parent="Inserts" unique_id=1152736041]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 0, 0.12)
+
+[node name="InsertMultiplier2" type="Marker3D" parent="Inserts" unique_id=1217861715]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05, 0, 0.135)
+
+[node name="InsertMultiplier3" type="Marker3D" parent="Inserts" unique_id=384842339]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.135)
+
+[node name="InsertMultiplier4" type="Marker3D" parent="Inserts" unique_id=805687149]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05, 0, 0.12)
+
+[node name="InsertOrbitLeft" type="Marker3D" parent="Inserts" unique_id=677154135]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.235, 0, -0.055)
+
+[node name="InsertOrbitRight" type="Marker3D" parent="Inserts" unique_id=367447710]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.205, 0, -0.055)
+
+[node name="InsertSave" type="Marker3D" parent="Inserts" unique_id=1931850197]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.025, 0, 0.56)
