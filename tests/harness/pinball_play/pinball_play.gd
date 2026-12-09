@@ -2,9 +2,10 @@ extends Node3D
 ## The grey table played on one machine (#1753): the shipped pinball (content/stations/pinball.tres,
 ## its targets and PinballRules) in a core Match (FixturePinball's lobby, one player seated), the
 ## host's table (PinballTable, the shipped scene and spec) stepped each physics frame with its
-## reports applied as server/ applies them, and the client's PinballTableView drawing it, with a
-## plain text line of the game's state. A dev and review tool, not the game: the lights, the sounds
-## and the backbox are the next cards.
+## reports applied as server/ applies them, and the client's PinballTableView drawing it with its
+## lights and score pops (#1760: the state and each PinballMoment as the wire would give them, the
+## moment's text as the backbox shows it), with a plain text line of the game's state. A dev and
+## review tool, not the game: the sounds are their own card.
 ##
 ## `tools\run.cmd run tests/harness/pinball_play/pinball_play.tscn` plays it in a window (the keys Z
 ## and /: the flippers). User args (after --): `--bot` lets a seeded bot flip (`--seed=<n>`);
@@ -53,6 +54,13 @@ var _recorded := 0
 ## bank and dock, through the same TargetHit the table sends), so a clip shows the multiball.
 var _stage := ""
 var _staged := false
+## The client's copy of the machine (#1760): folded from the state and the moments each frame, as
+## the wire gives them, for the table's lights; the moments read so far; the backbox's text now.
+var _pinball := ClientPinball.new()
+var _moments_seen := 0
+var _rules: PinballRules
+var _backbox := ""
+var _backbox_until := 0.0
 
 
 func _ready() -> void:
@@ -81,6 +89,12 @@ func _start(seed_value: int) -> void:
 	_table = PinballTable.new()
 	_rng.seed = seed_value
 	_drops = PinballViews.drop_ids(mode)
+	_rules = PinballViews.rules_of(mode)
+	_view.lights.orbits = _rules.orbits
+	_view.lights.combo_s = _rules.combo_s
+	_view.lights.clear()
+	_pinball = ClientPinball.new()
+	_moments_seen = 0
 	_time = 0.0
 	_frame = 0
 
@@ -135,6 +149,7 @@ func _physics_process(_delta: float) -> void:
 		if played.drops & (1 << i):
 			down.append(_drops[i])
 	_view.show_drops(down)
+	_feedback()
 	_text.text = _line(played)
 	_capture()
 	if played.player < 0 and _record_dir == "":
@@ -170,6 +185,31 @@ func _play_frame() -> void:
 	_time += DT
 	if _frame % FRAMES_PER_TICK == 0:
 		FixtureModes.run_ticks(_game, 1)
+
+
+# The lights from the state and the new moments, as PinballViews plays them (no render delay
+# here: the balls are drawn where the table has them).
+func _feedback() -> void:
+	_pinball.fold(&"PinballState", Pinball.state_event(_game.state).to_dict())
+	_view.lights.step(DT, _pinball)
+	var told := _game.view_of(P1).events_named(&"PinballMoment")
+	for i in range(_moments_seen, told.size()):
+		var moment := told[i].to_dict()
+		var place: Variant = null
+		if _table.physics != null:
+			for ball: PinballPhysics.Ball in _table.physics.balls:
+				if ball.id == moment["ball"]:
+					place = Vector3(ball.at.x, 0.0, ball.at.y)
+		var target := StringName(str(moment["target"]))
+		var body := _view.body_for(target, place) if target != &"" else &""
+		_view.lights.hit(moment, body)
+		_view.pop_score(body, moment["points"] as int)
+		var text := PinballDisplay.moment_text(moment, _rules)
+		if not text.is_empty():
+			_backbox = text
+			_backbox_until = _time + PinballFeel.TEXT_S
+	_moments_seen = told.size()
+	_view.show_lights(_pinball)
 
 
 func _note(target: String, before: int) -> void:
@@ -225,6 +265,8 @@ func _line(played: Pinball.Machine) -> String:
 		parts.append(", ".join(_events))
 	if played.bonus > 0 and not played.in_play:
 		parts.append("bonus %d" % played.bonus)
+	if _time < _backbox_until:
+		parts.append(_backbox)
 	return "\n".join(parts)
 
 
