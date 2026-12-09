@@ -23,6 +23,13 @@ const DEAD_HALL := "res://levels/lobby/dead_hall.tscn"
 const BAR := "res://levels/lobby/bar.tscn"
 const TAP_KIND := "res://content/stations/tap.tres"
 const ScenarioLevels := preload("res://tests/fixtures/scenario_levels.gd")
+const Check := preload("res://tools/assets/asset_check.gd")
+## The bar art's tap in the hall (#1748): its `TapSpot`, the floor spot in front of it, and its
+## `TapSpout` on the counter, bar.glb's own nodes under the Bar piece's Look (prime-game-art bar
+## v6). Held here: in CI the GLB is an LFS pointer and has no nodes; the test checks them against
+## the GLB where its content is.
+const ART_TAP_SPOT := Vector3(-15, 0, -10)
+const ART_TAP_SPOUT := Vector3(-16.075, 1.355, -10)
 ## The game's pieces of the hall, each a node of its own under the root.
 const PIECES: Array[String] = ["Bar", "PhotoBooth", "Pinball", "Mirror"]
 ## The pieces whose look is the approved art (#1700), not the greybox box: the GLB each instances.
@@ -367,8 +374,17 @@ func test_the_tap_s_aim_sits_on_the_art_s_spout_in_both_halls() -> void:
 			assert_bool(String(each).begins_with("spawn_")).is_false()
 		var spot := LevelWorld.transform_in_scene(tap, hall).origin
 		var at := LevelWorld.transform_in_scene(aim, hall).origin
-		var art_spot := _art_point(hall, "Bar/Look/TapSpot")
-		var spout := _art_point(hall, "Bar/Look/TapSpout")
+		var art_spot := ART_TAP_SPOT
+		var spout := ART_TAP_SPOUT
+		# The GLB's own nodes hold the constants where its content is here (not in CI: an LFS
+		# pointer there).
+		if not Check.is_lfs_pointer(ART_LOOKS["Bar"]):
+			assert_vector(_art_point(hall, "Bar/Look/TapSpot")).is_equal_approx(
+				ART_TAP_SPOT, Vector3.ONE * EPS
+			)
+			assert_vector(_art_point(hall, "Bar/Look/TapSpout")).is_equal_approx(
+				ART_TAP_SPOUT, Vector3.ONE * EPS
+			)
 		(
 			assert_bool(spot.is_equal_approx(art_spot))
 			. override_failure_message(
