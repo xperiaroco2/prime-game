@@ -4956,7 +4956,9 @@ StationPlaced, SwitchChanged, ButtonPressed and ZoneProgress folds only; no wire
   rules alone decide (#1408).
 - **The target.** `TargetChoice.choose_target` weighs the item against offered stations. A station counts where the
   camera's ray hits its device (`StationViews.station_of_body` names the scene's `Collision`) or its use spot's sphere
-  (`STATION_AIM_RADIUS_M` 0.4 m, centred 0.4 m above the floor point), while the feet stand in its cylinder less the
+  (`STATION_AIM_RADIUS_M` 0.4 m, centred 0.4 m above the floor point, or on the station marker's `Aim` child where the
+  level has one: `StationAims`, a device drawn off its use spot, the lobby's tap on the bar's counter, #1748; only the
+  aim moves, AtStation and StationInSight keep the floor point), while the feet stand in its cylinder less the
   hint's margin (the host's AtStation). Nearest along the ray wins; an item wins a tie. `ItemInteractions` then casts
   the host's StationInSight (camera to the lifted floor point, world layer) and E sends `Interact(station, item -1)`.
   The HUD names it by `ContentNames.station` (`station.<id>`, else the kind id), never a switch's state.
@@ -4978,7 +4980,7 @@ StationPlaced, SwitchChanged, ButtonPressed and ZoneProgress folds only; no wire
   `ZoneViews.ticks_at` at the host tick while `GameFlow.in_round`, else the last event's ticks (the model's `end_tick`
   is the clock's, not the round's end); full and struck once the station or task is done. It reads only its generator
   station's events.
-- **Tests.** `tests/unit/client/world/station_use_test.gd`, `target_choice_station_test.gd`,
+- **Tests.** `tests/unit/client/world/station_use_test.gd`, `target_choice_station_test.gd`, `station_aims_test.gd`,
   `generator_sounds_test.gd`, `tests/integration/client/world/item_interactions_station_test.gd`,
   `circle_views_generator_test.gd`, `station_views_test.gd`, `station_scene_search_test.gd`, `station_hums_test.gd`,
   `tests/unit/client/ui/content_names_test.gd`, `map_screen_generator_test.gd`,
@@ -8915,10 +8917,11 @@ GDD §3 Base mode, "The bar".
 - The hand-over: any item is offered and the receiver takes it with E, in the Lobby, the Countdown and the Round
   (§4.1, the base mode's `HandOver_*`, `TakeOffer_*` and `CancelOffer_*` rows); the client offers the full mug to a
   friend by E aimed at them, taken with E (`HandOverUse`, §4.7.10).
-- **The client**: `StationUse` offers the tap (a kind of no task type, §4.7.54), the lobby HUD's `Aim` names it (the
-  deck's `station.tap`, §4.7.47), E sends `Interact(tap, -1)` and the right button `UseSecondary(facing)`
-  (`ItemInteractions.use_secondary`) with the mug in the hand: the item keys listen in the lobby (§4.7.28's
-  `Controls.PHASES`).
+- **The client**: `StationUse` offers the tap (a kind of no task type, §4.7.54), aimed at on the bar's counter (the
+  `Tap` marker, on the bar art's `TapSpot`, holds an `Aim` child at its `TapSpout`, in the lobby and the dead's hall;
+  #1748), the lobby HUD's `Aim` chip names it (the deck's `station.tap`, §4.7.47), E sends `Interact(tap, -1)` and
+  the right button `UseSecondary(facing)` (`ItemInteractions.use_secondary`) with the mug in the hand: the item keys
+  listen in the lobby (§4.7.28's `Controls.PHASES`).
 - **Tests:** `tests/unit/content/base_mode_lobby_test.gd` (the shipped tap, mug and drink, cleared at
   countdown_done) and the parts' suites of §7.1.20; `tests/unit/items/hand_over_test.gd`,
   `tests/unit/items/take_offer_test.gd` (the take, the cancel, the ends of `OfferTicks` and `EndOffers`),
@@ -8926,8 +8929,9 @@ GDD §3 Base mode, "The bar".
   hand-over); the scenarios `bar_pour_drink_and_sober_up`, `bar_overdrinks` and `bar_mug_handed_over` (§9.7,
   `ExpectDrunk`) and chaos bot 3's mug in the lobby (§4.6.5); the client's
   `tests/integration/client/world/item_interactions_tap_network_test.gd` (a joiner at the tap: `Aim`, E pours, Use
-  answers `nothing_to_do`, UseSecondary drinks: `mug_empty`, the own drunk value up) and
-  `tests/unit/client/world/station_use_test.gd`.
+  answers `nothing_to_do`, UseSecondary drinks: `mug_empty`, the own drunk value up; an `Aim` moves where the tap is
+  named) and `tests/unit/client/world/station_use_test.gd`; the tap's `Aim` on the art's spout in both halls:
+  `tests/unit/levels/lobby_hall_test.gd`.
 
 #### 9.5.25 Delivery by meaning (task type)
 What it does (the [Delivery by meaning ADR](decisions/2026-10-10-delivery-by-meaning.md) §2): the House's Delivery.

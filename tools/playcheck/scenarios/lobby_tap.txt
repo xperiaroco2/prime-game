@@ -3,7 +3,7 @@
 # walks the route to_tap (west first, then up the lane beside the bar) towards the tap (`aim station
 # tap`, sprinting) until the Aim chip shows (`wait shown lobby.aim on`: the frame rate decides how far it
 # gets in a number of frames), then stops at the reach of the tap. The hand draws the item id as text. Its shots:
-#   tap_aim        the Aim chip under the crosshair: what E would do there (the tap's disc is on the floor)
+#   tap_aim        the Aim chip under the crosshair on the bar's tap (its `Aim`, #1748): what E would do there
 #   tap_mug        after E (`interact`) poured a mug: the mug in the first-person hand
 #   tap_mug_empty  after UseSecondary (the right button, `use_secondary`) drank it: the empty mug in the hand
 # The chip and the hand read the copy deck's text if it has the keys, else the raw ids (`tap`, `mug`,

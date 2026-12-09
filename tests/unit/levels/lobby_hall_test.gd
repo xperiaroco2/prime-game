@@ -21,7 +21,15 @@ const PLAYER := "res://client/player/player.tscn"
 const BASE_MODE := "res://content/modes/base_mode.tres"
 const DEAD_HALL := "res://levels/lobby/dead_hall.tscn"
 const BAR := "res://levels/lobby/bar.tscn"
+const TAP_KIND := "res://content/stations/tap.tres"
 const ScenarioLevels := preload("res://tests/fixtures/scenario_levels.gd")
+const Check := preload("res://tools/assets/asset_check.gd")
+## The bar art's tap in the hall (#1748): its `TapSpot`, the floor spot in front of it, and its
+## `TapSpout` on the counter, bar.glb's own nodes under the Bar piece's Look (prime-game-art bar
+## v6). Held here: in CI the GLB is an LFS pointer and has no nodes; the test checks them against
+## the GLB where its content is.
+const ART_TAP_SPOT := Vector3(-15, 0, -10)
+const ART_TAP_SPOUT := Vector3(-16.075, 1.355, -10)
 ## The game's pieces of the hall, each a node of its own under the root.
 const PIECES: Array[String] = ["Bar", "PhotoBooth", "Pinball", "Mirror"]
 ## The pieces whose look is the approved art (#1700), not the greybox box: the GLB each instances.
@@ -337,10 +345,99 @@ func test_the_tap_marker_stands_beside_the_bar_clear_of_every_collider() -> void
 	var at := Vector2(taps[0].position.x, taps[0].position.z)
 	assert_bool(INSIDE.has_point(at)).is_true()
 	_assert_capsule_clear(LevelWorld.build(LOBBY), at, "the tap")
-	var kind := load("res://content/stations/tap.tres") as StationKind
+	var kind := load(TAP_KIND) as StationKind
 	assert_float(_distance_to_box(at, _shape_of(_root.get_node("Bar")))).is_less_equal(
 		kind.radius_m
 	)
+
+
+## #1748: the tap is aimed at on the counter, not at the floor. In the lobby and in the dead's hall
+## the Tap marker stands on the bar art's own use spot (`TapSpot`) and holds one `Aim`
+## (StationAims) at the art's `TapSpout`, in no spawn group; from the standing and the crouched eye
+## anywhere the hint offers the tap, the crosshair on it enters its aim sphere (TargetChoice) before
+## the level stops the ray, and the host's StationInSight line (to the lifted floor point) is clear.
+func test_the_tap_s_aim_sits_on_the_art_s_spout_in_both_halls() -> void:
+	var dead := auto_free((load(DEAD_HALL) as PackedScene).instantiate()) as Node3D
+	for hall: Node3D in [_root, dead]:
+		var taps := hall.find_children("*", "Marker3D", true, false).filter(
+			func(node: Node) -> bool: return node.is_in_group(&"spawn_tap")
+		)
+		assert_int(taps.size()).is_equal(1)
+		var tap := taps[0] as Marker3D
+		var aims := tap.find_children("*", "Marker3D", true, false)
+		assert_int(aims.size()).override_failure_message(String(hall.name)).is_equal(1)
+		var aim := tap.get_node_or_null(StationAims.AIM) as Marker3D
+		assert_object(aim).override_failure_message(String(hall.name)).is_not_null()
+		if aim == null:
+			continue
+		for each: StringName in aim.get_groups():
+			assert_bool(String(each).begins_with("spawn_")).is_false()
+		var spot := LevelWorld.transform_in_scene(tap, hall).origin
+		var at := LevelWorld.transform_in_scene(aim, hall).origin
+		var art_spot := ART_TAP_SPOT
+		var spout := ART_TAP_SPOUT
+		# The GLB's own nodes hold the constants where its content is here (not in CI: an LFS
+		# pointer there).
+		if not Check.is_lfs_pointer(ART_LOOKS["Bar"]):
+			assert_vector(_art_point(hall, "Bar/Look/TapSpot")).is_equal_approx(
+				ART_TAP_SPOT, Vector3.ONE * EPS
+			)
+			assert_vector(_art_point(hall, "Bar/Look/TapSpout")).is_equal_approx(
+				ART_TAP_SPOUT, Vector3.ONE * EPS
+			)
+		(
+			assert_bool(spot.is_equal_approx(art_spot))
+			. override_failure_message(
+				"%s: the tap at %s, the art's at %s" % [hall.name, spot, art_spot]
+			)
+			. is_true()
+		)
+		(
+			assert_bool(at.is_equal_approx(spout))
+			. override_failure_message(
+				"%s: the aim at %s, the spout at %s" % [hall.name, at, spout]
+			)
+			. is_true()
+		)
+	var tap_at := (_markers(&"spawn_tap")[0] as Node3D).position
+	var aim_at := _art_point(_root, "Tap/" + StationAims.AIM)
+	var world := LevelWorld.build(LOBBY)
+	var space := world.space_state()
+	var kind := load(TAP_KIND) as StationKind
+	var reach := TargetChoice.hint_reach(kind.radius_m, _mode)
+	# Standing and crouched, over the marker, along the counter either way and nearer the bar: every
+	# place the hint offers the tap from.
+	for feet: Vector3 in [
+		tap_at, tap_at + Vector3(0, 0, 1), tap_at + Vector3(0, 0, -1), tap_at + Vector3(-0.5, 0, 0)
+	]:
+		assert_float(Vector2(feet.x - tap_at.x, feet.z - tap_at.z).length()).is_less(reach)
+		for eye_m: float in [
+			_mode.player_rules.eye_height_of(false), _mode.player_rules.eye_height_of(true)
+		]:
+			var eye := feet + Vector3.UP * eye_m
+			var look := (aim_at - eye).normalized()
+			var enters := TargetChoice.enters_at(
+				eye, look, aim_at, TargetChoice.STATION_AIM_RADIUS_M
+			)
+			var ray := PhysicsRayQueryParameters3D.create(eye, eye + look * TargetChoice.RAY_M)
+			var hit := space.intersect_ray(ray)
+			var blocked := (
+				eye.distance_to(hit["position"] as Vector3) if not hit.is_empty() else INF
+			)
+			var why := "from %s: the sphere at %.2f m, the level at %.2f m" % [eye, enters, blocked]
+			assert_float(enters).override_failure_message(why).is_greater_equal(0.0)
+			assert_float(enters).override_failure_message(why).is_less(blocked)
+			var sight := PhysicsRayQueryParameters3D.create(eye, Items.lifted(tap_at))
+			(
+				assert_bool(space.intersect_ray(sight).is_empty())
+				. override_failure_message(why)
+				. is_true()
+			)
+
+
+## Where the Node3D at `path` under `hall` stands in the hall.
+func _art_point(hall: Node3D, path: String) -> Vector3:
+	return LevelWorld.transform_in_scene(hall.get_node(path) as Node3D, hall).origin
 
 
 ## #1398: the pinball machine is one marker outside the Pinball box (#1399 owns that node), inside
