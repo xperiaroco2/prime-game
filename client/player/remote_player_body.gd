@@ -102,6 +102,9 @@ var _lips := Color(0.0, 0.0, 0.0, 0.0)
 var _detail := Color(0.0, 0.0, 0.0, 0.0)
 ## Whether body_yaw holds a drawn pose's yaw yet: the first pose (and snap_look) seeds it.
 var _body_seeded := false
+## Whether the hand holds an item, and what its wrist does (set_holding, #1788).
+var _holding := false
+var _wrist := CharacterRig.Wrist.CLIPS
 
 @onready var _shape: CollisionShape3D = $CollisionShape3D
 @onready var _mesh: MeshInstance3D = $Mesh
@@ -148,6 +151,8 @@ func set_character(with_set: CharacterSet) -> void:
 	add_child(_rig)
 	_rig.set_tint(color)
 	_rig.set_details(_lips, _detail)
+	if _holding:
+		_rig.set_grip(true, true, _wrist)
 	_show_looks()
 
 
@@ -177,6 +182,26 @@ func extra_clips() -> Array[StringName]:
 func apply_plan(plan: AvatarClips.Plan) -> void:
 	if _rig != null:
 		_rig.apply(plan)
+
+
+## Whether the hand holds an item (#1788; ItemViews, a picture's puppet): the character's hand
+## closes round it (CharacterRig.set_grip), `at_once` without the fade, its wrist as the item
+## asks (`wrist`, ItemView.wrist: a blade held ahead, a mug upright); kept for a character set
+## later. Nothing to see on the capsule.
+func set_holding(on: bool, at_once := false, wrist := CharacterRig.Wrist.CLIPS) -> void:
+	_holding = on
+	_wrist = wrist if on else CharacterRig.Wrist.CLIPS
+	if _rig != null:
+		_rig.set_grip(on, at_once, _wrist)
+
+
+func is_holding() -> bool:
+	return _holding
+
+
+## What the held item's wrist does (set_holding; CLIPS while holding nothing).
+func wrist() -> CharacterRig.Wrist:
+	return _wrist
 
 
 ## Plays the one-shot `clip` on the character; nothing without one.
@@ -410,6 +435,13 @@ func _show_looks() -> void:
 ## Where this player's hand item is drawn (M4-8): the character's hand socket with one.
 func hand_point() -> Node3D:
 	return _rig.socket(&"Hand") if _rig != null else _hand_point
+
+
+## Where this player's hand item held in the fist (ItemView.grips: the knife, a mug) is drawn
+## (#1788): the character's Grip socket, in the closed fist's hollow, else hand_point().
+func grip_point() -> Node3D:
+	var grip := _rig.socket(&"Grip") if _rig != null else null
+	return grip if grip != null else hand_point()
 
 
 ## Where this player's belt item is drawn: the belt is visible (vision revision 1, Two hands).

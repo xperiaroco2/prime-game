@@ -29,6 +29,22 @@ var clip_mps: Dictionary[StringName, float] = {}
 ## there, as a client sees a jump only once the body has left the floor. 0 plays it whole:
 ## slice_m1's is unmeasured (it is kept for its files and the tests' fixture, no player wears it).
 var jump_takeoff_s := 0.0
+## The hand's grip (#1788): while the hand holds an item in its fist (ItemView.grips: on the Grip
+## socket, or the Hand socket where the profile has no Grip), the bones below the Hand socket's
+## bone (the fingers) take their pose in clip `grip_clip` at `grip_at_s` seconds, over whatever
+## clip plays, so a relaxed idle hand closes round the item. Empty: no grip layer (the fingers
+## play their clips).
+var grip_clip: StringName = &""
+var grip_at_s := 0.0
+## The wrist's turn for a blade held in the fist (#1788, ItemView.wrist: the knife's
+## CharacterRig.Wrist.BLADE): while it is held, the Hand socket's bone takes its rotation in
+## `grip_clip` at `grip_at_s` times this turn (in the bone's own frame), over whatever clip plays,
+## so the blade points ahead and off the body. IDENTITY: no wrist layer (no blade aim either).
+var grip_wrist := Quaternion.IDENTITY
+## The held blade's line in the fist, in the Grip socket's frame (#1788; the knife lies along it,
+## ItemView.FIST_HOLLOW): with the wrist layer, CharacterRig's WristAim turns the hand every frame
+## so it points CharacterRig.AIM_AHEAD. ZERO: no aim (the wrist layer's fixed turn alone).
+var grip_aim := Vector3.ZERO
 ## The factor the GLB is imported at (its `.import` nodes/root_scale, applied to the meshes, the
 ## skeleton and the clips) and the ragdoll data is scaled by: the art's sizes to the game's eye.
 var scale := 1.0
@@ -82,10 +98,14 @@ func rate_factor(base: StringName, slot: StringName, blend: Vector2) -> float:
 	return assumed / maxf(move_mps(base, slot, blend), 0.01)
 
 
-## The shipped character: the base alien (art#398's HANDOFF and swap note). Its sockets: the Hand in
-## the curled fingers (it has no grip pose), the Belt on the hip, the Carry in front of the chest
-## (fitted on the idle clip: no carry clip); the art measured them on the GLB at its own size, so
-## each point is scaled to the drawn one.
+## The shipped character: the base alien (art#398's HANDOFF and swap note; its package at version 8,
+## the four-digit hand of art#434, #1788). Its sockets: the Hand in the curled fingers (version 8's
+## middle finger's curl centre: a held item the hand does not close round), the Grip in the hollow
+## of the grip's fist (#1788: the knife and the mug close the fingers into the runs' fist; measured
+## on that fist, between the middle finger's proximal and distal joints and the palm, as the curl
+## centre sits outside the closed fingers), the Belt on the hip, the Carry in front of the chest
+## (fitted on the idle clip: no carry clip); the art measured the others on the GLB at its own
+## size, so each point is scaled to the drawn one.
 static func alien() -> CharacterProfile:
 	var out := CharacterProfile.new()
 	out.glb = "res://assets/characters/alien_chameleon/alien_chameleon.glb"
@@ -95,9 +115,24 @@ static func alien() -> CharacterProfile:
 	# Jump_Start's key 4 of 24 a second: the hips reach standing height, the feet leave the floor
 	# (art#422's measure of the package's keys; keys 0-3 are the push from the crouch).
 	out.jump_takeoff_s = 4.0 / 24.0
+	# The runs' fist (version 8, art#431: the thumb folded down across the index's middle phalanx),
+	# the same through the run's cycle: the hand that holds an item.
+	out.grip_clip = AvatarClips.JOG_FWD
+	# The fist's hollow, along which the knife lies, runs up and toward the body in the art's wrist.
+	# Turned by these Euler angles (Godot's YXZ order, about RightHand's own X, Y along the hand and
+	# Z across the knuckles; searched on a 10-degree grid), the hand bends 28 degrees back and 34
+	# toward the little finger and twists 36 (its long axis's swing and the twist about it), and
+	# the blade points ahead, out and 27 degrees up at the idle, 2.6 cm off the thigh in Crouch_Fwd
+	# and 5.9 cm or more off the body in every other move clip (measured once on version 8, #1788).
+	out.grip_wrist = Quaternion.from_euler(
+		Vector3(deg_to_rad(-10.0), deg_to_rad(40.0), deg_to_rad(-40.0))
+	)
+	# The fist's hollow, little finger to index (measured on the fist, as ItemView.FIST_HOLLOW).
+	out.grip_aim = Vector3(-0.34, 0.41, -0.85)
 	out.carry_root = &"Chest"
 	out.sockets = {
-		&"Hand": [&"RightHand", Vector3(-0.0262, 0.1645, 0.0123) * ALIEN_SCALE, false],
+		&"Hand": [&"RightHand", Vector3(-0.0213, 0.1443, 0.0022) * ALIEN_SCALE, false],
+		&"Grip": [&"RightHand", Vector3(-0.05, 0.08, 0.002) * ALIEN_SCALE, false],
 		&"Belt": [&"Hips", Vector3(0.1810, 0.0455, -0.0533) * ALIEN_SCALE, false],
 		&"Carry": [&"UpperChest", Vector3(0.0147, -0.3519, 0.4038) * ALIEN_SCALE, true],
 	}

@@ -2682,7 +2682,8 @@ them to `server/`'s). `client/ui/` holds the screens, built in code under `GameU
   light skipping the stations' meshes and the first-person hands and casting shadows, so it stops at walls as the photo
   flash's does, and at the first-person hands' 40 % in a hand item; the labelled box only without the Git LFS model);
   the bar's mugs are `MugLooks`' (the art's mug, else a placeholder). `ItemViews` places one per model item: where it
-  lies, at a remote holder's `RemotePlayerBody` attach point (`hand_point()`, a mug by its grip, `MugLooks.grip_of`;
+  lies, at a remote holder's `RemotePlayerBody` attach point (`hand_point()`, the knife and mugs `grip_point()` by
+  `ItemView.hand_hold()`, §4.7.53;
   `belt_point()`, `carry_point()` for a two-handed kind), on the ground at the body while that holder is downed (the own
   player too, whose first-person hand then shows nothing), hidden while it has no body drawn and when the own living
   player holds it; in flight, on its arc (§4.7.52). Each view joins `SightHider.GROUP` and gives `sight_point()`; the
@@ -4644,7 +4645,8 @@ unchanged.
   host-tick timeline the avatars are drawn on (behind by the interpolation delay). Between two whole ticks the item is
   on the straight segment from point(k) to point(k + 1), the segment `FlightTicks` sweeps; at a whole tick it is
   `ItemFlight.point()` exactly, no second copy of the formula. Before the drawn tick reaches the launch the item stays
-  at the thrower body's hand point (`carry_point()` for a two-handed kind), so it leaves the hand as the body is seen
+  at the thrower body's hand point (`carry_point()` for a two-handed kind; the knife and mugs `grip_point()` by
+  `ItemView.hand_hold()`, §4.7.53), so it leaves the hand as the body is seen
   throwing it; with no body drawn it is hidden; no point before the launch is ever computed. A spectator watching the
   thrower from its eyes sees no such item there: `LifeView` hides the views that `ItemFlights.awaiting_launch_of(peer)`
   names, with the watched peer's hand and belt items.
@@ -4688,7 +4690,8 @@ unchanged.
 
 #### 4.7.53 The animated character (#522)
 The art character on the avatars, its clips from a pure mapping, and the knocked-down body as its skeleton's ragdoll.
-**The character is the base alien** (`assets/characters/alien_chameleon/`, art#398, §11.3);
+**The character is the base alien** (`assets/characters/alien_chameleon/`, art#398, §11.3; its package's version 8,
+the four-digit hand of art#434, since #1788);
 `assets/characters/slice_m1/` stays for its files and the tests' fixture.
 - **`CharacterProfile`** (`client/player/character/character_profile.gd`, #1693): what the game needs of a character
   beyond its scene, one per character (`alien()`, `slice_m1()`): its GLB, ragdoll and look files; the bones it hangs
@@ -4786,19 +4789,75 @@ The art character on the avatars, its clips from a pure mapping, and the knocked
   showed of the old slot in one frame; a family's blend position turns toward the plan's `blend` at 720°/s by its
   heading, through the family's middle (a strafe's side change sweeps through ahead; set at once, it spun the hips
   half round in one frame), a family that has faded out taking it at once. Then the carry layer filtered to the
-  profile's carry root and every bone below it, a one-shot; both only with their clips). The jump's clips are slots
+  profile's carry root and every bone below it, the grip layer, the wrist layer, a one-shot; each only with its
+  clips). The grip
+  (#1788): while the hand holds an item in its fist, the bones below the Hand socket's bone (the fingers) take a still
+  pose, the profile's `grip_clip` at `grip_at_s` (the alien: `Jog_Fwd`'s first frame, the runs' fist; the rig's own
+  library `rig/Grip`), over any clip, so an idle, walking, crouching hand closes round the item; it fades in and out
+  in `GRIP_FADE_S` (0.15 s). What the wrist does is the held item's (`ItemView.wrist()`, a
+  `CharacterRig.Wrist`): `BLADE` for the knife, `UPRIGHT` for the mugs, `CLIPS` (the clips' wrist) for the rest and
+  the empty hand. For a blade the wrist layer fades in with the grip: the Hand socket's bone at its rotation in that
+  frame (its rest where the clip keys none) times the profile's `grip_wrist`, in the bone's own frame (the alien:
+  Euler (−10°, 40°, −40°) in Godot's YXZ order about `RightHand`'s own axes, Y along the hand and Z across the
+  knuckles, which bends the hand 28° back and 34° toward the little finger and twists it 36°; the rig's `rig/Wrist`),
+  over any clip; a profile whose `grip_wrist` is the identity builds no wrist layer. A still turn cannot hold a blade
+  through the runs, whose forearm swings from down to up: there it ran up along the forearm. So after the tree a
+  `WristAim` (`client/player/character/wrist_aim.gd`, a `SkeletonModifier3D` on the skeleton, built where the Grip
+  socket is on the Hand socket's bone) turns the hand bone every frame by the shortest arc that brings a line of the
+  fist onto a direction in the rig: for a blade the fist's hollow (the profile's `grip_aim`, the alien's =
+  `ItemView.FIST_HOLLOW`, along which the blade lies) onto `CharacterRig.AIM_AHEAD` (ahead, 17° down, a little out);
+  for an upright item, after twisting the fist `AIM_UPRIGHT_TWIST` (105°) about the hand's own long axis, the Grip
+  socket's up onto the rig's up: the glass, behind the fist along the hollow, then shows beside the hand from the
+  front and before it from the out side. A fixed twist, the same in every frame: a spin toward a heading fixed in
+  the rig turned the fist up to 46° in 0.05 s as the run's arm swung and wrung the wrist 147° in the crouch walk,
+  and with no twist the glass hid behind the fist from the front. It bends the hand at most `AIM_MOST_BEND` (60°) off the forearm (an upright item `AIM_UPRIGHT_MOST_BEND`, 75°,
+  and the elbow up to `AIM_UPRIGHT_MOST_ELBOW`, 60°: the twisted fist tipped the mug 34° at the run's swing with the
+  wrist's 60° alone), or as far as the clip already had it; where that falls short (a blade in the runs' high swing,
+  whose forearm points up, at most 38° up then; a twisted mug at the run's swing), it first turns the forearm about the elbow's hinge by the least turn within `AIM_MOST_ELBOW` (75°) that lets the
+  wrist reach (the best of tries 1/12 of the range apart, refined between its neighbours, so it follows the pose
+  smoothly; none where the wrist alone reaches the target and, for a blade, the heading). The aim never bends the elbow past 150° or straightens it under 15°
+  (a clip's own elbow past 150° stays); an elbow within 15° of straight or folded has no hinge to trust and is left
+  alone, the turn faded in over the next 15°. A blade's fist also spins about the blade until its back (the Grip
+  socket's +X) heads `AIM_KNUCKLES` (out and a little up: straight out, the curled fingers touched the thigh in
+  `Crouch_Fwd`), and the elbow's choice weighs that spin's miss (`WristAim.HEADING_COST`),
+  so no swing shows the fist palm up under the blade: the alien's blade points ahead and 17° or more down, the
+  back of the fist out (its normal's +X 0.78 or more), in every frame of every move clip (measured;
+  `character_rig_art_test` holds ahead, 5° or more down and the back out 0.5 or more; it needs the LFS art, so CI skips it),
+  and its mug stays within 10° of upright (the test holds it). Its weight fades with the grip
+  (`GRIP_FADE_S`); a picture's puppet takes it at once (`aim_now`). `RemotePlayerBody.set_holding` drives the grip,
+  the layer and the aim: `ItemViews` marks each body whose hand shows an item held in the fist every physics frame
+  and opens the others' hands. The fist holds the knife and the mugs
+  (`ItemView.grips()`), on `RemotePlayerBody.grip_point()` (the profile's Grip socket in the fist's hollow, else the
+  hand point) by `ItemView.hand_hold()`; any other one-handed kind stays on the hand point in the hand its clips play
+  (a fist round a bun or a photo went through it; their holds wait for the art's). Both holds were searched on
+  version 8's fist (the grip pose's finger joints) and body over every move clip's cycle, the body's skin skinned on
+  the CPU (the headless renderer bakes no skin); no test holds the clearances, so a new fist or body needs them
+  measured again. The knife in a fist grip: the handle across the palm along the hollow (its middle at `KNIFE_AT`,
+  3.5 cm or more off every finger), the blade out between the thumb and the index finger, the butt at the little
+  finger; aimed, no vertex of the body is inside the blade's box in any move clip, the nearest 6.7 cm off it in
+  `Crouch_Fwd`, 7.2 cm or more elsewhere; the fist itself 4.5 cm or more off the rest of the body. A mug by its grip (`MugLooks.grip_of`) at `MUG_AT`, the fingers through the handle's top, the glass
+  behind the fist along the hollow (`MUG_TURN`, 150° from the forward: only there does it clear the curled fingers),
+  the aim's twist turning it out beside the hand, so it shows from the front and the out side (no body
+  vertex inside the glass, the nearest 0.7 cm off it in `Sprint_Fwd`; the fist 2 cm or more off the body but in
+  `Walk`, where the long curled thumb's tip comes to 0.3 cm of the thigh); the hold 4 cm under the
+  socket keeps the glass's top off the own forearm, which the runs raise (no body vertex inside the glass in any move
+  clip). The package's fist
+  is loose, its little finger straight: seen from the palm side the fingers part. The jump's clips are slots
   where the character has them (#1772; an Idle stands in otherwise): `Jump_Start` once from the profile's
   `jump_takeoff_s` (a client sees the jump only once the body has left the floor; the alien's key 4 of 24 a second),
   `Jump_Air` looping, `Jump_Land` once, each restarting when switched to. All with no root motion (the
   clips are in place; the body's code moves the body, the collision capsule is unchanged) and no physical bones while
   living. Sockets (`BoneAttachment3D`s on the profile's bones: the alien's `RightHand`, `Hips`, `UpperChest`;
   slice_m1's `Wrist.R`, `Hips`, `Chest`) hold the hand, belt and carry points, each a point in its bone's own frame
-  measured on the art from close-up shots: the hand's at the right palm (a one-handed item's bottom in the fist), the
+  measured on the art from close-up shots: the hand's in the right hand's curled fingers (the alien's: version 8's
+  middle finger's curl centre), the alien's Grip on the same bone in the hollow of the grip's fist, between the
+  middle finger's joints and the palm (#1788, measured on the fist: the curl centre sits outside it), the
   belt's on the outside of the left hip at the waist, the carry's the bottom of a two-handed item held between both
   palms in front of the chest. Each socket stands upright in the rig at the pose its item shows in, never the rest pose
   (the art's arms-out bind pose, which the clips lower): the hand and belt at the idle clip's first frame, the carry
   with `Carry_Upper`'s first frame on the carry layer's bones (the art's carry leans the chest forward, so a socket
-  fitted at idle would tip the package). A `shot` close-up: `client/dev/sockets_preview.tscn` (needs the LFS art). A
+  fitted at idle would tip the package). A `shot` close-up: `client/dev/sockets_preview.tscn` (needs the LFS art); the hand item on a chosen clip,
+  the camera following the hand: `client/dev/hand_item_preview.tscn` (`base`, `kind`, `close`, `close_from`; #1788). A
   tint multiplies each surface's own (a look's skin through the look) albedo: the body colour (§4.7.50) stays on the
   character. A character that names its skin (a material ending in `_static_skin` or `_body_skin`, the art's names)
   takes the player's colour on the skin alone, its clothes keeping the art's colours (#1737), a dead body's as a living
@@ -4827,7 +4886,8 @@ The art character on the avatars, its clips from a pure mapping, and the knocked
 - The living avatars: `RemotePlayerBody.set_character` puts the rig in the capsule's place; the collision capsule, the
   head (its pitch, the spectate camera's eye), the mouth and the sight point stay the capsule's; the capsule mesh and
   the visor hide, the rig hides by the capsule's rule (knocked down, or watched from its eyes) and takes the body
-  colour; `hand_point()`, `belt_point()` and `carry_point()` return its sockets, so the item views follow the bones
+  colour; `hand_point()`, `grip_point()` (the Grip socket, else the hand point), `belt_point()` and `carry_point()`
+  return its sockets, so the item views follow the bones
   (the tree runs in the physics callback; the skeleton applies its pose in its deferred update, so a socket, and an
   item on it, may show the previous step's bone pose: a one-step lag, accepted). `AvatarViews` (its `character` and
   `mode` set by `Game`) plays each frame `AvatarClips.plan` of the drawn move since its last frame (a move faster than
@@ -4866,8 +4926,10 @@ The art character on the avatars, its clips from a pure mapping, and the knocked
   and `character_rig_test.gd` on an in-memory character (`character_fixture.gd`; the carry filter; the sockets on their
   bones, upright at their fitting poses; the measured points' signs in the art's bone frames),
   `character_rig_art_test.gd` on the art (where each socket lands: the hand at the right middle knuckle, the belt
-  beyond the left hip joint, the carry in front of the chest between the palms; without the LFS art, as in CI, it
-  checks only that the GLB is a pointer), `tests/unit/client/player/locomotion_test.gd` (blend positions, the family
+  beyond the left hip joint, the carry in front of the chest between the palms; the held knife's blade and mug's tilt
+  in every move clip; without the LFS art, as in CI, it checks only that the GLB is a pointer),
+  `character_rig_wrist_test.gd` (the wrist layer and the aim on the fixture), `tests/unit/client/player/character/wrist_aim_test.gd`
+  (the arc, the bend cap, the heading, the weight), `tests/unit/client/player/locomotion_test.gd` (blend positions, the family
   switch and its dead zone, the caps, the contacts) and `head_look_test.gd` (`body_follow`, the clamps), the rig's
   families in `character_rig_test.gd` (blends, diagonals by data, the back family's single clip, the head look),
   `tests/integration/client/world/avatar_views_character_test.gd` (the rig in the capsule's place, hidden, tinted, its
@@ -5503,11 +5565,11 @@ with a transparent background, no SSAO, SSIL, SDFGI, fog or glow, and no shadow 
   one-handed grip, so with a mug the state clips stay the empty hand's and the right fist's morph (`fist`) is held at
   `GRIP` (0.45, part-open) after every clip apply (the mixer's `mixer_applied`); the left fist stays the clip's.
   `FpHands.attach` adds the mug kinds to `hidden_kinds` when the package has the `RightHand` bone; without it the hand
-  item draws the mug. Others see it at the holder's hand point by its grip (the placeholder's `MugLooks.IN_HAND`, half
-  its height, lower), so the hand closes round its middle. The art's mug and grip pose, when present, replace the
+  item draws the mug. Others see it at the holder's grip point by its grip (the placeholder's `MugLooks.IN_HAND`, half
+  its height, lower), held as `ItemView.hand_hold()` says, the hand closed by the rig's grip (§4.7.53). The art's mug and grip pose, when present, replace the
   placeholder, `MUG_AT` and `GRIP` (#1697, art#392's contract): `MugLooks` builds `assets/environment/mug/mug.glb` when
   present (its `Beer` hidden for `mug_empty`, size `ART_SIZE`); a look's grip (`MugLooks.grip_of`) is its `Grip` (+Y up
-  the handle, -Z to the mug's axis), else the placeholder's middle, and the others' hand point holds the mug by it; the
+  the handle, -Z to the mug's axis), else the placeholder's middle, and the others' hand holds the mug by it; the
   hands seat it by its grip on the package's `MugSocket` and play `Mug_Idle` and `Mug_Run` with no fist held (through a
   hit `Mug_Idle`'s fist stands: `Punch` keys a closed one), each part independent (socket without clips keeps `GRIP`;
   clips without socket use the code's `MugGrip`). Gap: the mirror draws no held mug (§4.7.68).

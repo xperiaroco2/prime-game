@@ -14,10 +14,10 @@ func _ready() -> void:
 	_add_floor()
 	_add_light()
 	var standing := _add_player(rules, Vector3(-1.4, 0.0, 0.0), 0)
-	standing.hand_point().add_child(ItemView.make(1, &"knife", Color.WHITE))
+	_hold(standing, ItemView.make(1, &"knife", Color.WHITE))
 	var crouched := _add_player(rules, Vector3(0.0, 0.0, 0.0), 1)
 	crouched.set_crouched(true, INF)
-	crouched.hand_point().add_child(ItemView.make(2, &"knife", Color.WHITE))
+	_hold(crouched, ItemView.make(2, &"knife", Color.WHITE))
 	var carrying := _add_player(rules, Vector3(1.4, 0.0, 0.0), 2)
 	carrying.set_crouched(true, INF)
 	carrying.carry_point().add_child(ItemView.make(3, &"package", Color(0.8, 0.6, 0.3)))
@@ -27,6 +27,14 @@ func _ready() -> void:
 		Basis.from_euler(Vector3(deg_to_rad(-8.0), 0.0, 0.0)), Vector3(0.0, 1.5, 4.2)
 	)
 	camera.make_current()
+
+
+## The knife `view` in `body`'s hand as ItemViews holds it (#1788): on the grip point by its hold,
+## the hand closed round it and its wrist aimed.
+func _hold(body: RemotePlayerBody, view: ItemView) -> void:
+	body.grip_point().add_child(view)
+	view.transform = view.hand_hold()
+	body.set_holding(true, true, view.wrist())
 
 
 ## A remote body of `colour` at `at`, facing the camera.

@@ -30,6 +30,32 @@ const CRYSTAL_CHARGE: Dictionary[StringName, float] = {
 ## The crystal model's bounds (energy_crystal.glb: 0.136 m wide, 0.349 m from its origin up).
 const CRYSTAL_SIZE := Vector3(0.14, 0.35, 0.14)
 const KNIFE_COLOUR := Color(0.7, 0.72, 0.75)
+## The knife's back in a closed hand (#1788, hand_hold), metres: the handle, its middle at KNIFE_AT
+## in the fist, the rest (the blade) out of the fist.
+const KNIFE_HANDLE_M := 0.1
+## The held knife (#1788), in the grip socket's frame: a fist grip, the handle across the palm
+## along the fist's hollow (FIST_HOLLOW, from the little finger to the index; KNIFE_TURN within a
+## degree of it), its middle at KNIFE_AT, 3.5 cm or more off every finger, the blade out between
+## the thumb and the index finger, the butt at the little finger. The art's wrist turns the hollow
+## up and toward the body, so the hand holding it aims its wrist (wrist(): Wrist.BLADE,
+## CharacterRig's WristAim, which may straighten the elbow too): the blade then points ahead, a
+## little down and out, in every move clip (ARCHITECTURE §4.7.53). Measured once, on version 8's
+## fist and body over every move clip's cycle (no test holds it): no vertex of the body mesh
+## inside the blade.
+## A look, "not a decision".
+const FIST_HOLLOW := Vector3(-0.34, 0.41, -0.85)
+const KNIFE_TURN := Basis(Vector3.UP, PI / 8.0) * Basis(Vector3.RIGHT, PI * 2.0 / 15.0)
+const KNIFE_AT := Vector3(-0.02, 0.015, 0.02)
+## A held mug (#1788, hand_hold), in the grip socket's frame: its grip (the handle's middle) at
+## MUG_AT, the handle upright with the fingers through its top, and the glass behind the fist
+## along the fist's hollow, turned MUG_TURN (150 degrees from the socket's forward toward its +X),
+## low enough that its top clears the own forearm the runs raise: as a hand carries a mug by its
+## handle. The hand holds it upright, the fist twisted about the hand first (wrist():
+## Wrist.UPRIGHT), so the glass sits out beside the fist, seen from the front and the out side.
+## Ahead of the fist or out of its side the curled fingers went through the glass. A look, "not a
+## decision".
+const MUG_TURN := Basis(Vector3.UP, -PI * 5.0 / 6.0)
+const MUG_AT := Vector3(-0.01, -0.04, 0.03)
 const UNKNOWN_COLOUR := Color(0.85, 0.3, 0.85)
 ## How far above the box an unknown kind's label floats, in metres.
 const LABEL_ABOVE := 0.15
@@ -103,6 +129,41 @@ func is_look_shown() -> bool:
 ## The look's materials and labels, for the tests (no `no_depth_test` anywhere).
 func look() -> Node3D:
 	return _look
+
+
+## Whether a hand holds this kind in its closed fist (#1788): the knife and the mugs, drawn on the
+## body's grip_point() with the hand closed round them (RemotePlayerBody.set_holding). Any other
+## kind sits on the hand point in the hand the clips play: a fist round a bun or a photo went
+## through it.
+func grips() -> bool:
+	return kind == &"knife" or MugLooks.has(kind)
+
+
+## What the wrist of the hand holding this kind in its fist does (#1788, CharacterRig.set_grip):
+## the knife's blade held ahead, a mug held upright; any other kind's the clips'.
+func wrist() -> CharacterRig.Wrist:
+	if kind == &"knife":
+		return CharacterRig.Wrist.BLADE
+	if MugLooks.has(kind):
+		return CharacterRig.Wrist.UPRIGHT
+	return CharacterRig.Wrist.CLIPS
+
+
+## Where this view sits on the socket it is held at, in the socket's frame (#1788; a socket stands
+## upright in the rig at the idle, its -Z the character's forward): in the fist (grips(), the Grip
+## socket in its hollow) a mug by its grip (MugLooks.grip_of: the handle in the fist, MUG_AT,
+## MUG_TURN), the knife's handle in the fist and its blade out of it (KNIFE_AT, KNIFE_TURN); any
+## other kind on the hand point.
+func hand_hold() -> Transform3D:
+	if MugLooks.has(kind):
+		return Transform3D(MUG_TURN, MUG_AT) * MugLooks.grip_of(_look).affine_inverse()
+	if kind == &"knife":
+		# The look's origin is its bottom's middle: the handle's middle half the height up and
+		# half the length less half the handle back.
+		var size := size_of(kind)
+		var handle := Vector3(0.0, size.y * 0.5, size.z * 0.5 - KNIFE_HANDLE_M * 0.5)
+		return Transform3D(KNIFE_TURN, KNIFE_AT - KNIFE_TURN * handle)
+	return Transform3D.IDENTITY
 
 
 func _build(colour: Color, label_text: String) -> void:

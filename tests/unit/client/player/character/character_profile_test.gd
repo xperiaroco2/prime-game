@@ -14,7 +14,13 @@ func test_the_alien_s_bones_and_speeds_are_drawn_at_its_scale() -> void:
 	assert_float(alien.mps_of(&"Jog_Bwd_Left", 4.5)).is_equal_approx(2.0 * 0.94, 1e-5)
 	assert_float(alien.mps_of(&"Idle", 0.0)).is_equal(0.0)
 	var hand: Vector3 = alien.sockets[&"Hand"][1]
-	assert_vector(hand).is_equal_approx(Vector3(-0.0262, 0.1645, 0.0123) * 0.94, Vector3.ONE * 1e-6)
+	assert_vector(hand).is_equal_approx(Vector3(-0.0213, 0.1443, 0.0022) * 0.94, Vector3.ONE * 1e-6)
+	# #1788: the fist's hollow, on the same bone.
+	var grip: Array = alien.sockets[&"Grip"]
+	assert_that(grip[0]).is_equal(&"RightHand")
+	assert_vector(grip[1] as Vector3).is_equal_approx(
+		Vector3(-0.05, 0.08, 0.002) * 0.94, Vector3.ONE * 1e-6
+	)
 
 
 func test_slice_m1_moves_as_avatar_clips_assumes() -> void:

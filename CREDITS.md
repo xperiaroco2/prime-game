@@ -422,9 +422,10 @@ asset is made from them.
   the rig, the ragdoll data, the fitted clips), on Universal Base Characters by Quaternius (CC0 1.0) and Universal
   Animation Library by Quaternius (CC0 1.0); the back runs from The 100STYLE Dataset by Ian Mason (CC BY 4.0,
   https://doi.org/10.5281/zenodo.8127870)
-- **Source:** xperiaroco2/prime-game-art `main` at `009f2b95` (PR xperiaroco2/prime-game-art#398, art #393),
+- **Source:** xperiaroco2/prime-game-art `main` at `29f9c89bf` (the package's version 8, the four-digit hand: PR
+  xperiaroco2/prime-game-art#434, art #431; version 1 was PR xperiaroco2/prime-game-art#398 at `009f2b95`, art #393),
   `assets/character/alien_chameleon/export/`: `alien_chameleon.glb` (SHA-256
-  `e8a5c3bdf766dd2ddc0d33f4042025b7a8ba59b3a50286fe9818bf05d26ef55d`), `alien_chameleon.ragdoll.json` and `look/`
+  `1c561a77f410891a34b722d52b77078597267d3c84926e8e38a47899c3bb4ff9`), `alien_chameleon.ragdoll.json` and `look/`
   (the look's scripts, shaders, JSON and mask, `alien_chameleon_mask.png` SHA-256
   `b2f26c256effa0ef0aaa60fdd1da2d458322d3e70d38b3901788754e258bf8f5`), each matching the package's `package.json`;
   the manifest `assets/character/alien_chameleon/manifest.toml`, approved by xperiaroco2 on 2026-11-23 in

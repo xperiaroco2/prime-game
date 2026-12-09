@@ -104,6 +104,36 @@ func test_the_held_item_goes_into_the_picture_with_its_puppet() -> void:
 	var views := puppet.find_children("*", "ItemView", true, false)
 	assert_int(views.size()).is_equal(1)
 	assert_int(PhotoLayers.layers_of(views[0])).is_equal(PhotoLayers.PHOTO)
+	# A film is not held in the fist (#1788): on the hand point, the puppet's hand open.
+	var view := views[0] as ItemView
+	assert_object(view.get_parent()).is_same(puppet.hand_point())
+	assert_bool(view.transform.is_equal_approx(Transform3D.IDENTITY)).is_true()
+	assert_bool(puppet.is_holding()).is_false()
+
+
+## A knife and a mug are held in the fist (#1788): on the puppet's grip point by their hold, its
+## hand closed at once, as the live view draws them; the knife's wrist aiming its blade, the
+## mug's holding it upright.
+func test_a_knife_goes_into_the_puppet_s_closed_fist() -> void:
+	await _assert_in_the_fist(&"knife", CharacterRig.Wrist.BLADE)
+
+
+func test_a_mug_goes_into_the_puppet_s_closed_fist() -> void:
+	await _assert_in_the_fist(&"mug", CharacterRig.Wrist.UPRIGHT)
+
+
+func _assert_in_the_fist(kind: StringName, wrist: CharacterRig.Wrist) -> void:
+	C.hold(_model, 43, kind, C.OTHER)
+	_shoot(0, [C.row(C.OTHER, FixturePhotoModes.SPOT_AT, Vector3.FORWARD, false, 43)])
+	await _frames(1)
+	var puppet := _pictures.puppets()[0]
+	var views := puppet.find_children("*", "ItemView", true, false)
+	assert_int(views.size()).is_equal(1)
+	var view := views[0] as ItemView
+	assert_object(view.get_parent()).is_same(puppet.grip_point())
+	assert_bool(view.transform.is_equal_approx(view.hand_hold())).is_true()
+	assert_bool(puppet.is_holding()).is_true()
+	assert_int(puppet.wrist()).is_equal(wrist)
 
 
 ## A belt item in the higher place alone (the row's belt places are not compacted) is drawn at the
@@ -118,6 +148,8 @@ func test_the_belt_is_drawn_as_the_live_view_draws_it() -> void:
 	var views := _pictures.puppets()[0].find_children("*", "ItemView", true, false)
 	assert_int(views.size()).is_equal(1)
 	assert_vector((views[0] as Node3D).position).is_equal(Vector3.ZERO)
+	# A belt item leaves the hand open (#1788).
+	assert_bool(_pictures.puppets()[0].is_holding()).is_false()
 
 
 func test_two_belt_items_take_both_belt_sockets() -> void:

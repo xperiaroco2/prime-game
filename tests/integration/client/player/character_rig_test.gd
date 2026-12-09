@@ -6,6 +6,9 @@ extends GdUnitTestSuite
 
 const Fixture := preload("res://tests/integration/client/player/character_fixture.gd")
 const STEP := 1.0 / 60.0
+const BODY := preload("res://client/player/remote_player_body.tscn")
+## The fixture profile's wrist turn about X (#1788), in radians.
+const WRIST_TURN := 0.4
 
 var _set: CharacterSet
 
@@ -80,6 +83,93 @@ func test_the_carry_filter_is_torso_and_every_bone_below() -> void:
 		assert_bool(bones.has(bone)).override_failure_message(bone).is_true()
 	for bone: String in ["Root", "Body", "Hips", "Abdomen", "UpperLeg.L", "Foot.L"]:
 		assert_bool(bones.has(bone)).override_failure_message(bone).is_false()
+
+
+## #1788: holding an item, the hand's fingers (the bones below the Hand socket's bone, not the bone
+## itself) take the grip clip's pose over whatever clip plays, the rest of the body playing it; let
+## go, they play the clip again.
+func test_the_grip_closes_the_fingers_over_any_clip_and_opens_them_again() -> void:
+	var rig := _grip_rig()
+	assert_bool(rig.has_grip()).is_true()
+	assert_array(Array(rig.grip_bones())).contains_exactly(["Finger.R"])
+	assert_float(_angle(rig, &"Finger.R")).is_equal_approx(0.0, 0.01)
+	rig.set_grip(true)
+	for clip: StringName in [AvatarClips.IDLE, AvatarClips.CROUCH_IDLE, AvatarClips.SPRINT_FWD]:
+		rig.apply(_plan(clip))
+		_run(rig, 0.5)
+		assert_float(rig.grip_weight()).is_equal(1.0)
+		assert_float(_angle(rig, &"Finger.R")).override_failure_message(clip).is_equal_approx(
+			Fixture.GRIP_FINGER, 0.01
+		)
+		assert_float(_angle(rig, &"UpperLeg.L")).is_equal_approx(Fixture.base_angle(clip), 0.01)
+		assert_float(_angle(rig, &"UpperArm.R")).is_equal_approx(0.0, 0.01)
+	rig.set_grip(false)
+	_run(rig, CharacterRig.GRIP_FADE_S * 0.5)
+	assert_float(rig.grip_weight()).is_between(0.2, 0.8)
+	_run(rig, CharacterRig.GRIP_FADE_S)
+	assert_float(rig.grip_weight()).is_equal(0.0)
+	assert_float(_angle(rig, &"Finger.R")).is_equal_approx(0.0, 0.01)
+
+
+## A picture's puppet (#1788) is posed before its items: the grip at once takes the weight and the
+## pose now, with no step.
+func test_the_grip_at_once_poses_the_fingers_with_no_step() -> void:
+	var rig := _grip_rig()
+	rig.set_grip(true, true)
+	assert_float(rig.grip_weight()).is_equal(1.0)
+	assert_float(_angle(rig, &"Finger.R")).is_equal_approx(Fixture.GRIP_FINGER, 0.01)
+
+
+## A profile with no grip clip (slice_m1's) builds no grip layer and adds no clip: set_grip
+## changes nothing. The grip's clip is in the rig's own library, never in the art's shared one.
+func test_no_grip_layer_without_the_profile_s_grip_clip() -> void:
+	var rig := _rig()
+	assert_bool(rig.has_grip()).is_false()
+	assert_bool(rig.player.has_animation(CharacterRig.GRIP)).is_false()
+	rig.set_grip(true)
+	_run(rig, 0.3)
+	assert_float(rig.grip_weight()).is_equal(0.0)
+	assert_float(_angle(rig, &"Finger.R")).is_equal_approx(0.0, 0.01)
+	var gripping := _grip_rig()
+	assert_bool(gripping.player.has_animation(CharacterRig.GRIP)).is_true()
+	# The art's own library (every rig of the scene shares it) never gets the grip.
+	var art := gripping.player.get_animation_library(&"")
+	assert_bool(art.has_animation(CharacterRig.GRIP_NAME)).is_false()
+
+
+## #1788: a body marked holding before it has its character (ItemViews marks it every frame) closes
+## the new rig's hand at once, its wrist turned for a knife, and opens it when no longer marked.
+## Its grip point is the profile's Grip socket, apart from the hand point, where the profile has
+## one.
+func test_a_body_holding_before_its_character_closes_the_new_hand() -> void:
+	var body := BODY.instantiate() as RemotePlayerBody
+	body.rules = FixtureModes.player_rules()
+	add_child(body)
+	auto_free(body)
+	body.set_holding(true, false, CharacterRig.Wrist.BLADE)
+	var profile := CharacterProfile.slice_m1()
+	profile.grip_clip = AvatarClips.JOG_FWD
+	profile.grip_wrist = Quaternion(Vector3.RIGHT, WRIST_TURN)
+	profile.sockets[&"Grip"] = [&"Wrist.R", Vector3(0.0, 0.05, 0.0), false]
+	body.set_character(CharacterSet.from_scene(Fixture.scene(), Fixture.ragdoll(), profile))
+	assert_bool(body.is_holding()).is_true()
+	assert_int(body.wrist()).is_equal(CharacterRig.Wrist.BLADE)
+	var rig := body.character()
+	assert_float(rig.grip_weight()).is_equal(1.0)
+	assert_float(rig.wrist_weight()).is_equal(1.0)
+	assert_object(body.grip_point()).is_same(rig.socket(&"Grip"))
+	assert_object(body.grip_point()).is_not_same(body.hand_point())
+	# A mug in the hand: the fist stays, the wrist layer off (its aim holds the glass upright).
+	body.set_holding(true, false, CharacterRig.Wrist.UPRIGHT)
+	assert_int(body.wrist()).is_equal(CharacterRig.Wrist.UPRIGHT)
+	_run(rig, CharacterRig.GRIP_FADE_S + 2.0 * STEP)
+	assert_float(rig.grip_weight()).is_equal(1.0)
+	assert_float(rig.wrist_weight()).is_equal(0.0)
+	body.set_holding(false, false, CharacterRig.Wrist.BLADE)
+	assert_bool(body.is_holding()).is_false()
+	assert_int(body.wrist()).is_equal(CharacterRig.Wrist.CLIPS)
+	_run(rig, CharacterRig.GRIP_FADE_S + 2.0 * STEP)
+	assert_float(rig.grip_weight()).is_equal(0.0)
 
 
 func test_a_one_shot_plays_over_the_base_and_returns() -> void:
@@ -294,6 +384,20 @@ func _assert_basis(basis: Basis, expected: Basis, message: String) -> void:
 func _rig_of(clips: Array[StringName], with_look := false) -> CharacterRig:
 	var character := CharacterSet.from_scene(Fixture.scene(clips), Fixture.ragdoll())
 	var rig := CharacterRig.make(character, with_look)
+	add_child(rig)
+	auto_free(rig)
+	rig.tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	rig.set_physics_process(false)
+	_run(rig, STEP)
+	return rig
+
+
+## A rig of the fixture whose profile (slice_m1's names) takes its grip from Jog_Fwd (#1788).
+func _grip_rig() -> CharacterRig:
+	var profile := CharacterProfile.slice_m1()
+	profile.grip_clip = AvatarClips.JOG_FWD
+	var character := CharacterSet.from_scene(Fixture.scene(), Fixture.ragdoll(), profile)
+	var rig := CharacterRig.make(character)
 	add_child(rig)
 	auto_free(rig)
 	rig.tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL

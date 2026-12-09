@@ -93,13 +93,44 @@ func test_another_players_items_hang_at_its_attach_points() -> void:
 	await _drawn()
 	var body := _avatars.body_of(OTHER)
 	assert_object(body).is_not_null()
-	_assert_at(_items.view_of(1), body.hand_point())
+	_assert_held(_items.view_of(1), body.grip_point())
+	# #1788: the hand closes round a one-handed item, its wrist aiming the knife's blade.
+	assert_bool(body.is_holding()).is_true()
+	assert_int(body.wrist()).is_equal(CharacterRig.Wrist.BLADE)
 	# The package in front with both hands; the knife it moved to the belt.
 	_model.fold(&"ItemPickedUp", {"peer": OTHER, "item": 2, "belted": 1, "place": 1})
 	await _drawn()
 	_assert_at(_items.view_of(2), body.carry_point())
 	_assert_at(_items.view_of(1), body.belt_point())
 	assert_bool(_items.view_of(1).is_look_shown()).is_true()
+	# No one-handed item in the hand any more: it opens.
+	assert_bool(body.is_holding()).is_false()
+
+
+## #1788: a one-handed kind not held in the fist (ItemView.grips) sits on the hand point and leaves
+## the hand as its clips play.
+func test_a_kind_not_held_in_the_fist_sits_on_the_hand_point_with_the_hand_open() -> void:
+	_other_at(Vector3(4, 0, 0))
+	_spawn(1, &"wrench", Vector3.ZERO)
+	_model.fold(&"ItemPickedUp", {"peer": OTHER, "item": 1})
+	await _drawn()
+	var body := _avatars.body_of(OTHER)
+	var view := _items.view_of(1)
+	assert_bool(view.grips()).is_false()
+	_assert_at(view, body.hand_point())
+	assert_bool(body.is_holding()).is_false()
+
+
+## #1788: clearing the views (a new level, the end of a match) opens every hand they closed.
+func test_clearing_the_views_opens_the_hands_they_closed() -> void:
+	_other_at(Vector3(4, 0, 0))
+	_spawn(1, &"knife", Vector3.ZERO)
+	_model.fold(&"ItemPickedUp", {"peer": OTHER, "item": 1})
+	await _drawn()
+	var body := _avatars.body_of(OTHER)
+	assert_bool(body.is_holding()).is_true()
+	_items.clear()
+	assert_bool(body.is_holding()).is_false()
 
 
 func test_a_crystal_in_a_charger_is_the_charger_s_to_draw_until_it_is_taken() -> void:
@@ -247,15 +278,19 @@ func test_a_mug_hangs_round_the_middle_of_another_players_hand() -> void:
 	_spawn(1, &"mug", Vector3.ZERO)
 	_model.fold(&"ItemPickedUp", {"peer": OTHER, "item": 1})
 	await _drawn()
-	var point := _avatars.body_of(OTHER).hand_point()
+	var point := _avatars.body_of(OTHER).grip_point()
 	var view := _items.view_of(1)
-	# Its grip on the hand point: the art's Grip (#1697), else the placeholder's middle.
-	var grip := MugLooks.grip_of(view.look()).affine_inverse()
-	var at := point.global_transform * grip
-	assert_vector(view.global_position).is_equal_approx(at.origin, Vector3.ONE * 1e-4)
-	assert_vector(view.global_basis.y).is_equal_approx(at.basis.y, Vector3.ONE * 1e-4)
-	assert_bool(view.is_look_shown()).is_true()
+	# Its grip by the hand point: the art's Grip (#1697), else the placeholder's middle; upright,
+	# at MUG_AT from the point in the fist's hollow, the glass behind and out (#1788, hand_hold).
+	_assert_held(view, point)
+	var grip := view.global_transform * MugLooks.grip_of(view.look())
+	var at := point.global_transform * ItemView.MUG_AT
+	assert_vector(grip.origin).is_equal_approx(at, Vector3.ONE * 1e-4)
+	assert_vector(grip.basis.y).is_equal_approx(point.global_basis.y, Vector3.ONE * 1e-4)
 	assert_int(view.find_children("*", "Label3D", true, false).size()).is_zero()
+	# The fist closed round it, the wrist holding the glass upright (#1788).
+	assert_bool(_avatars.body_of(OTHER).is_holding()).is_true()
+	assert_int(_avatars.body_of(OTHER).wrist()).is_equal(CharacterRig.Wrist.UPRIGHT)
 
 
 func test_an_unknown_kind_gets_a_labelled_box_hidden_by_walls() -> void:
@@ -362,6 +397,15 @@ func _draws_through_walls(node: Node) -> bool:
 
 func _assert_at(view: ItemView, point: Node3D) -> void:
 	assert_bool(view.global_position.is_equal_approx(point.global_position)).is_true()
+	assert_bool(view.is_look_shown()).is_true()
+
+
+## In the hand: on the hand point by the view's own hold (#1788, ItemView.hand_hold).
+func _assert_held(view: ItemView, point: Node3D) -> void:
+	var at := point.global_transform * view.hand_hold()
+	assert_vector(view.global_position).is_equal_approx(at.origin, Vector3.ONE * 1e-4)
+	for axis: int in 3:
+		assert_vector(view.global_basis[axis]).is_equal_approx(at.basis[axis], Vector3.ONE * 1e-4)
 	assert_bool(view.is_look_shown()).is_true()
 
 
