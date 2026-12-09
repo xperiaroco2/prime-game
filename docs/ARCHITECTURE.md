@@ -5935,8 +5935,9 @@ bound to this machine answers nobody, a Game not in the ship opens no socket). P
   so no snapshot outside it holds one, and a dead viewer in the hall gets the avatars of the others in the hall and
   nobody else's (`Snapshots.avatars_for`, #1489). Bodies and items reach everyone, and so does the lobby pinball's ball
   (§7.1.22: public like the game it belongs to; the same for the pinball in the dead's hall, whose `PinballState` names a
-  seated dead player, and the hall's tap and items: the client hides the hall from the living, and every death is already
-  public). Nobody gets their own avatar while it lives: it moves client-side, and `Correction` settles disagreement.
+  seated dead player and whose `PinballMoment`s (#1760) go to everyone like the lobby's, and the hall's tap and items:
+  the client hides the hall from the living, and every death is already public). Nobody gets their own avatar while it
+  lives: it moves client-side, and `Correction` settles disagreement.
   Private numbers are never avatar fields; they travel in `SelfStatus`, which also carries the public pose state the own
   client needs and its skipped avatar would have shown, `posed` (§7.1.19) and `wheel_pose` (§7.1.23). One exception
   (§7.1.18): the own avatar while knocked down or limp (§7.1.21), on every map (the greybox included, where the body stays
@@ -7239,8 +7240,9 @@ lobby's best score and whose it is; it cannot be nudged. `core/pinball/` (`Pinba
     (`Machine.balls`) than `Machine.wanted` (one; the multiball's two) and balls are left.
   - `TargetHit(game: int, target: String, ball: int)`: a `PinballTarget`'s id was hit by ball `ball`; its
     `points` add to the score and the goals run, only while that ball is on the game's table (a ball launched past
-    `wanted` in flight scores nothing; a hit naming no ball, `StubTable`'s, counts for the game). An id the game's data does not hold is a table bug: a match error in
-    `diagnostics` (`ctx.error`), no event.
+    `wanted` in flight scores nothing; a hit naming no ball, `StubTable`'s, counts for the game; a ball below -1
+    scores nothing, #1760). An id the game's data does not hold is a table bug: a match error in `diagnostics`
+    (`ctx.error`), no event.
   - `BallLost(game: int, ball: int)`: ball `ball` left the table; the last one off ends the ball (or is saved), and
     the last ball ends the game.
   - `BallMoved(game: int, ball: int, position: Vector3)`: a ball's place, in the table's own frame (metres, the

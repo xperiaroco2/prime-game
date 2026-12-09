@@ -287,7 +287,8 @@ static func report(ctx: MatchContext, command: MatchCommand) -> void:
 				return
 			# A hit of a ball core/ never took (a launch past `wanted` in flight) or no longer holds
 			# scores nothing; a hit naming no ball counts for the game (StubTable's).
-			if not played.in_play or (ball >= 0 and not played.balls.has(ball)):
+			# A ball below -1 names nothing: it never reaches the moment everyone gets.
+			if not played.in_play or ball < -1 or (ball >= 0 and not played.balls.has(ball)):
 				return
 			_hit(ctx, played, target, ball)
 		Intents.BALL_LOST:

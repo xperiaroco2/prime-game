@@ -151,8 +151,10 @@ func test_a_hit_that_scores_nothing_is_no_moment() -> void:
 	var played := _played(game)
 	StubTable.hit(game, played.serial, &"bumper", 7)
 	StubTable.hit(game, played.serial + 1, &"bumper", 1)
+	StubTable.hit(game, played.serial, &"bumper", -5)
 	FixtureModes.run_ticks(game, 1)
 	assert_array(_moments(game, P2)).is_empty()
+	assert_int(played.score).is_equal(0)
 
 
 func test_a_moment_outlives_its_games_end_to_its_tick() -> void:
