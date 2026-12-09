@@ -56,3 +56,30 @@ func test_the_goals_state_is_folded_and_cleared() -> void:
 	assert_bool(pinball.saving).is_false()
 	assert_bool(pinball.multiball).is_false()
 	assert_int(pinball.bonus).is_equal(0)
+
+
+## #1760: each PinballMoment is kept as decoded with a running count; a view reads those past its
+## last count; past MOST_MOMENTS only the newest are kept; clear_match drops them, keeps the count.
+func test_the_moments_are_kept_with_a_running_count() -> void:
+	var model := ClientModel.new(FixturePinball.mode())
+	var hit := PinballMomentEvent.new()
+	hit.game = 1
+	hit.target = &"bumper"
+	hit.ball = 2
+	hit.points = 100
+	model.fold(&"PinballMoment", hit.to_dict())
+	assert_int(model.pinball.moment_count).is_equal(1)
+	assert_array(model.pinball.moments_since(0)).is_equal([hit.to_dict()])
+	assert_array(model.pinball.moments_since(1)).is_empty()
+	for i in ClientPinball.MOST_MOMENTS + 3:
+		hit.points = i
+		model.fold(&"PinballMoment", hit.to_dict())
+	var seen := model.pinball.moments_since(1)
+	assert_int(seen.size()).is_equal(ClientPinball.MOST_MOMENTS)
+	assert_int(seen.back()["points"]).is_equal(ClientPinball.MOST_MOMENTS + 2)
+	assert_int(model.pinball.moments_since(model.pinball.moment_count - 2).size()).is_equal(2)
+	# A moment changes nothing of the state.
+	assert_int(model.pinball.score).is_equal(0)
+	model.clear_match()
+	assert_array(model.pinball.moments_since(0)).is_empty()
+	assert_int(model.pinball.moment_count).is_equal(ClientPinball.MOST_MOMENTS + 4)

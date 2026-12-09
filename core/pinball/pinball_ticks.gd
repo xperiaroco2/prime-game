@@ -8,13 +8,15 @@ extends TickSystem
 ## the current state (a joiner; everyone after ResetMatch made a new game state, so every peer sees
 ## the best score that survived it) gets one PinballState, to everyone (the state is public and
 ## whole, so the others' copies change nothing). A ball save past its last tick ends with one
-## PinballState (its light goes out, #1753). A phase that holds the machine or accepts Flippers
-## lists it (problems()).
+## PinballState (its light goes out, #1753). First, the tick's queued moments go out (#1760:
+## Pinball.flush_moments, one PinballMoment per target and ball, oldest first). A phase that holds
+## the machine or accepts Flippers lists it (problems()).
 ##
-## Emits: PinballState (everyone). No demands.
+## Emits: PinballMoment, PinballState (everyone). No demands.
 
 
 func run(ctx: MatchContext) -> void:
+	Pinball.flush_moments(ctx)
 	var played := Pinball.game(ctx.state)
 	if played.player >= 0 and not holds(ctx, played):
 		Pinball.end(ctx)
@@ -35,7 +37,7 @@ func holds(ctx: MatchContext, played: Pinball.Machine) -> bool:
 
 
 func emits() -> Array[Script]:
-	return [PinballStateEvent]
+	return [PinballMomentEvent, PinballStateEvent]
 
 
 ## The problems of `mode`'s pinball (UsePinball.check): a phase that places a station whose rules

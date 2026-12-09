@@ -161,6 +161,18 @@ static func events() -> Dictionary[String, Array]:
 	found["EngineBlastEvent"] = [EngineBlastEvent.new(1), EngineBlastEvent.new(3)]
 	found["ShipZappedEvent"] = [ShipZappedEvent.new(1)]
 	found["HitLandedEvent"] = [HitLandedEvent.new(1)]
+	# #1760: a hit naming no ball, a save with no target, and the widest values the wire takes.
+	found["PinballMomentEvent"] = [
+		_moment(1, &"pop", -1, 100, []),
+		_moment(2, &"", 3, 0, [&"saved"]),
+		_moment(
+			0xFFFFFFFF,
+			StringName("t".repeat(32)),
+			0xFFFF,
+			999999999,
+			[&"skill", &"combo", &"jackpot", &"multiball", &"saved"]
+		),
+	]
 	found["GillFlippedEvent"] = [
 		GillFlippedEvent.new(1, 0, true), GillFlippedEvent.new(0xFFFE, 4, false)
 	]
@@ -667,6 +679,20 @@ static func _avatar(
 ## The pinball's balls as the wire decodes a list of records (#1753): an Array[Dictionary].
 static func _balls(entries: Array[Dictionary]) -> Array[Dictionary]:
 	return entries
+
+
+## A PinballMoment: its game, target (&"": none), ball (-1: none), points and the flags set.
+static func _moment(
+	game: int, target: StringName, ball: int, points: int, flags: Array[StringName]
+) -> PinballMomentEvent:
+	var made := PinballMomentEvent.new()
+	made.game = game
+	made.target = target
+	made.ball = ball
+	made.points = points
+	for flag: StringName in flags:
+		made.set(flag, true)
+	return made
 
 
 ## A PinballState: its game, player, [left, right, in_play, dock_lit, saving, multiball] (the last

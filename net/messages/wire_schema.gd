@@ -125,7 +125,10 @@ extends RefCounted
 ## of a ball's id (`ball`, u16) and its table-local place (`at`); both in WirePinballRows.
 ## 61 since #1738 (the look, PlayerLooks): SetProfile (16), ProfileChanged (66) and Welcome's
 ## roster rows (33) gain the u8 `body`, `lips` and `detail`.
-const VERSION := 61
+## 62 since #1760 (the pinball's feedback): the event PinballMoment (kind 102: the game, the target
+## hit or none, the ball or none, the points it added, and the flags `skill`, `combo`, `jackpot`,
+## `multiball` and `saved`), to everyone, in WirePinballRows.
+const VERSION := 62
 
 ## MoveClaim's RELIABLE twin (§4.3, #429): the claims a client must not lose (an epoch's first, and
 ## its last claim again right before a player action) go on it; the host hands it to core/ as the
@@ -755,6 +758,7 @@ static func _events() -> Array[WireRow]:
 			]
 		),
 		_down(101, &"HitLanded", 4, [_peer("peer")]),
+		WirePinballRows.moment(),
 		WireBoothRows.step(),
 		WireBoothRows.replay(),
 	]

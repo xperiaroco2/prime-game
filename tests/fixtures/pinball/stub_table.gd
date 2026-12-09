@@ -2,9 +2,9 @@ class_name StubTable
 extends RefCounted
 ## The pinball table with no physics (#1398, the table interface of ARCHITECTURE §7.1.22): sends
 ## the reports server/'s table (#1399) sends, as commands server/ originates (peer 0), each naming
-## a game and (all but a hit) a ball. play() runs a script against the live game, one report per
-## tick: &"launch" (a ball one above the highest on the table), [&"hit", target id] and &"lost" (the
-## lowest ball on the table).
+## a game and a ball (play()'s hits name none). play() runs a script against the live game, one
+## report per tick: &"launch" (a ball one above the highest on the table), [&"hit", target id] and
+## &"lost" (the lowest ball on the table).
 
 
 ## BallLaunched of ball `ball` in game `serial`.
@@ -12,9 +12,13 @@ static func launch(game: Match, serial: int, ball := 1) -> void:
 	_send(game, Intents.BALL_LAUNCHED, {"game": serial, "ball": ball})
 
 
-## TargetHit of `target` in game `serial`.
-static func hit(game: Match, serial: int, target: StringName) -> void:
-	_send(game, Intents.TARGET_HIT, {"game": serial, "target": String(target)})
+## TargetHit of `target` in game `serial`, by ball `ball` (-1: naming no ball; below -1 sent as it
+## is, a broken table's).
+static func hit(game: Match, serial: int, target: StringName, ball := -1) -> void:
+	var args := {"game": serial, "target": String(target)}
+	if ball != -1:
+		args["ball"] = ball
+	_send(game, Intents.TARGET_HIT, args)
 
 
 ## BallLost of ball `ball` in game `serial`.

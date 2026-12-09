@@ -6,7 +6,12 @@ extends RefCounted
 ## fact that
 ## clear_match forgets; the best score and its owner's name are the lobby's, kept until the client
 ## leaves it (the host keeps them in MatchState.session_part_state and tells them again after
-## ResetMatch). Nothing is predicted: a view (#1400) draws these.
+## ResetMatch). Nothing is predicted: a view (#1400) draws these. Its public PinballMoments (#1760:
+## a hit, a ball saved) are kept as the newest few with a running count, so each view plays the
+## ones past the count it last read (moments_since).
+
+## The moments kept: a tick sends at most one per target and ball, and a view reads every frame.
+const MOST_MOMENTS := 32
 
 ## The game's serial, which the table's reports name; 0 before the first game.
 var game := 0
@@ -36,10 +41,21 @@ var best_name := ""
 ## snapshot without a ball takes them away. #1400 draws them, interpolated.
 var balls: Dictionary[int, Vector3] = {}
 var ball_tick := 0
+## The newest PinballMoments as decoded (`game`, `target` (&"": none), `ball` (-1: none),
+## `points`, and the flags `skill`, `combo`, `jackpot`, `multiball`, `saved`), oldest first, at
+## most MOST_MOMENTS; `moment_count` counts every one folded since the client started.
+var moments: Array[Dictionary] = []
+var moment_count := 0
 
 
-## Folds one decoded event; any but PinballState changes nothing.
+## Folds one decoded event; any but PinballState and PinballMoment changes nothing.
 func fold(event_name: StringName, fields: Dictionary) -> void:
+	if event_name == &"PinballMoment":
+		moments.append(fields.duplicate())
+		if moments.size() > MOST_MOMENTS:
+			moments.pop_front()
+		moment_count += 1
+		return
 	if event_name != &"PinballState":
 		return
 	game = fields["game"]
@@ -72,6 +88,13 @@ func fold_snapshot(fields: Dictionary) -> void:
 			balls[ball["ball"] as int] = ball["at"]
 
 
+## The moments folded after the first `seen` (a view's last moment_count), oldest first: only
+## those still kept when more than MOST_MOMENTS came since.
+func moments_since(seen: int) -> Array[Dictionary]:
+	var missed := clampi(moment_count - seen, 0, moments.size())
+	return moments.slice(moments.size() - missed)
+
+
 ## The game's serial (`game`) for a client/ reader: the boundary guard (client_boundary_test, E18)
 ## reads any `.game` member as HostSession's, so client/world asks through this call.
 func game_serial() -> int:
@@ -98,3 +121,4 @@ func clear_match() -> void:
 	bonus = 0
 	balls.clear()
 	ball_tick = 0
+	moments.clear()
