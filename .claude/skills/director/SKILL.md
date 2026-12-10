@@ -90,8 +90,12 @@ changed or new for him, a short status ending as below; nothing, one line, "Бе
   AGENT_WORKFLOW §7.1 step 5) <!-- see #1789 -->; without them, or with a critic that missed its known-bad crop, it
   goes back unseen by him. Then look as the protocol's critic would: an open "what is wrong here?", not the last
   complaint; every digit, join and cuff on its own, every motion strip close up and at game distance; does it read as
-  designed, or as something removed or bolted on? Add its "For you:" items to your list; a technical question gets
-  "take your recommended option" back. Red CI or a failure: tell the session what you saw (the run link); it fixes. When its card is done, archive it once it is idle
+  designed, or as something removed or bolted on? **Art or any player-facing piece** <!-- see #1799 -->: forward
+  nothing to him without its likeness sheet (concept and build side by side, the art repo's `likeness`), a passing
+  verdict for the head he would see, and "PLACEHOLDER" burned into every picture where its art is still missing;
+  missing any of them, it goes back unseen. Two builds failed on one route: the session asks you for a route change
+  (another modelling method, a base model, or image-to-3D, which costs money: his yes); bring it to him with the
+  sheets. Add its "For you:" items to your list; a technical question gets "take your recommended option" back. Red CI or a failure: tell the session what you saw (the run link); it fixes. When its card is done, archive it once it is idle
   (`set_pinned` and `set_remote_control` false first) and start the next approved card as a **new** session.
 - **A session that seems stuck** (running, last event a call with no result, over 5 minutes): it probably waits on a
   permission card. `tools\run.cmd wave --stalled` names it; put it under "Чекає на вас:" with its link.
@@ -113,7 +117,8 @@ changed or new for him, a short status ending as below; nothing, one line, "Бе
 ## Merges
 Only on his word, PR by PR: `tools\run.cmd merge <pr> --base main --dry-run`, then without `--dry-run`, from
 `<main>`; an art PR the same way with `--repo art` (`merge <pr> --repo art --base main`), never by hand. A PR that
-changes what a player sees or hears merges only after he saw its shots or clip, in a batch at a review sit-down. A
+changes what a player sees or hears merges only after he saw its shots or clip, in a batch at a review sit-down;
+a player-facing piece's review card starts only after its art has merged (AGENT_WORKFLOW §7.1). A
 refusal goes to him as the gate prints it; you never fix a PR. One line per merge with its commit.
 
 ## Every reply ends with

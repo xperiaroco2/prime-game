@@ -17,6 +17,11 @@ labels: area:content
 ## Edge cases
 <!-- Dead players, meetings, two players at once, the host's own player, a disconnect. -->
 
+## What the players see
+<!-- Each piece they see (a prop, a station, a garment, an effect) and its approved concept. Its art card comes first;
+     behaviour may run on a placeholder with "PLACEHOLDER" burned into every picture, and the review waits until the
+     art has merged with a passing likeness verdict (docs/AGENT_WORKFLOW.md §7.1 "Player-facing pieces", #1799). -->
+
 ## Engine parts
 <!-- Content-API parts it uses (docs/ARCHITECTURE.md §9). For each missing part, link its code card. -->
 
