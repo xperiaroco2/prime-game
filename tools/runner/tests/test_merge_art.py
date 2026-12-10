@@ -108,10 +108,13 @@ class FakeArtGitHub:
         self.assert_art("--repo" in args and args[args.index("--repo") + 1] == ART, args)
         number = int(args[2]) if args[1] != "list" else 0
         if args[:2] == ("pr", "view"):
-            data = dict(self.prs[number])
+            # Only the fields asked for, as GitHub answers: a field the gate reads but never asks for is missing.
+            fields = args[args.index("--json") + 1].split(",")
+            data = {k: v for k, v in self.prs[number].items() if k in fields}
             if args[-1] == "mergeable" and self.mergeable_answers:
                 data["mergeable"] = self.mergeable_answers.pop(0)
-            data["changedFiles"] = len(self.files[number]) if self.changed_files is None else self.changed_files
+            if "changedFiles" in fields:
+                data["changedFiles"] = len(self.files[number]) if self.changed_files is None else self.changed_files
             return _gh_result(data)
         if args[:2] == ("pr", "list"):
             return _gh_result([v for v in self.prs.values() if v["state"] == "OPEN"])
@@ -224,12 +227,35 @@ class ArtGateTest(unittest.TestCase):
         self.assert_refused(f"its likeness verdict for {HEAD[:10]} is fail")
         self.gh.prs[415]["comments"] = [late_fail, likeness("pass", at="2026-12-10T13:00:00Z")]
         self.assertEqual(self.verdict()[0], 0)
-        # Not a player-facing piece: the body says so, with the reason in brackets.
-        self.gh.prs[415]["comments"] = []
-        self.gh.prs[415]["body"] = "Likeness: not a player-facing piece\n"
-        self.assert_refused(prefix)
-        self.gh.prs[415]["body"] = "Closes #9\n\nLikeness: not a player-facing piece (docs only)\n"
+        # A pass for the head stays the newest for the head when a later verdict is for another head.
+        self.gh.prs[415]["comments"] = [likeness("pass"), likeness("fail", head="d" * 40, at="2026-12-10T14:00:00Z")]
         self.assertEqual(self.verdict()[0], 0)
+        # Two blocks in one comment: the later one decides.
+        two = likeness("pass")["body"] + likeness("no-verdict")["body"]
+        self.gh.prs[415]["comments"] = [{"body": two, "createdAt": "2026-12-10T10:00:00Z"}]
+        self.assert_refused(f"its likeness verdict for {HEAD[:10]} is no-verdict")
+        # Another version of the block is not read; the refusal names the head the newest verdict is for.
+        newer = likeness("pass")
+        newer["body"] = newer["body"].replace('"v": 1', '"v": 2')
+        self.gh.prs[415]["comments"] = [newer]
+        self.assert_refused(prefix)
+        self.gh.prs[415]["comments"] = [likeness(head=HEAD[:7])]
+        self.assert_refused(f"{prefix} (the newest verdict is for {HEAD[:7]}; a verdict's head is the full")
+        # Not a player-facing piece: the body says so on a line of its own, with a real reason in brackets.
+        self.gh.prs[415]["comments"] = []
+        for body in ("Likeness: not a player-facing piece\n", "Likeness: not a player-facing piece (<why>)\n",
+                     "Likeness: not a player-facing piece ( )\n", "see: Likeness: not a player-facing piece (docs)\n"):
+            with self.subTest(body):
+                self.gh.prs[415]["body"] = body
+                self.assert_refused(prefix)
+        self.gh.prs[415]["body"] = "Closes #9\n\nLikeness: not a player-facing piece (docs only)\n"
+        rc, text = self.verdict()
+        self.assertEqual(rc, 0, text)
+        self.assertIn("gate: note: likeness: not a player-facing piece (docs only)", text)
+        # A piece that has a verdict cannot be exempted.
+        self.gh.prs[415]["comments"] = [likeness("fail")]
+        self.assert_refused("its body says it is not a player-facing piece (docs only), but its comments carry a "
+                            "likeness verdict")
 
     def test_safety_files_are_the_engineers(self) -> None:
         for path in (".claude/settings.json", ".claude/settings.local.json", ".claude/githooks/pre-push",

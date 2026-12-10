@@ -18,8 +18,9 @@ objects into the game repository. The gate collects every refusal (a dry run pri
   (files, compare) fails rather than reading as "nothing changed";
 - an item under "Needs the engineer" without "Answered: <GitHub link>" (merge.open_needs, the game's rule);
 - the likeness gate (#1799): no passing likeness verdict for its head commit among its comments (the art repo's
-  `likeness record --comment pr:<n>` posts it, `<!-- likeness-verdict {...} -->`; the newest for the head counts), and
-  no line `Likeness: not a player-facing piece (<why>)` in its body (art `docs/likeness.md`).
+  `likeness record --comment pr:<n>` posts it, `<!-- likeness-verdict {...} -->` version 1; the newest for the head
+  counts), and no line `Likeness: not a player-facing piece (<why>)` with a real reason in its body (art
+  `docs/likeness.md`); that line on a PR that carries a verdict is refused, and an accepted one is a gate note.
 PRs stacked on it are notes that never refuse: GitHub retargets them to `main` when the merge deletes the head branch.
 
 Then `main` is read again (moved: refused), `gh pr merge <n> --repo <art> --merge --match-head-commit <oid>` runs as the
@@ -49,7 +50,8 @@ SAFETY_PREFIXES = (".claude/githooks/", "tools/githooks/")
 NO_CHECKS_RE = re.compile(r"(?i)no checks reported")
 # The art repo's likeness verdict block (its tools/runner/commands/_likeness.py writes it) and the exemption line.
 LIKENESS_RE = re.compile(r"<!--\s*likeness-verdict\s+(\{.*?\})\s*-->", re.S)
-LIKENESS_EXEMPT_RE = re.compile(r"(?im)^\s*Likeness:\s*not a player-facing piece\s*\((?P<why>[^)]+)\)")
+LIKENESS_EXEMPT_RE = re.compile(r"(?im)^\s*Likeness:\s*not a player-facing piece\s*\((?P<why>[^)]*)\)")
+LIKENESS_VERSION = 1  # the block's "v" this gate reads; another version counts as no verdict
 
 
 def gh_json(*args: str) -> Any:
@@ -202,11 +204,19 @@ def stacked_notes(pr: merge.PullRequest) -> list[str]:
     ]
 
 
-def likeness_refusals(pr: merge.PullRequest, view: dict[str, Any]) -> list[str]:
-    """The likeness gate (#1799): a passing verdict for the PR's head among its comments, or the body's exemption with
-    its reason. An unreadable block counts as none; the newest verdict for the head decides."""
-    if LIKENESS_EXEMPT_RE.search(str(view.get("body") or "")):
-        return []
+def likeness_exemption(body: str) -> str:
+    """The reason in the body's `Likeness: not a player-facing piece (<why>)` line; "" when there is none, it is blank
+    or it is still the placeholder."""
+    for m in LIKENESS_EXEMPT_RE.finditer(body):
+        why = m.group("why").strip()
+        if why and why != "<why>":
+            return why
+    return ""
+
+
+def likeness_verdicts(view: dict[str, Any]) -> list[dict[str, Any]]:
+    """The verdict blocks among the PR's comments, oldest first by the comment's time; an unreadable block or one of
+    another version is skipped."""
     comments = sorted(view.get("comments") or [], key=lambda c: str((c or {}).get("createdAt") or ""))
     verdicts = []
     for c in comments:
@@ -215,22 +225,42 @@ def likeness_refusals(pr: merge.PullRequest, view: dict[str, Any]) -> list[str]:
                 data = json.loads(m.group(1))
             except ValueError:
                 continue
-            if isinstance(data, dict):
+            if isinstance(data, dict) and data.get("v") == LIKENESS_VERSION:
                 verdicts.append(data)
+    return verdicts
+
+
+def likeness_gate(pr: merge.PullRequest, view: dict[str, Any]) -> tuple[list[str], list[str]]:
+    """The likeness gate (#1799) as (refusals, notes): a passing verdict for the PR's head among its comments, the
+    newest for the head deciding, or the body's exemption with its reason. A PR that has a verdict went through the
+    critics, so it is a player-facing piece and cannot be exempted; an exemption shows as a note."""
+    verdicts = likeness_verdicts(view)
+    why = likeness_exemption(str(view.get("body") or ""))
+    if why:
+        if verdicts:
+            return [
+                f"its body says it is not a player-facing piece ({why}), but its comments carry a likeness verdict: "
+                "a piece that went through the critics merges on a pass for its head"
+            ], []
+        return [], [f"likeness: not a player-facing piece ({why})"]
     mine = [v for v in verdicts if v.get("head") == pr.oid]
     if not mine:
+        other = ""
+        if verdicts:
+            other = (f" (the newest verdict is for {str(verdicts[-1].get('head'))[:10]}; a verdict's head is the full "
+                     "40-character head commit)")  # fmt: skip
         return [
-            f"no likeness verdict for its head {pr.oid[:10]}: run the art repo's likeness gate on its head's build "
-            f"(`likeness render`, then `likeness record --comment pr:{pr.number}`), or say in its body `Likeness: not a "
-            "player-facing piece (<why>)`"
-        ]
+            f"no likeness verdict for its head {pr.oid[:10]}{other}: run the art repo's likeness gate on its head's "
+            f"build (`likeness render`, then `likeness record --comment pr:{pr.number}`), or say in its body "
+            "`Likeness: not a player-facing piece (<why>)` with the reason"
+        ], []
     last = mine[-1]
     if last.get("status") != "pass":
         return [
             f"its likeness verdict for {pr.oid[:10]} is {last.get('status')} ({last.get('score')}/10, pass at "
             f"{last.get('threshold')}): fix the build or change the route; nothing reaches the engineer without a pass"
-        ]
-    return []
+        ], []
+    return [], []
 
 
 def gate(pr: merge.PullRequest, view: dict[str, Any]) -> tuple[list[str], list[str], str, str]:
@@ -254,9 +284,10 @@ def gate(pr: merge.PullRequest, view: dict[str, Any]) -> tuple[list[str], list[s
     if safety:
         reasons.append(f"permission and safety files ({merge._files_cell(safety, 3)}): the engineer merges these")
     reasons += [f"\"Needs the engineer\": {p}" for p in merge.open_needs(str(view.get("body") or ""))]
-    reasons += likeness_refusals(pr, view)
+    likeness_reasons, likeness_notes = likeness_gate(pr, view)
+    reasons += likeness_reasons
     words = f"{ci_words} on {place_words}" if ci_words.startswith("CI") else f"{ci_words}; {place_words}"
-    return reasons, stacked_notes(pr), tip, words
+    return reasons, stacked_notes(pr) + likeness_notes, tip, words
 
 
 def merged_commit(pr: merge.PullRequest) -> tuple[str, bool]:

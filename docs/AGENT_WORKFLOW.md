@@ -444,7 +444,8 @@ edit <n> --base <its base>`).
   MERGEABLE; `.claude/settings*.json`, `.claude/githooks/`, `tools/githooks/` (always his); "Needs the engineer" as
   above; a file list GitHub cut short; no passing likeness verdict for its head among its comments (#1799: the art
   repo's `likeness record --comment pr:<n>`, its `docs/likeness.md`) unless its body says `Likeness: not a
-  player-facing piece (<why>)`. Log: `tools/out/logs/merge-art-<pr>-output.log`. A stacked art PR merges after
+  player-facing piece (<why>)` with a real reason and no verdict was ever posted on it (the exemption shows as a gate
+  note). Log: `tools/out/logs/merge-art-<pr>-output.log`. A stacked art PR merges after
   its parent, once GitHub retargets it to `main` (the art repo deletes a merged head branch).
 - **Board:** [Project 1](https://github.com/users/xperiaroco2/projects/1) "prime-game", Backlog → Ready → In
   progress → In review → Done; its built-in workflows set Backlog on add and Done on close or merge. Agents set only
