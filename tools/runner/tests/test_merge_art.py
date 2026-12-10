@@ -18,6 +18,13 @@ BEHIND = (
 )
 
 
+def likeness(status: str = "pass", head: str = HEAD, at: str = "2026-12-10T10:00:00Z") -> dict:
+    """A comment carrying the art repo's likeness verdict block (its _likeness.comment writes it, #1799)."""
+    block = json.dumps({"v": 1, "piece": "suit", "status": status, "score": 9 if status == "pass" else 5,
+                        "threshold": 8, "head": head, "build_sha256": "e" * 64, "sheet_sha256": "f" * 64})
+    return {"body": f"## Likeness gate: {status.upper()}\n\n<!-- likeness-verdict {block} -->\n", "createdAt": at}
+
+
 def _gh_result(data: object, rc: int = 0) -> Result:
     return Result(rc, data if isinstance(data, str) else json.dumps(data), False, 0.0)
 
@@ -52,7 +59,7 @@ class FakeArtGitHub:
             "number": number, "title": f"fix: art {number}", "state": "OPEN", "baseRefName": base,
             "headRefName": head, "headRefOid": HEAD, "isDraft": False, "headRepositoryOwner": {"login": "owner"},
             "author": {"login": merge.ENGINEER_LOGIN}, "body": "## Needs the engineer\nNone.\n",
-            "mergeable": "MERGEABLE", "mergeCommit": None, **extra,
+            "mergeable": "MERGEABLE", "mergeCommit": None, "comments": [likeness()], **extra,
         }  # fmt: skip
         self.checks[number] = "no checks reported on the 'fix/a' branch"
         self.files[number] = [{"filename": "assets/a.glb", "status": "modified"}]
@@ -199,6 +206,30 @@ class ArtGateTest(unittest.TestCase):
             merge.merge(415, base="main", repo="art")
         self.assertIn("art#415 is closed, not open", str(caught.exception))
         self.assertEqual(self.gh.merges, [])
+
+    def test_the_likeness_gate(self) -> None:
+        # #1799: a passing likeness verdict for the head among the PR's comments, or the body's exemption.
+        prefix = f"no likeness verdict for its head {HEAD[:10]}"
+        self.gh.prs[415]["comments"] = []
+        self.assert_refused(prefix)
+        self.gh.prs[415]["comments"] = [likeness(head="d" * 40)]  # a pass for an older head
+        self.assert_refused(prefix)
+        self.gh.prs[415]["comments"] = [{"body": "<!-- likeness-verdict {not json} -->", "createdAt": "x"}]
+        self.assert_refused(prefix)
+        self.gh.prs[415]["comments"] = [likeness("fail")]
+        self.assert_refused(f"its likeness verdict for {HEAD[:10]} is fail (5/10, pass at 8)")
+        # The newest verdict for the head decides, by its time, not by its place in GitHub's answer.
+        late_fail = likeness("fail", at="2026-12-10T12:00:00Z")
+        self.gh.prs[415]["comments"] = [late_fail, likeness("pass", at="2026-12-10T11:00:00Z")]
+        self.assert_refused(f"its likeness verdict for {HEAD[:10]} is fail")
+        self.gh.prs[415]["comments"] = [late_fail, likeness("pass", at="2026-12-10T13:00:00Z")]
+        self.assertEqual(self.verdict()[0], 0)
+        # Not a player-facing piece: the body says so, with the reason in brackets.
+        self.gh.prs[415]["comments"] = []
+        self.gh.prs[415]["body"] = "Likeness: not a player-facing piece\n"
+        self.assert_refused(prefix)
+        self.gh.prs[415]["body"] = "Closes #9\n\nLikeness: not a player-facing piece (docs only)\n"
+        self.assertEqual(self.verdict()[0], 0)
 
     def test_safety_files_are_the_engineers(self) -> None:
         for path in (".claude/settings.json", ".claude/settings.local.json", ".claude/githooks/pre-push",

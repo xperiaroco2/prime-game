@@ -16,7 +16,10 @@ objects into the game repository. The gate collects every refusal (a dry run pri
   hooks): the engineer merges these;
 - a file list GitHub cut short (fewer than its `changedFiles`, or its 3000-file cap); an answer of the wrong shape
   (files, compare) fails rather than reading as "nothing changed";
-- an item under "Needs the engineer" without "Answered: <GitHub link>" (merge.open_needs, the game's rule).
+- an item under "Needs the engineer" without "Answered: <GitHub link>" (merge.open_needs, the game's rule);
+- the likeness gate (#1799): no passing likeness verdict for its head commit among its comments (the art repo's
+  `likeness record --comment pr:<n>` posts it, `<!-- likeness-verdict {...} -->`; the newest for the head counts), and
+  no line `Likeness: not a player-facing piece (<why>)` in its body (art `docs/likeness.md`).
 PRs stacked on it are notes that never refuse: GitHub retargets them to `main` when the merge deletes the head branch.
 
 Then `main` is read again (moved: refused), `gh pr merge <n> --repo <art> --merge --match-head-commit <oid>` runs as the
@@ -44,6 +47,9 @@ COMPARE_FILES_CAP = 300
 PR_FILES_CAP = 3000
 SAFETY_PREFIXES = (".claude/githooks/", "tools/githooks/")
 NO_CHECKS_RE = re.compile(r"(?i)no checks reported")
+# The art repo's likeness verdict block (its tools/runner/commands/_likeness.py writes it) and the exemption line.
+LIKENESS_RE = re.compile(r"<!--\s*likeness-verdict\s+(\{.*?\})\s*-->", re.S)
+LIKENESS_EXEMPT_RE = re.compile(r"(?im)^\s*Likeness:\s*not a player-facing piece\s*\((?P<why>[^)]+)\)")
 
 
 def gh_json(*args: str) -> Any:
@@ -53,7 +59,7 @@ def gh_json(*args: str) -> Any:
 
 def pr_view(number: int) -> tuple[merge.PullRequest, dict[str, Any]]:
     data = gh_json("pr", "view", str(number), "--repo", ART_REPO, "--json",
-                   f"{merge.PR_FIELDS},{merge.GATE_FIELDS},changedFiles")  # fmt: skip
+                   f"{merge.PR_FIELDS},{merge.GATE_FIELDS},changedFiles,comments")  # fmt: skip
     return replace(merge.PullRequest.of(data), repo="art"), data
 
 
@@ -196,6 +202,37 @@ def stacked_notes(pr: merge.PullRequest) -> list[str]:
     ]
 
 
+def likeness_refusals(pr: merge.PullRequest, view: dict[str, Any]) -> list[str]:
+    """The likeness gate (#1799): a passing verdict for the PR's head among its comments, or the body's exemption with
+    its reason. An unreadable block counts as none; the newest verdict for the head decides."""
+    if LIKENESS_EXEMPT_RE.search(str(view.get("body") or "")):
+        return []
+    comments = sorted(view.get("comments") or [], key=lambda c: str((c or {}).get("createdAt") or ""))
+    verdicts = []
+    for c in comments:
+        for m in LIKENESS_RE.finditer(str((c or {}).get("body") or "")):
+            try:
+                data = json.loads(m.group(1))
+            except ValueError:
+                continue
+            if isinstance(data, dict):
+                verdicts.append(data)
+    mine = [v for v in verdicts if v.get("head") == pr.oid]
+    if not mine:
+        return [
+            f"no likeness verdict for its head {pr.oid[:10]}: run the art repo's likeness gate on its head's build "
+            f"(`likeness render`, then `likeness record --comment pr:{pr.number}`), or say in its body `Likeness: not a "
+            "player-facing piece (<why>)`"
+        ]
+    last = mine[-1]
+    if last.get("status") != "pass":
+        return [
+            f"its likeness verdict for {pr.oid[:10]} is {last.get('status')} ({last.get('score')}/10, pass at "
+            f"{last.get('threshold')}): fix the build or change the route; nothing reaches the engineer without a pass"
+        ]
+    return []
+
+
 def gate(pr: merge.PullRequest, view: dict[str, Any]) -> tuple[list[str], list[str], str, str]:
     """(refusals, notes, main's tip, the gate's words) for a merge of an open art PR into main."""
     reasons = merge._who_refusals(pr, view)
@@ -217,6 +254,7 @@ def gate(pr: merge.PullRequest, view: dict[str, Any]) -> tuple[list[str], list[s
     if safety:
         reasons.append(f"permission and safety files ({merge._files_cell(safety, 3)}): the engineer merges these")
     reasons += [f"\"Needs the engineer\": {p}" for p in merge.open_needs(str(view.get("body") or ""))]
+    reasons += likeness_refusals(pr, view)
     words = f"{ci_words} on {place_words}" if ci_words.startswith("CI") else f"{ci_words}; {place_words}"
     return reasons, stacked_notes(pr), tip, words
 
