@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## The M8 sounds (#1674, tools/sfx/m8_synth.gd): each of the 47 picks (the engineer's 27, #1746's
-## ten footsteps and #1761's ten pinball hits and goals) has its take, renders the same samples
+## The M8 sounds (#1674, tools/sfx/m8_synth.gd): each of the 48 picks (the engineer's 27, #1746's
+## ten footsteps and #1761's eleven pinball hits and goals) has its take, renders the same samples
 ## every time, scaled to its peak with no DC offset, starting at once and within sfx-check's band of
 ## its category; each has its rendered file in assets/audio/prime_m8/ (in CI an LFS pointer, which
 ## is still a file) that SfxSet plays under its id (a footstep under its surface's); the charger's
@@ -14,7 +14,7 @@ const MAX_SECONDS := 3.0
 
 
 func test_every_pick_has_its_take_and_its_peak() -> void:
-	assert_int(Synth.PICKS.size()).is_equal(47)
+	assert_int(Synth.PICKS.size()).is_equal(48)
 	assert_array(Synth.PEAKS.keys()).contains_exactly_in_any_order(Synth.PICKS.keys())
 	for sound: StringName in Synth.PICKS:
 		var values: PackedFloat32Array = Synth.samples(sound)

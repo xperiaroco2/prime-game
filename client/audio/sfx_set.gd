@@ -60,7 +60,8 @@ const DRINK := &"drink"
 ## hit's own (#1761, the decision page of #1741): a pop bumper's pop, a sling's click, a drop
 ## target's clack, a spinner's tick a turn, a top lane's ding and the chord of all three lit, an
 ## orbit's (or a combo's) whoosh, the skill shot's fanfare, the multiball's launch siren, the
-## jackpot's big hit, a ball saved's short beep.
+## jackpot's big hit, a ball saved's short beep; the unlit dock's (a placeholder: #1674's bell of
+## every hit, until the engineer names its sound).
 const PINBALL_FLIPPER := &"pinball_flipper"
 const PINBALL_BUMPER := &"pinball_bumper"
 const PINBALL_LAUNCH := &"pinball_launch"
@@ -76,6 +77,7 @@ const PINBALL_SKILL := &"pinball_skill"
 const PINBALL_MULTIBALL := &"pinball_multiball"
 const PINBALL_JACKPOT := &"pinball_jackpot"
 const PINBALL_SAVE := &"pinball_save"
+const PINBALL_DOCK := &"pinball_dock"
 ## The mirror's colour menu opening (the own player's only).
 const MIRROR_OPEN := &"mirror_open"
 ## The engine: a gill opened or shut again, breakers tripped, one switched on, its lamp green, a
@@ -140,6 +142,7 @@ const FILES: Dictionary[StringName, Array] = {
 	PINBALL_MULTIBALL: [M8 + "pinball_multiball.wav"],
 	PINBALL_JACKPOT: [M8 + "pinball_jackpot.wav"],
 	PINBALL_SAVE: [M8 + "pinball_save.wav"],
+	PINBALL_DOCK: [M8 + "pinball_dock.wav"],
 	MIRROR_OPEN: [M8 + "mirror_open.wav"],
 	ENGINE_GILL_OPEN: [M8 + "engine_gill_open.wav"],
 	ENGINE_GILL_SHUT: [M8 + "engine_gill_shut.wav"],

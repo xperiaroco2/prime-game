@@ -76,7 +76,7 @@ func test_each_moment_plays_its_own_sound() -> void:
 		&"spinner": SfxSet.PINBALL_SPINNER,
 		&"lane": SfxSet.PINBALL_LANE,
 		&"orbit": SfxSet.PINBALL_ORBIT,
-		&"dock": &"",
+		&"dock": SfxSet.PINBALL_DOCK,
 		&"gate": &"",
 		&"": &"",
 	}
@@ -117,7 +117,7 @@ func test_the_moments_play_once_each_a_frame_at_the_table() -> void:
 	_sounds.hit(_moment(), &"pop")
 	_sounds.hit(_moment(), &"sling")
 	_sounds.hit(_moment(), &"pop")
-	_sounds.hit(_moment(), &"dock")
+	_sounds.hit(_moment(), &"gate")
 	var cues := _sounds.due(_pinball, AT)
 	assert_array(_ids(cues)).contains_exactly([SfxSet.PINBALL_BUMPER, SfxSet.PINBALL_SLING])
 	assert_that(cues[0]["position"]).is_equal(AT)

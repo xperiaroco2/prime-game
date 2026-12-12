@@ -21,11 +21,11 @@ extends RefCounted
 ##   PINBALL_JACKPOT; the skill shot: PINBALL_SKILL;
 ## - a top lane: PINBALL_LANE, or PINBALL_LANES when it lit the last of them (`lanes_done`);
 ## - an orbit (a combo too): PINBALL_ORBIT; a pop bumper: PINBALL_BUMPER; a sling: PINBALL_SLING;
-##   a drop target: PINBALL_DROP;
+##   a drop target: PINBALL_DROP; the dock (holding the ball, unlit): PINBALL_DOCK;
 ## - a spinner: PINBALL_SPINNER for each turn, at most PinballFeel.SPIN_HZ a second and at most
 ##   PinballFeel.MOST_SPINS turns behind, so it never machine-guns nor ticks on long after it
 ##   stopped;
-## - anything else (the dock when it only holds the ball, a body the table does not know): nothing.
+## - anything else (a body the table does not know): nothing.
 ## One cue of each id a frame, however many moments asked for it.
 
 var _seeded := false
@@ -66,6 +66,8 @@ static func sound_of(moment: Dictionary, kind: StringName) -> StringName:
 			return SfxSet.PINBALL_DROP
 		&"spinner":
 			return SfxSet.PINBALL_SPINNER
+		&"dock":
+			return SfxSet.PINBALL_DOCK
 	return &""
 
 
