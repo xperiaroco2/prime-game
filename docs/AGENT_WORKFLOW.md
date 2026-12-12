@@ -101,8 +101,9 @@ Known shell failures on this machine (root `CLAUDE.md`, Shell, keeps the rules t
 4. `tools\run.cmd publish` in the background with `wait <log>`: rebase on the PR's base (else the recorded parent,
    else `main`), `verify` unless an identical tree was just verified green, push with a lease (§8.3).
 5. The PR from the template: `Closes #42`, summary, the verify tail, `shot` PNGs or a clip and "what changed on
-   screen" for anything visible, docs updated yes/no, and "Approved by the engineer: <link>" when the content area or
-   an ADR changed on his recorded word.
+   screen" for anything visible (a placeholder labelled "PLACEHOLDER" on the image; a player-facing piece's likeness
+   sheet and passing verdict linked, §7.1 "Player-facing pieces"), docs updated yes/no, and "Approved by the
+   engineer: <link>" when the content area or an ADR changed on his recorded word.
 6. The handoff comment on the issue (Done / Left / Decisions / Gotchas, the PR link); `tools\run.cmd board move 42
    in-review`. Merging is the director's (§7.2).
 
@@ -201,7 +202,12 @@ own `CLAUDE.md` apply there). It takes the card end to end and ends with a note 
      that misses one gives no verdict until the images or the prompt change.
 4. **Blueprint:** what gets built, where (files, scenes, ARCHITECTURE sections), the numbers, how it is tested.
 5. **Build** to the blueprint, checking each step against it; a visible piece passes its own gates and the
-   protocol's critics against its concept before anyone sees it. It reports done only after a **blind sweep** <!-- see #1789 -->: the
+   protocol's critics against its concept before anyone sees it; a player-facing build passes the **likeness gate**
+   (the art repo's `likeness`, its `docs/likeness.md`: the build beside its concept at the concept's angles, scored
+   by fresh critics, pass at 8 of 10, parts the card cannot change named `--fixed`; two failed builds change the
+   route through the director; the verdict is posted on the art PR, `likeness record --comment pr:<n>`, and the art
+   merge gate refuses a head without a passing one, §10) <!-- see #1799 -->.
+   It reports done only after a **blind sweep** <!-- see #1789 -->: the
    session and two or three calibrated critics see every close-up angle a player can see and every frame of every
    clip, close up and at game distance, as the protocol's images; the PR lists the sweep, each finding's fate and the
    calibration result.
@@ -212,6 +218,16 @@ own `CLAUDE.md` apply there). It takes the card end to end and ends with a note 
    the plainest placeholder, list it, go on. A technical choice takes the recommendation and is listed in the PR.
 
 When the card is done the session stops; the next card is a new session.
+
+**Player-facing pieces: the order** <!-- see #1799 -->. A piece the player sees (a character, a garment, a prop, a
+room, a field, a machine) is built in this order, never behaviour first:
+1. references; 2. concepts scored by a fresh critic, his yes on one; 3. the blueprint; 4. the art build, merged
+with a passing likeness verdict for its head (the art merge gate checks it, §10; a PR that is no player-facing piece
+says so in its body, `Likeness: not a player-facing piece (<why>)`); 5. behaviour and juice on the real art; 6. the review for him.
+- An epic orders its cards so: the piece's art card comes before its behaviour cards, and a card that shows him the
+  piece for judgment (a review, a "final" clip) is not opened or started until that art has merged.
+- Before the art lands, behaviour may run on a placeholder, but every shot or clip of a placeholder carries
+  "PLACEHOLDER" burned into the image itself, never only in the caption; a picture without it goes back unshown.
 
 ### 7.2 The director
 One top-level session of the engineer's in `<main>`, on the skill `director`, Opus at high effort, with no Remote
