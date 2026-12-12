@@ -15,8 +15,8 @@ extends Node3D
 ##
 ## The table's sounds (#1674, #1761, PinballSounds) go out through `sound_due` as SoundChooser.CUEs
 ## at the table's mount; no table, no sound. Each moment's sound plays with its light (the body
-## hit's kind picks it); a lane hit that left no lane lit (`lanes` 0 in the state folded with it)
-## lit the last of them, the chord's.
+## hit's kind picks it); a lane hit that left no lane lit (`lanes` 0 in the state folded with it,
+## its game's ball still in play) lit the last of them, the chord's.
 ##
 ## The feedback (#1760): each PinballMoment the model folds waits until the ball is drawn where it
 ## happened (the snapshots' render delay behind the newest, at most PinballFeel.MOST_LAG_S), then
@@ -101,9 +101,10 @@ func _physics_process(delta: float) -> void:
 		return
 	if not table.visible:
 		# No table here (the ship; the hall not loaded): the moments meanwhile are not played when
-		# one shows again.
+		# one shows again, nor their sounds.
 		_seen = -1
 		_due.clear()
+		sounds.clear()
 		return
 	table.left = model.pinball.left
 	table.right = model.pinball.right
@@ -141,7 +142,10 @@ func _feedback(delta: float, render: float) -> void:
 	for moment: Dictionary in pinball.moments_since(_seen):
 		var marked := moment.duplicate()
 		marked["lanes_done"] = (
-			_lane_ids.has(StringName(str(moment.get("target", "")))) and pinball.lanes == 0
+			_lane_ids.has(StringName(str(moment.get("target", ""))))
+			and pinball.lanes == 0
+			and pinball.in_play
+			and moment.get("game", -1) == pinball.game_serial()
 		)
 		_due.append([lag, marked])
 	_seen = pinball.moment_count

@@ -9,8 +9,9 @@ extends RefCounted
 ##
 ## From the state's edges, within one game (its serial):
 ## - a flipper raised (`left` or `right` up): PINBALL_FLIPPER;
-## - a ball launched (`in_play` up): PINBALL_LAUNCH; a ball off the table (`in_play` down):
-##   PINBALL_DRAIN;
+## - a ball launched (`in_play` up, a saved ball's relaunch too): PINBALL_LAUNCH; a ball lost
+##   (`in_play` down with a ball fewer, the last one ending the game; a saved ball keeps its count,
+##   so its drain is its moment's beep alone): PINBALL_DRAIN;
 ## - a new best (`best` up, at the game's end): PINBALL_BEST.
 ## The first state seen, a new game and the state told again after a join or ResetMatch play
 ## nothing; clear() forgets it (LoadMatch).
@@ -33,6 +34,7 @@ var _game := 0
 var _left := false
 var _right := false
 var _in_play := false
+var _balls_left := 0
 var _best := 0
 ## The moments' cues asked for since the last due(), in order, each id once.
 var _asked: Array[StringName] = []
@@ -91,7 +93,7 @@ func due(pinball: ClientPinball, at: Vector3, delta := 0.0) -> Array[Dictionary]
 			ids.append(SfxSet.PINBALL_FLIPPER)
 		if pinball.in_play and not _in_play:
 			ids.append(SfxSet.PINBALL_LAUNCH)
-		elif _in_play and not pinball.in_play:
+		elif _in_play and not pinball.in_play and pinball.balls_left < _balls_left:
 			ids.append(SfxSet.PINBALL_DRAIN)
 	if _seeded and pinball.best > _best:
 		ids.append(SfxSet.PINBALL_BEST)
@@ -100,6 +102,7 @@ func due(pinball: ClientPinball, at: Vector3, delta := 0.0) -> Array[Dictionary]
 	_left = pinball.left
 	_right = pinball.right
 	_in_play = pinball.in_play
+	_balls_left = pinball.balls_left
 	_best = pinball.best
 	for id: StringName in _asked:
 		if not ids.has(id):
