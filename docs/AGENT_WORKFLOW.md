@@ -642,8 +642,8 @@ worktree's editor copies the two keys into `project.godot`: `check` fails; delet
 `user://`; the merged `results.xml` is counted against a one-process scan, so every suite ran exactly once. A
 shard's watchdog is 1.5x its seconds by each suite's slowest of the last 10 runs, at least 600 s and at most
 `gdunit.SHARD_TIMEOUT_CAP`; on CI the cap itself (#1804: a fast run must not lower it under a slow runner's honest
-shard, and a history fills only from green runs). `test
-<paths>` is one process unless `--shards`. `PRIME_TEST_HALF=1|2` makes `test --repeat` run one half (the nightly split).
+shard, and CI saves the times only after a green job, so its file may hold no slow run). `test <paths>` is one
+process unless `--shards`. `PRIME_TEST_HALF=1|2` makes `test --repeat` run one half (the nightly split).
 
 ### 11.20 The frame-bound suites at fixed fps
 `test` with no paths (so `verify` and CI) runs `gdunit.FIXED_FPS_SUITES` with `--fixed-fps 60` (game time per frame,

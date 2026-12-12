@@ -40,8 +40,8 @@ from .perf import FIXED_FPS
 
 TIMEOUT = 600
 # A shard's watchdog grows with its expected seconds (#970): a runner some 10 % slow killed a flat 600 s shard
-# mid-suite with no hang. CI's half 2 expects about 721 s a shard (#1577), and a slow runner took 880 s on one, so
-# the cap keeps the 1.5x margin there. It still fails a hang: at most SHARD_TIMEOUT_CAP, under CI's 25-minute job.
+# mid-suite with no hang. CI's half 2 expects about 721 s a shard (#1577), and a slow runner took 880 s on one,
+# hence the cap. It still fails a hang: at most SHARD_TIMEOUT_CAP, under CI's 25-minute job.
 # The expected seconds a watchdog is set by are the slowest of each suite's last RECENT_RUNS times, not its last
 # time alone (#1804): after a fast main run (668 s a shard) the watchdog fell to 1015 s, under what main's own slow
 # runner had taken that morning (1024 s), and killed a PR's honest shard. The shards are still balanced by the last.
@@ -56,7 +56,7 @@ RECENT_RUNS = 10
 
 def shard_timeout(expected_seconds: float) -> float:
     """A shard's timeout: TIMEOUT, or SHARD_TIMEOUT_MARGIN x its expected seconds when longer, at most the cap; on CI
-    the cap (#1805)."""
+    the cap (#1804)."""
     floor = SHARD_TIMEOUT_CAP if IS_CI else TIMEOUT
     return min(SHARD_TIMEOUT_CAP, max(floor, expected_seconds * SHARD_TIMEOUT_MARGIN))
 
@@ -822,8 +822,9 @@ class ShardRun:
 
     @property
     def slowest(self) -> str:
-        """The plan line's note of the slowest recent seconds when they set the watchdog, else nothing."""
-        if round(self.slowest_seconds) <= round(self.expected_seconds):
+        """The plan line's note of the slowest recent seconds when they set the watchdog, else nothing (on CI the
+        watchdog is the cap)."""
+        if IS_CI or round(self.slowest_seconds) <= round(self.expected_seconds):
             return ""
         return f" ({self.slowest_seconds:.0f}s by each suite's slowest recent time)"
 
