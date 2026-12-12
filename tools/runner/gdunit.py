@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .common import (
+    IS_CI,
     LOGS,
     OUT,
     ROOT,
@@ -39,15 +40,25 @@ from .perf import FIXED_FPS
 
 TIMEOUT = 600
 # A shard's watchdog grows with its expected seconds (#970): a runner some 10 % slow killed a flat 600 s shard
-# mid-suite with no hang. CI's half 2 expects about 721 s a shard (#1577), and a slow runner took 880 s on one, so
-# the cap keeps the 1.5x margin there. It still fails a hang: at most SHARD_TIMEOUT_CAP, under CI's 25-minute job.
+# mid-suite with no hang. CI's half 2 expects about 721 s a shard (#1577), and a slow runner took 880 s on one,
+# hence the cap. It still fails a hang: at most SHARD_TIMEOUT_CAP, under CI's 25-minute job.
+# The expected seconds a watchdog is set by are the slowest of each suite's last RECENT_RUNS times, not its last
+# time alone (#1804): after a fast main run (668 s a shard) the watchdog fell to 1015 s, under what main's own slow
+# runner had taken that morning (1024 s), and killed a PR's honest shard. The shards are still balanced by the last.
+# On CI the cap is also the floor: a history fills only from green runs, and #1805's first run restored a file with
+# none, the fast run's times alone, so it was killed at 1015 s again. CI's watchdog is the cap from its first run,
+# which still cuts a hang under the 25-minute job; the history sets it on a PC. The cap leaves a 1024 s run only
+# about 11 % (1140 s): a runner slower still needs a higher cap (with the job's limit) or another shard.
 SHARD_TIMEOUT_MARGIN = 1.5
 SHARD_TIMEOUT_CAP = 1140
+RECENT_RUNS = 10
 
 
 def shard_timeout(expected_seconds: float) -> float:
-    """A shard's timeout: TIMEOUT, or SHARD_TIMEOUT_MARGIN x its expected seconds when longer, at most the cap."""
-    return min(SHARD_TIMEOUT_CAP, max(TIMEOUT, expected_seconds * SHARD_TIMEOUT_MARGIN))
+    """A shard's timeout: TIMEOUT, or SHARD_TIMEOUT_MARGIN x its expected seconds when longer, at most the cap; on CI
+    the cap (#1804)."""
+    floor = SHARD_TIMEOUT_CAP if IS_CI else TIMEOUT
+    return min(SHARD_TIMEOUT_CAP, max(floor, expected_seconds * SHARD_TIMEOUT_MARGIN))
 
 REPORT_DIR = OUT / "gdunit"
 REPORT_RES = "res://tools/out/gdunit"  # REPORT_DIR as GdUnit4's -rd takes it
@@ -486,8 +497,13 @@ def suite_times(report: Path) -> dict[str, float]:
 
 
 # TIMES holds a map per clock: real-time seconds under SUITES_KEY (what the shards of verify and CI are balanced by)
-# and seconds at --fixed-fps under FIXED_KEY (#280), so a fixed-fps run never skews a real-time plan.
+# and seconds at --fixed-fps under FIXED_KEY (#280), so a fixed-fps run never skews a real-time plan. Beside each,
+# under recent_key(key), a suite's last RECENT_RUNS times, oldest first: the watchdog's figure (#1804).
 SUITES_KEY, FIXED_KEY = "suites", "fixed_fps"
+
+
+def recent_key(key: str) -> str:
+    return f"{key}_recent"
 
 
 def _load_file(path: Path) -> dict[str, object]:
@@ -506,9 +522,20 @@ def _load_times(path: Path, key: str = SUITES_KEY) -> dict[str, float]:
         return {}
 
 
+def _load_recent(path: Path, key: str = SUITES_KEY) -> dict[str, list[float]]:
+    suites = _load_file(path).get(recent_key(key))
+    try:
+        if not isinstance(suites, dict):
+            return {}
+        return {str(k): [float(t) for t in v] for k, v in suites.items() if isinstance(v, list)}
+    except (ValueError, TypeError):
+        return {}
+
+
 def record_times(reports: list[Path], key: str = SUITES_KEY) -> None:
     """Merge the suites' seconds of a run into TIMES under `key` (a suite this run did not run keeps its last time;
-    one whose script is gone is dropped); every other key of the file is kept. Every run records, a run of named
+    one whose script is gone is dropped) and append them to the suites' recent times (the last RECENT_RUNS; a suite
+    with none yet starts from its last time); every other key of the file is kept. Every run records, a run of named
     paths too."""
     found: dict[str, float] = {}
     for report in reports:
@@ -516,8 +543,16 @@ def record_times(reports: list[Path], key: str = SUITES_KEY) -> None:
     if not found:
         return
     data = _load_file(TIMES)
-    merged = {**_load_times(TIMES, key), **found}
-    data[key] = {k: v for k, v in sorted(merged.items()) if (ROOT / k.removeprefix("res://")).is_file()}
+    last, recent = _load_times(TIMES, key), _load_recent(TIMES, key)
+    for res, seconds in found.items():
+        recent[res] = ((recent.get(res) or ([last[res]] if res in last else [])) + [seconds])[-RECENT_RUNS:]
+    merged = {**last, **found}
+
+    def kept(res: str) -> bool:
+        return (ROOT / res.removeprefix("res://")).is_file()
+
+    data[key] = {k: v for k, v in sorted(merged.items()) if kept(k)}
+    data[recent_key(key)] = {k: v for k, v in sorted(recent.items()) if kept(k)}
     try:
         ensure_out()
         TIMES.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8", newline="\n")
@@ -551,6 +586,15 @@ def read_times(key: str = SUITES_KEY) -> tuple[dict[str, float], str]:
         names = used[0].as_posix() if len(used) == 1 else f"{len(used)} other checkouts merged by suite"
         return merged, f"{names} (this checkout has no times yet)"
     return {}, "no times yet: every suite counts the same"
+
+
+def slowest_times(key: str = SUITES_KEY) -> dict[str, float]:
+    """Each suite's slowest of its recent times and its last time in this checkout's TIMES: what a shard's watchdog
+    is set by (#1804). Empty in a checkout with no times yet."""
+    slowest = _load_times(TIMES, key)
+    for res, recent in _load_recent(TIMES, key).items():
+        slowest[res] = max([*recent, slowest.get(res, 0.0)])
+    return slowest
 
 
 def estimates(files: list[str], suites: dict[str, list[str]], times: dict[str, float]) -> dict[str, float]:
@@ -768,12 +812,21 @@ class ShardRun:
     expected_seconds: float
     engine_args: list[str] = field(default_factory=list)  # FIXED_FPS_ARGS for a fixed-fps shard (#280)
     own_user: bool = True  # False for shards in turn: each takes the default user://, as one process does
+    slowest_seconds: float = 0.0  # by its suites' slowest recent times (#1804)
     result: Result | None = None
     error: str = ""
 
     @property
     def timeout(self) -> float:
-        return shard_timeout(self.expected_seconds)
+        return shard_timeout(max(self.expected_seconds, self.slowest_seconds))
+
+    @property
+    def slowest(self) -> str:
+        """The plan line's note of the slowest recent seconds when they set the watchdog, else nothing (on CI the
+        watchdog is the cap)."""
+        if IS_CI or round(self.slowest_seconds) <= round(self.expected_seconds):
+            return ""
+        return f" ({self.slowest_seconds:.0f}s by each suite's slowest recent time)"
 
     @property
     def clock(self) -> str:
@@ -834,8 +887,12 @@ def run_shards(
     plan = split_shards(costs, fixed, count)
     if in_turn:
         plan.sort(key=lambda shard: shard[1])  # the real-time shard first: shard 1, the fixed-fps one shard 2
+    # The watchdog's seconds: each suite at its planning cost or its slowest recent time on its clock, the larger.
+    slowest, slowest_fixed = slowest_times(), slowest_times(FIXED_KEY)
+    watch = {res: max(cost, (slowest_fixed if res in fixed else slowest).get(res, 0.0)) for res, cost in costs.items()}
     runs = [
-        ShardRun(i, scripts, sum(costs[s] for s in scripts), list(FIXED_FPS_ARGS) if at_fps else [], not in_turn)
+        ShardRun(i, scripts, sum(costs[s] for s in scripts), list(FIXED_FPS_ARGS) if at_fps else [], not in_turn,
+                 slowest_seconds=sum(watch[s] for s in scripts))
         for i, (scripts, at_fps) in enumerate(plan, 1)
     ]
     if in_turn:
@@ -845,8 +902,8 @@ def run_shards(
         say(f"test: {count} GdUnit4 processes at once ({why}), {len(suites)} suites balanced by {source}")
     for shard in runs:
         n = sum(s in suites for s in shard.scripts)
-        say(f"        shard {shard.index}: {n} suites, about {shard.expected_seconds:.0f}s by those times{shard.clock}, "
-            f"timeout {shard.timeout:.0f}s")  # fmt: skip
+        say(f"        shard {shard.index}: {n} suites, about {shard.expected_seconds:.0f}s by those times{shard.slowest}"
+            f"{shard.clock}, timeout {shard.timeout:.0f}s")  # fmt: skip
     shutil.rmtree(SHARD_USER, ignore_errors=True)
     _run_parallel(runs, at_once=not in_turn)
     return _judge_shards(runs, suites)

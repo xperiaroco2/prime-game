@@ -75,6 +75,7 @@ class Fixture(unittest.TestCase):
         self.calls: list[dict[str, Any]] = []
         self.behaviour: dict[int, dict[str, Any]] = {}
         self.seconds: dict[str, float] = {}
+        self.takes: dict[int, float] = {}  # a shard's wall seconds: past its timeout, the watchdog kills it
         self.siblings = ""
         patches = [
             mock.patch.object(gdunit, "ROOT", root),
@@ -88,6 +89,7 @@ class Fixture(unittest.TestCase):
             mock.patch.object(gdunit, "godot", self.fake_godot),
             mock.patch.object(gdunit, "git", side_effect=lambda *a, **k: common.Result(0, self.siblings, False, 0.0)),
             mock.patch.dict(os.environ, {gdunit.SHARDS_VAR: ""}),
+            mock.patch.object(gdunit, "IS_CI", False),  # CI runs these tests too: a test opts in to CI's floor
             # No listed suite here, so a run without paths is real-time throughout (FixedFpsTest lists two).
             mock.patch.object(gdunit, "FIXED_FPS_SUITES", ()),
         ]
@@ -111,11 +113,14 @@ class Fixture(unittest.TestCase):
         # GdUnit4 reports no suite that has no test case (a base class).
         suites = [f for f in files if SUITES.get(f) and f not in how.get("drop", ())]
         report = self.root / args[args.index("-rd") + 1].removeprefix("res://") / "report_1"
+        takes = self.takes.get(index, 2.0)
+        if takes > timeout:  # the watchdog kills the process, which writes no results.xml
+            return common.Result(-9, "", True, timeout)
         if not how.get("crash"):  # a crashed process writes no results.xml
             report.mkdir(parents=True)
             text = results_xml(suites, how.get("fail", ""), self.seconds)
             (report / "results.xml").write_text(text, encoding="utf-8")
-        return common.Result(how.get("rc", 0), how.get("out", ""), how.get("timed_out", False), 2.0)
+        return common.Result(how.get("rc", 0), how.get("out", ""), how.get("timed_out", False), takes)
 
     def run_test(self, **kwargs: Any) -> tuple[int, str]:
         out = io.StringIO()
@@ -213,6 +218,57 @@ class ShardRunTest(Fixture):
         rc, text = self.run_test(shards=2)
         self.assertEqual(rc, 1, text)
         self.assertIn("shard 1: timed out after 795s", text)
+
+    def run_heavy(self, seconds: float, takes: float = 2.0) -> tuple[int, str]:
+        """A run in 2 shards whose heavy suite (alone in shard 1) records `seconds`, its shard taking `takes`."""
+        self.seconds, self.takes = {"res://tests/integration/c_test.gd": seconds}, {1: takes}
+        self.calls.clear()
+        return self.run_test(shards=2)
+
+    def test_a_fast_run_does_not_cut_the_watchdog_below_a_recent_slow_run(self) -> None:
+        # #1804: main's slow run took 1024 s on shard 1 under a 1140 s watchdog; its next run was fast (677 s), so
+        # the watchdog fell to 1015 s and killed a PR's shard 1 that did the slow run's work on a slow runner.
+        self.assertEqual(self.run_heavy(1024.0)[0], 0)
+        self.assertEqual(self.run_heavy(677.0)[0], 0)
+        rc, text = self.run_heavy(677.0, takes=1024.0)
+        self.assertEqual(rc, 0, text)
+        self.assertEqual(sorted(call["timeout"] for call in self.calls), [gdunit.TIMEOUT, gdunit.SHARD_TIMEOUT_CAP])
+        self.assertIn("shard 1: 1 suites, about 677s by those times (1024s by each suite's slowest recent time), "
+                      f"timeout {gdunit.SHARD_TIMEOUT_CAP}s", text)  # fmt: skip
+
+    def test_a_hang_is_still_cut_after_a_slow_run(self) -> None:
+        self.assertEqual(self.run_heavy(1024.0)[0], 0)
+        rc, text = self.run_heavy(677.0, takes=5000.0)
+        self.assertEqual(rc, 1, text)
+        self.assertIn(f"shard 1: timed out after {gdunit.SHARD_TIMEOUT_CAP}s", text)
+
+    def test_on_ci_a_file_without_history_still_gives_a_slow_runner_the_cap(self) -> None:
+        # #1805's own first CI run: the cached file came from before the history, holding the fast run's 677 s only,
+        # so the watchdog was 1015 s and killed an honest shard again. On CI the cap is the floor from the first run.
+        (self.root / "tools" / "out" / "logs").mkdir(parents=True)
+        times = {"suites": {**dict.fromkeys(SUITES, 1.0), "res://tests/integration/c_test.gd": 677.0}}
+        (self.root / "tools" / "out" / "logs" / "gdunit-times.json").write_text(json.dumps(times), encoding="utf-8")
+        with mock.patch.object(gdunit, "IS_CI", True):
+            rc, text = self.run_heavy(677.0, takes=1024.0)
+            self.assertEqual(rc, 0, text)
+            self.assertEqual({call["timeout"] for call in self.calls}, {gdunit.SHARD_TIMEOUT_CAP})
+            rc, text = self.run_heavy(677.0, takes=5000.0)
+            self.assertEqual(rc, 1, text)
+            self.assertIn(f"shard 1: timed out after {gdunit.SHARD_TIMEOUT_CAP}s", text)
+
+    def test_a_slow_run_ages_out_after_the_recent_runs(self) -> None:
+        self.assertEqual(self.run_heavy(1024.0)[0], 0)
+        for _ in range(gdunit.RECENT_RUNS):
+            self.assertEqual(self.run_heavy(500.0)[0], 0)
+        times = json.loads(gdunit.TIMES.read_text(encoding="utf-8"))
+        self.assertEqual(times["suites_recent"]["res://tests/integration/c_test.gd"], [500.0] * gdunit.RECENT_RUNS)
+        rc, text = self.run_heavy(500.0)
+        self.assertEqual(rc, 0, text)
+        self.assertIn("shard 1: 1 suites, about 500s by those times, timeout 750s", text)
+        # Under the cap the 1.5x margin holds: a shard that hangs past it is cut there.
+        rc, text = self.run_heavy(500.0, takes=800.0)
+        self.assertEqual(rc, 1, text)
+        self.assertIn("shard 1: timed out after 750s", text)
 
     def test_a_real_time_run_plans_a_suite_known_only_at_fixed_fps_by_the_speed_up(self) -> None:
         c, d = "res://tests/integration/c_test.gd", "res://tests/integration/d_test.gd"
@@ -470,6 +526,22 @@ class PlanTest(Fixture):
             {"res://tests/unit/a_test.gd": 7.5, "res://tests/unit/b_test.gd": 2.0},
         )
 
+    def test_the_recent_times_start_from_the_last_time_and_forget_deleted_suites(self) -> None:
+        # A file from before #1804 holds the last times only: each becomes its suite's first recent time.
+        a, b, gone = "res://tests/unit/a_test.gd", "res://tests/unit/b_test.gd", "res://tests/unit/gone_test.gd"
+        report = self.root / "results.xml"
+        report.write_text(results_xml([a], seconds={a: 7.5}), encoding="utf-8")
+        gdunit.TIMES.parent.mkdir(parents=True)
+        gdunit.TIMES.write_text(json.dumps({"suites": {a: 9.0, b: 2.0, gone: 3.0}}), encoding="utf-8")
+        gdunit.record_times([report])
+        self.assertEqual(json.loads(gdunit.TIMES.read_text(encoding="utf-8"))["suites_recent"], {a: [9.0, 7.5]})
+        self.assertEqual(gdunit.slowest_times(), {a: 9.0, b: 2.0})
+        # A history grows by the run's time, and a deleted suite's history goes; a value that is no list is dropped.
+        recent = {a: [5.0], gone: [3.0, 4.0], b: "12"}
+        gdunit.TIMES.write_text(json.dumps({"suites": {a: 5.0}, "suites_recent": recent}), encoding="utf-8")
+        gdunit.record_times([report])
+        self.assertEqual(json.loads(gdunit.TIMES.read_text(encoding="utf-8"))["suites_recent"], {a: [5.0, 7.5]})
+
 
 class FixedFpsTest(Fixture):
     """`test --fixed-fps` (#280): the listed suites at fixed fps in shards of their own, by default in a run without
@@ -606,7 +678,7 @@ class FixedFpsTest(Fixture):
             [["--headless", "--fixed-fps", "60", "-s", "res://addons/gdUnit4/bin/GdUnitCmdTool.gd",
               "--ignoreHeadlessMode", "-c", "-a", "res://tests/unit", "-rd", "res://tools/out/gdunit", "-rc", "1"]],
         )  # fmt: skip
-        self.assertEqual(sorted(self.times()), ["fixed_fps"])
+        self.assertEqual(sorted(self.times()), ["fixed_fps", "fixed_fps_recent"])
 
     def test_named_paths_with_the_flag_run_at_fixed_fps_in_every_shard(self) -> None:
         # Named paths in shards: every suite runs at fixed fps, the listed ones and the rest alike.
@@ -619,7 +691,19 @@ class FixedFpsTest(Fixture):
             self.assertLess(args.index("--fixed-fps"), args.index("-s"))
         ran = sorted(s for call in self.calls for s in call["selected"] if SUITES.get(s))
         self.assertEqual(ran, [self.C, self.D, self.A, self.B])
-        self.assertEqual(sorted(self.times()), ["fixed_fps"])
+        self.assertEqual(sorted(self.times()), ["fixed_fps", "fixed_fps_recent"])
+
+    def test_a_fixed_fps_shards_watchdog_reads_the_fixed_fps_history(self) -> None:
+        # #1804: the listed suites' slow real-time history (900 s each) must not set the watchdog of the shard that
+        # runs them at fixed fps (a few seconds), nor a fast fixed-fps history that of a real-time shard.
+        (self.root / "tools" / "out" / "logs").mkdir(parents=True)
+        times = {"suites": {self.A: 1.0, self.B: 1.0}, "suites_recent": {self.C: [900.0], self.D: [900.0]},
+                 "fixed_fps": {self.C: 2.0, self.D: 3.0}, "fixed_fps_recent": {self.C: [2.0], self.D: [3.0]}}  # fmt: skip
+        (self.root / "tools" / "out" / "logs" / "gdunit-times.json").write_text(json.dumps(times), encoding="utf-8")
+        rc, text = self.run_test(shards=3, fixed_fps=True)
+        self.assertEqual(rc, 0, text)
+        self.assertTrue(self.fixed_calls())
+        self.assertEqual({call["timeout"] for call in self.fixed_calls()}, {gdunit.TIMEOUT})
 
     def test_the_flag_without_paths_and_one_process_at_a_time_runs_the_two_in_turn(self) -> None:
         # Before #341 this refused (a fixed-fps shard of its own needed a second process at once): now it runs the
@@ -642,7 +726,8 @@ class FixedFpsTest(Fixture):
         self.assertEqual(rc, 0, text)
         self.assertEqual(len(self.fixed_calls()), 1)
         self.assertIn(f"by their real-time seconds / {gdunit.FIXED_FPS_SPEEDUP:g}", text)
-        self.assertEqual(self.times(), {"suites": old, "fixed_fps": {self.C: 2.0, self.D: 3.0}})
+        times = self.times()
+        self.assertEqual((times["suites"], times["fixed_fps"]), (old, {self.C: 2.0, self.D: 3.0}))
         self.assertEqual(self.run_test(shards=3, fixed_fps=False)[0], 0)  # a real-time run keeps the fixed-fps map
         self.assertEqual(self.times()["fixed_fps"], {self.C: 2.0, self.D: 3.0})
         self.assertEqual(self.times()["suites"][self.C], 2.0)

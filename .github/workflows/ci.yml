@@ -106,7 +106,8 @@ jobs:
       # Python, the checksum-checked Godot build and gdtoolkit from the pins; nightly.yml uses the same action.
       - uses: ./.github/actions/setup-toolchain
 
-      # The last run's per-suite GdUnit4 seconds, by which `test` balances its shards (tools/runner/gdunit.py, #182).
+      # The last run's per-suite GdUnit4 seconds, by which `test` balances its shards (tools/runner/gdunit.py, #182),
+      # and each suite's last 10 (gdunit keeps them for a PC's shard watchdog; on CI the watchdog is the cap, #1804).
       # A new key every run, saved after a green job: a run restores the newest one of its branch, else of main's.
       # Only the parts that run `test`'s halves read and write them, so no other part saves a stale copy; each under
       # keys of its own (#980: two jobs saving one key race, and the second save is lost), restoring its own part's
