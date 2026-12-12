@@ -107,7 +107,7 @@ jobs:
       - uses: ./.github/actions/setup-toolchain
 
       # The last run's per-suite GdUnit4 seconds, by which `test` balances its shards (tools/runner/gdunit.py, #182),
-      # and each suite's last 10, whose slowest set the shard watchdog (#1804), so the file carries them run to run.
+      # and each suite's last 10, whose slowest set the shard watchdog on a PC (#1804; on CI it is the cap).
       # A new key every run, saved after a green job: a run restores the newest one of its branch, else of main's.
       # Only the parts that run `test`'s halves read and write them, so no other part saves a stale copy; each under
       # keys of its own (#980: two jobs saving one key race, and the second save is lost), restoring its own part's

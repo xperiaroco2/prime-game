@@ -641,7 +641,8 @@ worktree's editor copies the two keys into `project.godot`: `check` fails; delet
 `PRIME_TEST_SHARDS`), balanced by the last per-suite times (`tools/out/logs/gdunit-times.json`), each with its own
 `user://`; the merged `results.xml` is counted against a one-process scan, so every suite ran exactly once. A
 shard's watchdog is 1.5x its seconds by each suite's slowest of the last 10 runs, at least 600 s and at most
-`gdunit.SHARD_TIMEOUT_CAP` (#1804: a fast run must not lower it under a slow runner's honest shard). `test
+`gdunit.SHARD_TIMEOUT_CAP`; on CI the cap itself (#1804: a fast run must not lower it under a slow runner's honest
+shard, and a history fills only from green runs). `test
 <paths>` is one process unless `--shards`. `PRIME_TEST_HALF=1|2` makes `test --repeat` run one half (the nightly split).
 
 ### 11.20 The frame-bound suites at fixed fps

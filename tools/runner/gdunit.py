@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .common import (
+    IS_CI,
     LOGS,
     OUT,
     ROOT,
@@ -44,16 +45,20 @@ TIMEOUT = 600
 # The expected seconds a watchdog is set by are the slowest of each suite's last RECENT_RUNS times, not its last
 # time alone (#1804): after a fast main run (668 s a shard) the watchdog fell to 1015 s, under what main's own slow
 # runner had taken that morning (1024 s), and killed a PR's honest shard. The shards are still balanced by the last.
-# So on CI half 2's watchdog is the cap itself: 1.5x of a slow run is past it, and the cap leaves such a run only
-# about 11 % (1140 s over 1024 s). A runner slower still needs a higher cap (with the job's limit) or another shard.
+# On CI the cap is also the floor: a history fills only from green runs, and #1805's first run restored a file with
+# none, the fast run's times alone, so it was killed at 1015 s again. CI's watchdog is the cap from its first run,
+# which still cuts a hang under the 25-minute job; the history sets it on a PC. The cap leaves a 1024 s run only
+# about 11 % (1140 s): a runner slower still needs a higher cap (with the job's limit) or another shard.
 SHARD_TIMEOUT_MARGIN = 1.5
 SHARD_TIMEOUT_CAP = 1140
 RECENT_RUNS = 10
 
 
 def shard_timeout(expected_seconds: float) -> float:
-    """A shard's timeout: TIMEOUT, or SHARD_TIMEOUT_MARGIN x its expected seconds when longer, at most the cap."""
-    return min(SHARD_TIMEOUT_CAP, max(TIMEOUT, expected_seconds * SHARD_TIMEOUT_MARGIN))
+    """A shard's timeout: TIMEOUT, or SHARD_TIMEOUT_MARGIN x its expected seconds when longer, at most the cap; on CI
+    the cap (#1805)."""
+    floor = SHARD_TIMEOUT_CAP if IS_CI else TIMEOUT
+    return min(SHARD_TIMEOUT_CAP, max(floor, expected_seconds * SHARD_TIMEOUT_MARGIN))
 
 REPORT_DIR = OUT / "gdunit"
 REPORT_RES = "res://tools/out/gdunit"  # REPORT_DIR as GdUnit4's -rd takes it

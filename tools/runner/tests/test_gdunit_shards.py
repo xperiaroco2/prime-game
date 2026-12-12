@@ -89,6 +89,7 @@ class Fixture(unittest.TestCase):
             mock.patch.object(gdunit, "godot", self.fake_godot),
             mock.patch.object(gdunit, "git", side_effect=lambda *a, **k: common.Result(0, self.siblings, False, 0.0)),
             mock.patch.dict(os.environ, {gdunit.SHARDS_VAR: ""}),
+            mock.patch.object(gdunit, "IS_CI", False),  # CI runs these tests too: a test opts in to CI's floor
             # No listed suite here, so a run without paths is real-time throughout (FixedFpsTest lists two).
             mock.patch.object(gdunit, "FIXED_FPS_SUITES", ()),
         ]
@@ -240,6 +241,20 @@ class ShardRunTest(Fixture):
         rc, text = self.run_heavy(677.0, takes=5000.0)
         self.assertEqual(rc, 1, text)
         self.assertIn(f"shard 1: timed out after {gdunit.SHARD_TIMEOUT_CAP}s", text)
+
+    def test_on_ci_a_file_without_history_still_gives_a_slow_runner_the_cap(self) -> None:
+        # #1805's own first CI run: the cached file came from before the history, holding the fast run's 677 s only,
+        # so the watchdog was 1015 s and killed an honest shard again. On CI the cap is the floor from the first run.
+        (self.root / "tools" / "out" / "logs").mkdir(parents=True)
+        times = {"suites": {**dict.fromkeys(SUITES, 1.0), "res://tests/integration/c_test.gd": 677.0}}
+        (self.root / "tools" / "out" / "logs" / "gdunit-times.json").write_text(json.dumps(times), encoding="utf-8")
+        with mock.patch.object(gdunit, "IS_CI", True):
+            rc, text = self.run_heavy(677.0, takes=1024.0)
+            self.assertEqual(rc, 0, text)
+            self.assertEqual({call["timeout"] for call in self.calls}, {gdunit.SHARD_TIMEOUT_CAP})
+            rc, text = self.run_heavy(677.0, takes=5000.0)
+            self.assertEqual(rc, 1, text)
+            self.assertIn(f"shard 1: timed out after {gdunit.SHARD_TIMEOUT_CAP}s", text)
 
     def test_a_slow_run_ages_out_after_the_recent_runs(self) -> None:
         self.assertEqual(self.run_heavy(1024.0)[0], 0)
