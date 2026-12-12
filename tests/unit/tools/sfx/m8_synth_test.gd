@@ -47,6 +47,30 @@ func test_each_sound_starts_at_once_and_fits_its_band() -> void:
 		assert_int(first).override_failure_message(label).is_between(0, by)
 
 
+func test_the_dock_s_kick_out_sounds_as_the_table_throws_the_ball() -> void:
+	# The unlit dock's sound (#1761) plays at the catch; the table holds the ball dock_hold_s, then
+	# throws it, so its kick-out (the loudest rise after the thud) lands there, not while it sits.
+	var spec := load("res://levels/pinball/pinball_table_spec.tres") as PinballTableSpec
+	var values: PackedFloat32Array = Synth.samples(&"pinball_dock")
+	var window := roundi(0.005 * Synth.EngineSynth.RATE)
+	var levels: Array[float] = []
+	for start in range(0, values.size() - window, window):
+		var sum := 0.0
+		for i in window:
+			sum += values[start + i] * values[start + i]
+		levels.append(sqrt(sum / window))
+	var kick := 0
+	var best := 0.0
+	# The thud's own attack is the first 0.15 s; past it, the largest jump over the 20 ms before.
+	for i in range(30, levels.size()):
+		var before := maxf(maxf(levels[i - 4], levels[i - 3]), maxf(levels[i - 2], levels[i - 1]))
+		var rise := levels[i] / maxf(before, 0.0001)
+		if rise > best:
+			best = rise
+			kick = i
+	assert_float(kick * 0.005).is_equal_approx(spec.dock_hold_s, 0.03)
+
+
 func test_a_render_is_the_same_every_time() -> void:
 	for sound: StringName in [&"hit_fist", &"respawn", &"engine_charging", &"timer_tick"]:
 		assert_that(Synth.samples(sound)).is_equal(Synth.samples(sound))

@@ -128,7 +128,7 @@ critics scored them, and the files are the recommended take of each with the cri
   a C major chord of bells over a brass C5.
 - `pinball_save.wav` (0.3 s, peak 0.3, SHA-256 `cf0826f8d2a7b8dea7f757f1b291196a2198227ddf63c714141c54c8873e6d9e`):
   a ball saved, a short beep of two notes up, G5 to C6.
-- `pinball_dock.wav` (0.58 s, peak 0.6, SHA-256 `84aa126499fce54f1dc8724ddab1f716eee1540c97cb64ca164cf6497ff69b6f`):
+- `pinball_dock.wav` (1.32 s, peak 0.6, SHA-256 `f497106eda5c0999e1f790b3c35a7058ef16180f2da69406ce8449bd2411831a`):
   the unlit dock, the engineer's "dull thud with the ball kick-out" (2026-12-12): the ball lands in the saucer with a
-  dull thud and a short metal clonk, the kicker knocks it out (a low knock sweeping up, a solenoid's click) and it
-  rolls away; take b of two, the fresh critic's pick with its fixes.
+  dull thud and a short metal clonk; after the table's 1 s hold the kicker knocks it out (a low knock sweeping up, a
+  solenoid's click) and it rolls away; take b of two, the fresh critic's pick with its fixes.

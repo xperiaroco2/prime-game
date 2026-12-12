@@ -10,6 +10,9 @@ const G5 := 783.99
 const C6 := 1046.5
 const E6 := 1318.5
 const G4 := 392.0
+## The table's hold of a ball in the dock (levels/pinball/pinball_table_spec.tres's dock_hold_s):
+## the dock's sound plays at the catch, its kick-out when the table throws the ball.
+const DOCK_HOLD_S := 1.0
 
 
 ## A pop bumper, b: a rubber "thwop" (a short sweep down from 450 Hz) under a solenoid's snap and a
@@ -366,50 +369,58 @@ func _pinball_save_b() -> PackedFloat32Array:
 
 
 ## The dock unlit, a (the engineer's word on #1761, 2026-12-12: "a dull thud with the ball
-## kick-out"): the ball drops into the saucer, a dull low thud; a beat later the kicker's solenoid
-## knocks it out with a short click, and the ball rolls off, a faint low rumble.
+## kick-out"): the ball drops into the saucer, a dull low thud; the table holds it DOCK_HOLD_S, then
+## the kicker's solenoid knocks it out with a short click, and the ball rolls off, a faint rumble.
 func _pinball_dock_a() -> PackedFloat32Array:
-	var out := _buf(0.75)
-	_thud(out, 0.0, 120.0, 1.0, SEED + 140)
-	_thud(out, 0.3, 190.0, 0.8, SEED + 141)
+	var out := _buf(DOCK_HOLD_S + 0.45)
+	_thud(out, 0.0, 120.0, 1.0, SEED + 170)
+	_thud(out, DOCK_HOLD_S, 190.0, 0.8, SEED + 171)
 	_noise(
 		out,
-		0.3,
+		DOCK_HOLD_S,
 		0.025,
 		1.2,
 		Vector2(0.0005, 0.006),
 		Shape.BAND,
 		Vector2(2400.0, 1800.0),
 		2.5,
-		SEED + 142
+		SEED + 172
 	)
 	_noise(
 		out,
-		0.36,
+		DOCK_HOLD_S + 0.06,
 		0.38,
 		0.35,
 		Vector2(0.03, 0.12),
 		Shape.LOW,
 		Vector2(500.0, 250.0),
 		0.8,
-		SEED + 143
+		SEED + 173
 	)
 	return out
 
 
-## The dock unlit, b (the fresh critic's pick, with its fixes): the ball lands in the saucer, a dull
-## thud with a short metal clonk (the cup); the kicker knocks it out, a low knock sweeping up with a
-## solenoid's click, and it rolls away at once.
+## The dock unlit, b (the fresh critic's pick, with its fixes): the ball lands in the saucer, a
+## dull thud with a short metal clonk (the cup); the table holds it DOCK_HOLD_S, then the kicker
+## knocks it out, a low knock sweeping up with a solenoid's click, and it rolls away at once.
 func _pinball_dock_b() -> PackedFloat32Array:
-	var out := _buf(0.58)
+	var out := _buf(DOCK_HOLD_S + 0.32)
 	_thud(out, 0.0, 130.0, 1.0, SEED + 144)
 	_fm(out, 0.0, 0.12, 330.0, 300.0, 1.4, 1.5, 0.001, 0.025, 0.3)
 	_tone(
-		out, 0.26, 0.09, Vector2(110.0, 240.0), Vector2(0.002, 0.03), 0.7, 0.0, Wave.SQUARE, 700.0
+		out,
+		DOCK_HOLD_S,
+		0.09,
+		Vector2(110.0, 240.0),
+		Vector2(0.002, 0.03),
+		0.7,
+		0.0,
+		Wave.SQUARE,
+		700.0
 	)
 	_noise(
 		out,
-		0.26,
+		DOCK_HOLD_S,
 		0.03,
 		1.0,
 		Vector2(0.0005, 0.008),
@@ -418,7 +429,7 @@ func _pinball_dock_b() -> PackedFloat32Array:
 		2.0,
 		SEED + 145
 	)
-	_whoosh(out, 0.29, 0.24, 300.0, 700.0, 0.4, SEED + 146)
+	_whoosh(out, DOCK_HOLD_S + 0.03, 0.24, 300.0, 700.0, 0.4, SEED + 146)
 	return out
 
 

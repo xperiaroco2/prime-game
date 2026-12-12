@@ -5385,12 +5385,12 @@ predicted. `PinballViews` (`client/world/pinball_views.gd`, in `ItemWorld` after
     the skill shot `PINBALL_SKILL`; else by kind: `lane` `PINBALL_LANE` (`PINBALL_LANES`, the chord, when the state
     folded with the moment shows no lane lit with its game's ball in play: the hit lit the last of them; two ticks
     folded in one frame may miss it), `orbit` `PINBALL_ORBIT` (a combo too), `pop` `PINBALL_BUMPER`, `sling`
-    `PINBALL_SLING`, `drop` `PINBALL_DROP`, `dock` `PINBALL_DOCK` (the unlit dock's 500: a dull thud and the ball's
-    kick-out), `spinner` one `PINBALL_SPINNER` a turn (its points over its target's points in the own mode,
-    `turns_of`), ticked at most `SPIN_HZ` 12 a second and at most `MOST_SPINS` 4 behind; anything else nothing. One
-    cue of each id a frame.
-    The flipper, launch, drain and best stay the state's edges; a drain is `in_play` down with a ball fewer (a saved
-    ball keeps its count: its beep alone, then its relaunch's launch); points alone play nothing.
+    `PINBALL_SLING`, `drop` `PINBALL_DROP`, `dock` `PINBALL_DOCK` (the unlit dock's 500: a dull thud and, the table's
+    `dock_hold_s` later in the file, the ball's kick-out), `spinner` one `PINBALL_SPINNER` a turn (its points over its
+    target's points in the own mode, `turns_of`), ticked at most `SPIN_HZ` 12 a second and at most `MOST_SPINS` 4
+    behind; anything else nothing. One cue of each id a frame. The flipper, launch, drain and best stay the state's
+    edges; a drain is `in_play` down with a ball fewer (a saved ball keeps its count: its beep alone, then its
+    relaunch's launch); points alone play nothing.
   Every number is in `PinballFeel` (client feel, never a game number). `tests/harness/pinball_play` draws the lights,
   the pops and the backbox's text line too (its clip).
 - **Provisional** (the engineer's taste): keys Z and Slash, the close-up's fov 50 and ease 0.6 s, the gap and
