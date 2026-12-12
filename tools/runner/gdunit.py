@@ -44,6 +44,8 @@ TIMEOUT = 600
 # The expected seconds a watchdog is set by are the slowest of each suite's last RECENT_RUNS times, not its last
 # time alone (#1804): after a fast main run (668 s a shard) the watchdog fell to 1015 s, under what main's own slow
 # runner had taken that morning (1024 s), and killed a PR's honest shard. The shards are still balanced by the last.
+# So on CI half 2's watchdog is the cap itself: 1.5x of a slow run is past it, and the cap leaves such a run only
+# about 11 % (1140 s over 1024 s). A runner slower still needs a higher cap (with the job's limit) or another shard.
 SHARD_TIMEOUT_MARGIN = 1.5
 SHARD_TIMEOUT_CAP = 1140
 RECENT_RUNS = 10
@@ -518,7 +520,9 @@ def _load_times(path: Path, key: str = SUITES_KEY) -> dict[str, float]:
 def _load_recent(path: Path, key: str = SUITES_KEY) -> dict[str, list[float]]:
     suites = _load_file(path).get(recent_key(key))
     try:
-        return {str(k): [float(t) for t in v] for k, v in suites.items()} if isinstance(suites, dict) else {}
+        if not isinstance(suites, dict):
+            return {}
+        return {str(k): [float(t) for t in v] for k, v in suites.items() if isinstance(v, list)}
     except (ValueError, TypeError):
         return {}
 
@@ -816,7 +820,7 @@ class ShardRun:
         """The plan line's note of the slowest recent seconds when they set the watchdog, else nothing."""
         if round(self.slowest_seconds) <= round(self.expected_seconds):
             return ""
-        return f" ({self.slowest_seconds:.0f}s by the slowest of the last {RECENT_RUNS} runs)"
+        return f" ({self.slowest_seconds:.0f}s by each suite's slowest recent time)"
 
     @property
     def clock(self) -> str:

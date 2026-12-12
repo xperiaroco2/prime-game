@@ -232,8 +232,8 @@ class ShardRunTest(Fixture):
         rc, text = self.run_heavy(677.0, takes=1024.0)
         self.assertEqual(rc, 0, text)
         self.assertEqual(sorted(call["timeout"] for call in self.calls), [gdunit.TIMEOUT, gdunit.SHARD_TIMEOUT_CAP])
-        self.assertIn("shard 1: 1 suites, about 677s by those times (1024s by the slowest of the last "
-                      f"{gdunit.RECENT_RUNS} runs), timeout {gdunit.SHARD_TIMEOUT_CAP}s", text)  # fmt: skip
+        self.assertIn("shard 1: 1 suites, about 677s by those times (1024s by each suite's slowest recent time), "
+                      f"timeout {gdunit.SHARD_TIMEOUT_CAP}s", text)  # fmt: skip
 
     def test_a_hang_is_still_cut_after_a_slow_run(self) -> None:
         self.assertEqual(self.run_heavy(1024.0)[0], 0)
@@ -511,18 +511,21 @@ class PlanTest(Fixture):
             {"res://tests/unit/a_test.gd": 7.5, "res://tests/unit/b_test.gd": 2.0},
         )
 
-
     def test_the_recent_times_start_from_the_last_time_and_forget_deleted_suites(self) -> None:
         # A file from before #1804 holds the last times only: each becomes its suite's first recent time.
-        a, b = "res://tests/unit/a_test.gd", "res://tests/unit/b_test.gd"
+        a, b, gone = "res://tests/unit/a_test.gd", "res://tests/unit/b_test.gd", "res://tests/unit/gone_test.gd"
         report = self.root / "results.xml"
         report.write_text(results_xml([a], seconds={a: 7.5}), encoding="utf-8")
         gdunit.TIMES.parent.mkdir(parents=True)
-        old = {a: 9.0, b: 2.0, "res://tests/unit/gone_test.gd": 3.0}
-        gdunit.TIMES.write_text(json.dumps({"suites": old}), encoding="utf-8")
+        gdunit.TIMES.write_text(json.dumps({"suites": {a: 9.0, b: 2.0, gone: 3.0}}), encoding="utf-8")
         gdunit.record_times([report])
         self.assertEqual(json.loads(gdunit.TIMES.read_text(encoding="utf-8"))["suites_recent"], {a: [9.0, 7.5]})
         self.assertEqual(gdunit.slowest_times(), {a: 9.0, b: 2.0})
+        # A history grows by the run's time, and a deleted suite's history goes; a value that is no list is dropped.
+        recent = {a: [5.0], gone: [3.0, 4.0], b: "12"}
+        gdunit.TIMES.write_text(json.dumps({"suites": {a: 5.0}, "suites_recent": recent}), encoding="utf-8")
+        gdunit.record_times([report])
+        self.assertEqual(json.loads(gdunit.TIMES.read_text(encoding="utf-8"))["suites_recent"], {a: [5.0, 7.5]})
 
 
 class FixedFpsTest(Fixture):
@@ -674,6 +677,18 @@ class FixedFpsTest(Fixture):
         ran = sorted(s for call in self.calls for s in call["selected"] if SUITES.get(s))
         self.assertEqual(ran, [self.C, self.D, self.A, self.B])
         self.assertEqual(sorted(self.times()), ["fixed_fps", "fixed_fps_recent"])
+
+    def test_a_fixed_fps_shards_watchdog_reads_the_fixed_fps_history(self) -> None:
+        # #1804: the listed suites' slow real-time history (900 s each) must not set the watchdog of the shard that
+        # runs them at fixed fps (a few seconds), nor a fast fixed-fps history that of a real-time shard.
+        (self.root / "tools" / "out" / "logs").mkdir(parents=True)
+        times = {"suites": {self.A: 1.0, self.B: 1.0}, "suites_recent": {self.C: [900.0], self.D: [900.0]},
+                 "fixed_fps": {self.C: 2.0, self.D: 3.0}, "fixed_fps_recent": {self.C: [2.0], self.D: [3.0]}}  # fmt: skip
+        (self.root / "tools" / "out" / "logs" / "gdunit-times.json").write_text(json.dumps(times), encoding="utf-8")
+        rc, text = self.run_test(shards=3, fixed_fps=True)
+        self.assertEqual(rc, 0, text)
+        self.assertTrue(self.fixed_calls())
+        self.assertEqual({call["timeout"] for call in self.fixed_calls()}, {gdunit.TIMEOUT})
 
     def test_the_flag_without_paths_and_one_process_at_a_time_runs_the_two_in_turn(self) -> None:
         # Before #341 this refused (a fixed-fps shard of its own needed a second process at once): now it runs the
