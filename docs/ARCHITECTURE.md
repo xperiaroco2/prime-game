@@ -3271,7 +3271,7 @@ against literal strings, the content names and the font's glyphs are §4.7.48.
 - **The copy deck.** The texts are the UI repo's copy deck, `copy/strings.csv` of xperiaroco2/prime-game-ui, in
   Godot's CSV format (`keys,en,uk,?plural,?context`; its rules in that repo's `copy/README.md`).
   `tools\run.cmd ui-copy <tag>` (AGENT_WORKFLOW §11.27) copies it at a release tag into `client/i18n/strings.csv`, byte for byte, with
-  `client/i18n/strings.lock.json` (repo, tag, commit, sha256); now `ui-2.5.5`, 369 keys in 375 rows. Never edit the
+  `client/i18n/strings.lock.json` (repo, tag, commit, sha256); now `ui-2.5.10`, 382 keys in 388 rows. Never edit the
   deck here: a change goes to the UI repo, a new tag, then `ui-copy`.
 - **The translations.** Godot's import writes `strings.en.translation` and `strings.uk.translation` beside the deck
   (gitignored: every import rebuilds them); `project.godot`'s `[internationalization]` lists both, so every run loads
@@ -5334,27 +5334,25 @@ predicted. `PinballViews` (`client/world/pinball_views.gd`, in `ItemWorld` after
   under `PeerBudget`'s 20): a change inside the gap waits, never dropped (a tap in one gap sends both edges a gap
   apart; more changes merge into the newest). Reconcile: when `PinballState` still differs from the last state sent
   `RECONCILE_MSEC` 500 ms after the last send (above a slow round trip) and nothing waits, it goes again.
-- **The display.** `PinballDisplay`: four `Label3D` lines on the display marker: the best and its owner's name on
-  top, during a game the big score in the middle and the balls left and the multiplier (`Balls 2   ×3`) below
-  (#1760), re-texted only on a change (or language). The owner's name is in the owner's
-  roster body colour, found by name (`PinballState` carries a name, not a peer): only a name exactly one roster member
-  has gets a colour; else neutral. Captions are deck keys (`pinball.best`, `pinball.balls`; raw until the deck has
-  them, #150) followed by the number. An event's text takes the middle for `PinballFeel.TEXT_S` 2 s (#1760):
-  `show_moment` gives a moment's (the multiball's launch, else the jackpot with the mode's `jackpot_points`, the skill
-  shot with `+skill_points`, the combo, a ball saved; a plain hit has none), and the state's edges give the
-  multiplier's rise (`×3`) and a ball's end, its `bonus` counted up over `BONUS_COUNT_S` 1.5 s (only when the state
-  added it to the score: a game left mid-ball keeps the last ball's `bonus` and counts nothing); keys
-  `pinball.multiball`, `.jackpot`, `.skill_shot`, `.combo`, `.saved`, `.bonus` (raw until the UI lane's deck rows
-  land: dotted keys need no `literals_allowed.txt` line). The state's own effects (the multiplier's `×3`, the bonus
-  count, and the lights' drain dim) start on the `PinballState`'s receipt, up to the render delay before the ball is
-  seen there; only the moments wait for their ball. The lines lie on the art screen (#1721): `SCREEN_M` 66 x 38 cm
-  centred on the marker, one row per line inside its 2 cm margin. The four share one pixel size (`shared_pixel`): the
-  largest, at most `PIXEL_M`, at which the rows fit the height and the best's and game's texts (measured with Label3D's
-  font, outline included) fit the width, so they keep their ratio; only an owner's name or a middle text wider than
-  its row shrinks alone (`_layout`). The look is the game's UI theme: the best and the score in `ToyDisplayOnLight`,
-  owner and game in
-  `ToyChipLineOnDarkText`, no outline; the owner's name keeps its colour (on CI's Git LFS stand-in fonts the engine's
-  fallback font draws and is measured instead: `has_ui_fonts`).
+- **The display.** `PinballDisplay`: four `Label3D` lines on the display marker: the best and its owner's name on top,
+  during a game the big score in the middle and the balls left and the multiplier (`Balls 2   ×3`) below (#1760),
+  re-texted only on a change (or language). The owner's name is in the owner's roster body colour, found by name
+  (`PinballState` carries a name, not a peer): only a name exactly one roster member has gets a colour; else neutral.
+  Captions are deck keys (`pinball.best`, `pinball.balls`; raw until the deck has them, #150) followed by the number. An
+  event's text takes the middle for `PinballFeel.TEXT_S` 2 s (#1760): `show_moment` gives a moment's (the multiball's
+  launch, else the jackpot with the mode's `jackpot_points`, the skill shot with `+skill_points`, the combo, a ball
+  saved; a plain hit has none), and the state's edges give the multiplier's rise (`×3`) and a ball's end, its `bonus`
+  counted up over `BONUS_COUNT_S` 1.5 s (only when the state added it to the score: a game left mid-ball keeps the last
+  ball's `bonus` and counts nothing); keys `pinball.multiball`, `.jackpot`, `.skill_shot`, `.combo`, `.saved`, `.bonus`
+  (the deck's since `ui-2.5.10`: MULTIBALL, JACKPOT, SKILL SHOT, COMBO, BALL SAVED, BONUS, the engineer's words). The
+  state's own effects (the multiplier's `×3`, the bonus count, and the lights' drain dim) start on the `PinballState`'s
+  receipt, up to the render delay before the ball is seen there; only the moments wait for their ball. The lines lie on
+  the art screen (#1721): `SCREEN_M` 66 x 38 cm centred on the marker, one row per line inside its 2 cm margin. The four
+  share one pixel size (`shared_pixel`): the largest, at most `PIXEL_M`, at which the rows fit the height and the best's
+  and game's texts (measured with Label3D's font, outline included) fit the width, so they keep their ratio; only an
+  owner's name or a middle text wider than its row shrinks alone (`_layout`). The look is the game's UI theme: the best
+  and the score in `ToyDisplayOnLight`, owner and game in `ToyChipLineOnDarkText`, no outline; the owner's name keeps
+  its colour (on CI's Git LFS stand-in fonts the engine's fallback font draws and is measured instead: `has_ui_fonts`).
 - **The feedback** (#1760, the decision page of #1741). Each `PinballMoment` (§4.2) folded after the views first looked
   (`ClientPinball.moments_since`; a joiner plays none from before) waits for its ball: the render tick's lag behind the
   snapshots' (`ball_tick`), at most `PinballFeel.MOST_LAG_S` 0.3 s; then `PinballViews.play_moment` (a moment of another

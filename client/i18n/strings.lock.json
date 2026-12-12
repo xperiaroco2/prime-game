@@ -1,8 +1,8 @@
 {
   "repo": "xperiaroco2/prime-game-ui",
-  "tag": "ui-2.5.9",
-  "commit": "2948ad74ca5e440a13cdb4c5d30c673bb559a418",
+  "tag": "ui-2.5.10",
+  "commit": "cf1cba14bd7931f1bb85af3c3195e6f6f6ee5a50",
   "files": {
-    "strings.csv": "39b71c15ca36c41ce521db6678308ae7ad42042f4e8e1007daecbc7259e0f099"
+    "strings.csv": "3f1e005a791cef5b1e9d4a69eb31081367e33be0546fd659147f12dc9ea609bd"
   }
 }
