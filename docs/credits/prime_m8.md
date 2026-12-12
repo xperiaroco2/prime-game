@@ -104,8 +104,8 @@ render_step_takes.gd`); the files are take a, the recommended one; his pick is p
 
 The pinball's hits and goals (#1761, the decision page of #1741: its feedback table's sounds): `m8_pinball_takes.gd`
 has two takes of each, rendered by `tools/sfx/render_pinball_takes.gd` for a listening page; two fresh-context
-critics scored them, and the files are the recommended take of each with the critics' fixes, until the engineer
-picks by ear (#1761). Notes in C major, as the drain's and the best's.
+critics scored them, and the files are the recommended take of each with the critics' fixes, the engineer's pick
+(2026-12-12, #1761). Notes in C major, as the drain's and the best's.
 - `pinball_sling.wav` (0.1 s, peak 0.8, SHA-256 `1c50c2c376609de6c152c82b222309b16a878747278ab2837a8f6b2160c3a6f3`):
   a sling's click, a bright snap and a tight rubber "tack".
 - `pinball_drop.wav` (0.3 s, peak 0.75, SHA-256 `83eb87eebe4113895403bbb449177506ad7bce9c9947c0a6adcd25eb2b09c7a1`):
@@ -128,6 +128,7 @@ picks by ear (#1761). Notes in C major, as the drain's and the best's.
   a C major chord of bells over a brass C5.
 - `pinball_save.wav` (0.3 s, peak 0.3, SHA-256 `cf0826f8d2a7b8dea7f757f1b291196a2198227ddf63c714141c54c8873e6d9e`):
   a ball saved, a short beep of two notes up, G5 to C6.
-- `pinball_dock.wav` (0.5 s, peak 0.6, SHA-256 `6cb71a5dd7e9ff7b62d27a71a84ef6757901592b7522cffd87c610b0dd0f33e3`):
-  the unlit dock holding the ball, a placeholder until the engineer names its sound: #1674's pop and bright bell of
-  every hit (the bumper's take a), the same bytes as `pinball_bumper.wav` had before #1761.
+- `pinball_dock.wav` (0.58 s, peak 0.6, SHA-256 `84aa126499fce54f1dc8724ddab1f716eee1540c97cb64ca164cf6497ff69b6f`):
+  the unlit dock, the engineer's "dull thud with the ball kick-out" (2026-12-12): the ball lands in the saucer with a
+  dull thud and a short metal clonk, the kicker knocks it out (a low knock sweeping up, a solenoid's click) and it
+  rolls away; take b of two, the fresh critic's pick with its fixes.

@@ -5,8 +5,8 @@ extends RefCounted
 ## by ear on a listening page of 61 takes (2026-11-23, "все по рекомендаціях": every recommended
 ## take); the rest were dropped. The ten footsteps (#1746) are take a of m8_step_takes.gd until
 ## he picks between a and b on render_step_takes.gd's page. The pinball's hits and goals (#1761)
-## are the takes of m8_pinball_takes.gd two fresh critics recommended, until he picks on
-## render_pinball_takes.gd's page.
+## are the takes of m8_pinball_takes.gd fresh critics recommended, his pick on
+## render_pinball_takes.gd's page (2026-12-12).
 
 const EngineSynth := preload("res://tools/sfx/engine_synth.gd")
 const FOLDER := "res://assets/audio/prime_m8/"
@@ -38,7 +38,7 @@ const PICKS: Dictionary[StringName, StringName] = {
 	&"pinball_drain": &"pinball_drain_a",
 	&"pinball_best": &"pinball_best_a",
 	# The pinball's hits and goals (#1761, m8_pinball_takes.gd; the bumper's take b replaces #1674's
-	# sound of every hit): the takes the fresh critics recommended, for the engineer's ear.
+	# sound of every hit): the takes the fresh critics recommended, the engineer's pick (2026-12-12).
 	&"pinball_sling": &"pinball_sling_a",
 	&"pinball_drop": &"pinball_drop_b",
 	&"pinball_spinner": &"pinball_spinner_a",
@@ -49,9 +49,8 @@ const PICKS: Dictionary[StringName, StringName] = {
 	&"pinball_multiball": &"pinball_multiball_a",
 	&"pinball_jackpot": &"pinball_jackpot_b",
 	&"pinball_save": &"pinball_save_a",
-	# The unlit dock's placeholder: #1674's bell of every hit (the bumper's take a), until the
-	# engineer names its sound.
-	&"pinball_dock": &"pinball_bumper_a",
+	# The unlit dock: his "dull thud with the ball kick-out" (2026-12-12), the fresh critic's take.
+	&"pinball_dock": &"pinball_dock_b",
 	&"mirror_open": &"mirror_open_a",
 	&"engine_gill_open": &"engine_gill_open_a",
 	&"engine_gill_shut": &"engine_gill_shut_a",
