@@ -5660,12 +5660,13 @@ punch_default in the package's default colour), the eye in the ship's hall. Test
 No new event, row or rule: every M8 moment that was silent plays the engineer's picked sound (every recommended take
 of 61 heard), each from what the own client already receives, cut at the hearing range and muffled (§4.7.43) unless
 it is the own player's alone.
-- **The files.** `assets/audio/prime_m8/`, 27 mono WAVs via LFS, the project's own synthesis (`tools/sfx/m8_synth.gd`'s
-  `PICKS`: each file a take function of `m8_life_takes.gd`, `m8_lobby_takes.gd` or `m8_engine_takes.gd` over
-  `synth_voices.gd`; `tools/sfx/render_m8_sounds.gd` renders them seeded, the same bytes every render;
-  `docs/credits/prime_m8.md`). `sfx-check`'s `life`, `lobby` and `timer` categories take them beside `item` (swings)
-  and `task` (`engine*`). `engine_charging.wav` imports with a forward loop. `SfxSet` plays each under its file name's
-  id; the swing (`SoundChooser.SWING`) and the short circuit (`ENGINE_ZAP`) are M8 files.
+- **The files.** `assets/audio/prime_m8/`, 48 mono WAVs via LFS, the project's own synthesis (`tools/sfx/m8_synth.gd`'s
+  `PICKS`: each file a take function of `m8_life_takes.gd`, `m8_lobby_takes.gd`, `m8_engine_takes.gd`,
+  `m8_step_takes.gd` or `m8_pinball_takes.gd` over `synth_voices.gd`; `tools/sfx/render_m8_sounds.gd` renders them
+  seeded, the same bytes every render; `docs/credits/prime_m8.md`). `sfx-check`'s `life`, `lobby` and `timer` categories
+  take them beside `item` (swings) and `task` (`engine*`). `engine_charging.wav` imports with a forward loop. `SfxSet`
+  plays each under its file name's id; the swing (`SoundChooser.SWING`) and the short circuit (`ENGINE_ZAP`) are M8
+  files.
 - **Events** (`SoundChooser.source`): a `Swung` whose swinger holds a two-handed item (`heavy_hand`: the own model's
   hand, the mode's `ItemKind.is_two_handed`) `SWING_HEAVY`; any `KnockedDown` in play but a breaker's short circuit
   `KNOCKDOWN` at the body; `Died`'s `DEATH` and `Respawned`'s `RESPAWN` at their `position` (nothing on
