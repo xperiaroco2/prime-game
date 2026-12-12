@@ -60,8 +60,8 @@ const DRINK := &"drink"
 ## hit's own (#1761, the decision page of #1741): a pop bumper's pop, a sling's click, a drop
 ## target's clack, a spinner's tick a turn, a top lane's ding and the chord of all three lit, an
 ## orbit's (or a combo's) whoosh, the skill shot's fanfare, the multiball's launch siren, the
-## jackpot's big hit, a ball saved's short beep; the unlit dock's (a placeholder: #1674's bell of
-## every hit, until the engineer names its sound).
+## jackpot's big hit, a ball saved's short beep; the unlit dock's dull thud and the ball's kick-out
+## (the engineer's word, 2026-12-12).
 const PINBALL_FLIPPER := &"pinball_flipper"
 const PINBALL_BUMPER := &"pinball_bumper"
 const PINBALL_LAUNCH := &"pinball_launch"

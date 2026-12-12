@@ -35,6 +35,8 @@ const TAKES: Dictionary[StringName, Array] = {
 	&"pinball_jackpot_b": [Takes, "_pinball_jackpot_b"],
 	&"pinball_save_a": [Takes, "_pinball_save_a"],
 	&"pinball_save_b": [Takes, "_pinball_save_b"],
+	&"pinball_dock_a": [Takes, "_pinball_dock_a"],
+	&"pinball_dock_b": [Takes, "_pinball_dock_b"],
 }
 
 

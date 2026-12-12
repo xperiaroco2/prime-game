@@ -365,6 +365,63 @@ func _pinball_save_b() -> PackedFloat32Array:
 	return out
 
 
+## The dock unlit, a (the engineer's word on #1761, 2026-12-12: "a dull thud with the ball
+## kick-out"): the ball drops into the saucer, a dull low thud; a beat later the kicker's solenoid
+## knocks it out with a short click, and the ball rolls off, a faint low rumble.
+func _pinball_dock_a() -> PackedFloat32Array:
+	var out := _buf(0.75)
+	_thud(out, 0.0, 120.0, 1.0, SEED + 140)
+	_thud(out, 0.3, 190.0, 0.8, SEED + 141)
+	_noise(
+		out,
+		0.3,
+		0.025,
+		1.2,
+		Vector2(0.0005, 0.006),
+		Shape.BAND,
+		Vector2(2400.0, 1800.0),
+		2.5,
+		SEED + 142
+	)
+	_noise(
+		out,
+		0.36,
+		0.38,
+		0.35,
+		Vector2(0.03, 0.12),
+		Shape.LOW,
+		Vector2(500.0, 250.0),
+		0.8,
+		SEED + 143
+	)
+	return out
+
+
+## The dock unlit, b (the fresh critic's pick, with its fixes): the ball lands in the saucer, a dull
+## thud with a short metal clonk (the cup); the kicker knocks it out, a low knock sweeping up with a
+## solenoid's click, and it rolls away at once.
+func _pinball_dock_b() -> PackedFloat32Array:
+	var out := _buf(0.58)
+	_thud(out, 0.0, 130.0, 1.0, SEED + 144)
+	_fm(out, 0.0, 0.12, 330.0, 300.0, 1.4, 1.5, 0.001, 0.025, 0.3)
+	_tone(
+		out, 0.26, 0.09, Vector2(110.0, 240.0), Vector2(0.002, 0.03), 0.7, 0.0, Wave.SQUARE, 700.0
+	)
+	_noise(
+		out,
+		0.26,
+		0.03,
+		1.0,
+		Vector2(0.0005, 0.008),
+		Shape.BAND,
+		Vector2(1600.0, 1200.0),
+		2.0,
+		SEED + 145
+	)
+	_whoosh(out, 0.29, 0.24, 300.0, 700.0, 0.4, SEED + 146)
+	return out
+
+
 ## A brass note at `at` s for `length` s on `f`: a saw low-passed, swelling in fast, with a
 ## little vibrato, its decay's time constant `decay` times its length.
 func _brass(

@@ -5385,18 +5385,18 @@ predicted. `PinballViews` (`client/world/pinball_views.gd`, in `ItemWorld` after
     the skill shot `PINBALL_SKILL`; else by kind: `lane` `PINBALL_LANE` (`PINBALL_LANES`, the chord, when the state
     folded with the moment shows no lane lit with its game's ball in play: the hit lit the last of them; two ticks
     folded in one frame may miss it), `orbit` `PINBALL_ORBIT` (a combo too), `pop` `PINBALL_BUMPER`, `sling`
-    `PINBALL_SLING`, `drop` `PINBALL_DROP`, `dock` `PINBALL_DOCK` (the unlit dock's 500; a placeholder, #1674's bell),
-    `spinner` one `PINBALL_SPINNER` a turn (its points over its target's points in the own mode, `turns_of`), ticked
-    at most `SPIN_HZ` 12 a second and at most `MOST_SPINS` 4 behind; anything else nothing. One cue of each id a frame.
+    `PINBALL_SLING`, `drop` `PINBALL_DROP`, `dock` `PINBALL_DOCK` (the unlit dock's 500: a dull thud and the ball's
+    kick-out), `spinner` one `PINBALL_SPINNER` a turn (its points over its target's points in the own mode,
+    `turns_of`), ticked at most `SPIN_HZ` 12 a second and at most `MOST_SPINS` 4 behind; anything else nothing. One
+    cue of each id a frame.
     The flipper, launch, drain and best stay the state's edges; a drain is `in_play` down with a ball fewer (a saved
     ball keeps its count: its beep alone, then its relaunch's launch); points alone play nothing.
   Every number is in `PinballFeel` (client feel, never a game number). `tests/harness/pinball_play` draws the lights,
   the pops and the backbox's text line too (its clip).
 - **Provisional** (the engineer's taste): keys Z and Slash, the close-up's fov 50 and ease 0.6 s, the gap and
   reconcile times, the display sizes (44/40/80/36); the greybox table's looks, the inserts' discs and colours, the
-  feedback's numbers past the decision page's (80 ms, 1 s, 2 s) and the strips' surface; the hits' and goals' sounds
-  (the critics' recommended takes until his pick, `render_pinball_takes.gd`'s page), the dock's and the spinner's
-  rate. The cabinet, table art and
+  feedback's numbers past the decision page's (80 ms, 1 s, 2 s) and the strips' surface; the spinner's rate (the
+  hits' and goals' sounds are his pick of 2026-12-12, `render_pinball_takes.gd`'s page). The cabinet, table art and
   markers are the approved art's (#1702; the close-up 0.1 m nearer the player so the playfield's front edge is in
   frame).
 - **Tests.** `tests/unit/client/world/pinball_ball_track_test.gd`, `pinball_keys_test.gd`,
