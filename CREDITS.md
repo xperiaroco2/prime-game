@@ -276,7 +276,7 @@ not import. Each file's "what" is in its folder's `LICENCES.json`.
 - **AI generated:** false (sums of sines, FM pairs and seeded filtered noise in code; no generative model)
 - **Public repo OK:** true (own work)
 
-47 WAV files, mono 44.1 kHz 16-bit, each with its mean taken out and scaled to its peak. The engineer picked the
+48 WAV files, mono 44.1 kHz 16-bit, each with its mean taken out and scaled to its peak. The engineer picked the
 27 moments' files by ear from 61 takes on a listening page (2026-11-23, "все по рекомендаціях по звуку": the recommended take of
 every moment; #1674). `SfxSet` (`client/audio/`) plays each under the id of its file name (ARCHITECTURE §4.7.43).
 - `hit_fist.wav` (0.35 s, peak 0.8, SHA-256 `2d060007dd4c585f897c46ab966de9b68112dec3f8ca4e8aa51db6788f95d7be`):
@@ -393,6 +393,9 @@ picks by ear (#1761). Notes in C major, as the drain's and the best's.
   a C major chord of bells over a brass C5.
 - `pinball_save.wav` (0.3 s, peak 0.3, SHA-256 `cf0826f8d2a7b8dea7f757f1b291196a2198227ddf63c714141c54c8873e6d9e`):
   a ball saved, a short beep of two notes up, G5 to C6.
+- `pinball_dock.wav` (0.5 s, peak 0.6, SHA-256 `6cb71a5dd7e9ff7b62d27a71a84ef6757901592b7522cffd87c610b0dd0f33e3`):
+  the unlit dock holding the ball, a placeholder until the engineer names its sound: #1674's pop and bright bell of
+  every hit (the bumper's take a), the same bytes as `pinball_bumper.wav` had before #1761.
 
 ## prime-game: the ship engine's placeholder sounds
 

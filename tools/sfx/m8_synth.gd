@@ -49,6 +49,9 @@ const PICKS: Dictionary[StringName, StringName] = {
 	&"pinball_multiball": &"pinball_multiball_a",
 	&"pinball_jackpot": &"pinball_jackpot_b",
 	&"pinball_save": &"pinball_save_a",
+	# The unlit dock's placeholder: #1674's bell of every hit (the bumper's take a), until the
+	# engineer names its sound.
+	&"pinball_dock": &"pinball_bumper_a",
 	&"mirror_open": &"mirror_open_a",
 	&"engine_gill_open": &"engine_gill_open_a",
 	&"engine_gill_shut": &"engine_gill_shut_a",
@@ -100,6 +103,7 @@ const PEAKS: Dictionary[StringName, float] = {
 	&"pinball_multiball": 0.5,
 	&"pinball_jackpot": 0.85,
 	&"pinball_save": 0.3,
+	&"pinball_dock": 0.6,
 	&"mirror_open": 0.45,
 	&"engine_gill_open": 0.55,
 	&"engine_gill_shut": 0.6,
