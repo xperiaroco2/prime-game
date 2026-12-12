@@ -38,13 +38,28 @@ func test_each_change_of_one_game_plays_its_sound_at_the_table() -> void:
 	# Points alone (each hit sounds from its moment, never from the score).
 	_state({"in_play": true, "score": 100})
 	assert_array(_due()).is_empty()
-	_state({"score": 100})
+	# The ball lost: out of play with a ball fewer.
+	_state({"score": 100, "balls_left": 2})
 	assert_array(_due()).contains_exactly([SfxSet.PINBALL_DRAIN])
-	_state({"score": 100, "best": 100})
+	_state({"score": 100, "balls_left": 2, "best": 100})
 	assert_array(_due()).contains_exactly([SfxSet.PINBALL_BEST])
 	_state({"right": true})
 	var cues := _sounds.due(_pinball, AT)
 	assert_that(cues[0]["position"]).is_equal(AT)
+
+
+## A ball the save brings back keeps its count: no drain, its moment's beep, then its relaunch.
+## The last ball's end (the game over, no balls left) is a drain.
+func test_a_saved_ball_beeps_and_never_drains() -> void:
+	_state({"in_play": true})
+	_due()
+	_state({"in_play": false})
+	_sounds.hit(_moment({"saved": true, "target": ""}), &"")
+	assert_array(_due()).contains_exactly([SfxSet.PINBALL_SAVE])
+	_state({"in_play": true})
+	assert_array(_due()).contains_exactly([SfxSet.PINBALL_LAUNCH])
+	_state({"in_play": false, "balls_left": 0, "player": -1})
+	assert_array(_due()).contains_exactly([SfxSet.PINBALL_DRAIN])
 
 
 func test_a_new_game_and_a_state_told_again_play_nothing() -> void:
