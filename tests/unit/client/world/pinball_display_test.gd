@@ -1,8 +1,9 @@
 extends GdUnitTestSuite
 ## The pinball machine's display (#1400, ARCHITECTURE §4.7.63): the best score and its owner's
 ## name in the owner's roster colour (neutral for an owner gone or a name two members share), the
-## game's score and balls while one is on, the deck keys' captions (raw until the deck has them),
-## re-texted when the best is beaten.
+## game's big score in the middle and its balls and multiplier below while one is on, the deck
+## keys' captions (raw until the deck has them), re-texted when the best is beaten; an event's text
+## takes the middle for PinballFeel.TEXT_S (#1760).
 
 var _display: PinballDisplay
 var _model: ClientModel
@@ -29,6 +30,7 @@ func test_the_best_and_its_owner_in_the_owner_s_colour() -> void:
 	assert_str(_display.owner_name.text).is_equal("Bo")
 	assert_object(_display.owner_name.modulate).is_equal(BodyColours.of(5))
 	assert_bool(_display.game.visible).is_false()
+	assert_bool(_display.score.visible).is_false()
 
 
 ## #1752 (the engineer's (a)): before any best the top line is the deck's "No record yet", never
@@ -89,7 +91,7 @@ func _check_fit(case: String) -> void:
 	# Inside the screen's margin: the trim stays clear.
 	var screen := Rect2(-PinballDisplay.SCREEN_M * 0.5, PinballDisplay.SCREEN_M)
 	assert_bool(screen.grow(-PinballDisplay.SCREEN_MARGIN_M + 0.0001).encloses(inner)).is_true()
-	var lines: Array[Label3D] = [_display.best, _display.owner_name, _display.game]
+	var lines: Array[Label3D] = [_display.best, _display.owner_name, _display.score, _display.game]
 	for i in lines.size():
 		var line := lines[i]
 		var row := _display.row_of(i)
@@ -127,9 +129,9 @@ func _check_fit(case: String) -> void:
 			)
 
 
-## #1721: an everyday game keeps the lines' sizes in ratio, in both languages: all three draw at
-## the one shared pixel size (none shrunk for its width), so the best's line stays the largest,
-## the game's the smallest.
+## #1721: an everyday game keeps the lines' sizes in ratio, in both languages: all four draw at
+## the one shared pixel size (none shrunk for its width), so the score's line (#1760) is the
+## largest, then the best's and the owner's, the game's the smallest.
 func test_an_everyday_game_keeps_the_sizes_in_ratio() -> void:
 	add_child(_display)
 	_model.pinball.best = 120
@@ -145,13 +147,14 @@ func test_an_everyday_game_keeps_the_sizes_in_ratio() -> void:
 		var shared := _display.shared_pixel
 		assert_float(shared).is_greater(0.0)
 		assert_float(shared).is_less_equal(PinballDisplay.PIXEL_M)
-		for line: Label3D in [_display.best, _display.owner_name, _display.game]:
+		for line: Label3D in [_display.best, _display.owner_name, _display.score, _display.game]:
 			(
 				assert_float(line.pixel_size)
 				. override_failure_message("%s (%s): %s" % [line.name, locale, line.text])
 				. is_equal_approx(shared, 1e-7)
 			)
 	var tall := func(line: Label3D) -> float: return line.get_aabb().size.y
+	assert_float(tall.call(_display.score) as float).is_greater(tall.call(_display.best) as float)
 	assert_float(tall.call(_display.best) as float).is_greater(
 		tall.call(_display.owner_name) as float
 	)
@@ -177,9 +180,11 @@ func test_the_lines_wear_the_ui_pack_s_font_and_colours() -> void:
 	else:
 		assert_object(_display.best.font).is_not_same(_display.game.font)
 		assert_object(_display.best.font).is_same(theme.get_font(&"font", PinballDisplay.BEST_LOOK))
-	assert_object(_display.best.modulate).is_equal(
-		theme.get_color(&"font_color", PinballDisplay.BEST_LOOK)
-	)
+		assert_object(_display.score.font).is_same(_display.best.font)
+	for line: Label3D in [_display.best, _display.score]:
+		assert_object(line.modulate).is_equal(
+			theme.get_color(&"font_color", PinballDisplay.BEST_LOOK)
+		)
 	for line: Label3D in [_display.owner_name, _display.game]:
 		if PinballDisplay.has_ui_fonts():
 			assert_object(line.font).is_same(theme.get_font(&"font", PinballDisplay.LINE_LOOK))
@@ -189,7 +194,7 @@ func test_the_lines_wear_the_ui_pack_s_font_and_colours() -> void:
 	assert_object(PinballDisplay.neutral()).is_equal(
 		theme.get_color(&"font_color", PinballDisplay.LINE_LOOK)
 	)
-	for line: Label3D in [_display.best, _display.owner_name, _display.game]:
+	for line: Label3D in [_display.best, _display.owner_name, _display.score, _display.game]:
 		assert_int(line.outline_size).override_failure_message(line.name).is_equal(0)
 
 
@@ -217,19 +222,22 @@ func test_a_new_best_re_texts_the_display() -> void:
 	assert_object(_display.owner_name.modulate).is_equal(BodyColours.of(5))
 
 
-func test_a_game_on_shows_its_score_and_balls_left() -> void:
+## #1760: the score big in the middle, the balls left and the multiplier below it.
+func test_a_game_on_shows_its_score_balls_left_and_multiplier() -> void:
 	_model.pinball.player = 1
 	_model.pinball.in_play = true
 	_model.pinball.score = 70
 	_model.pinball.balls_left = 2
+	_model.pinball.multiplier = 1
 	_display.show_state(_model)
+	assert_bool(_display.score.visible).is_true()
+	assert_str(_display.score.text).is_equal("70")
 	assert_bool(_display.game.visible).is_true()
-	assert_str(_display.game.text).is_equal(
-		"%s 70   %s 2" % [tr(&"pinball.score"), tr(&"pinball.balls")]
-	)
+	assert_str(_display.game.text).is_equal("%s 2   ×1" % tr(&"pinball.balls"))
 	_model.pinball.clear_match()
 	_display.show_state(_model)
 	assert_bool(_display.game.visible).is_false()
+	assert_bool(_display.score.visible).is_false()
 
 
 func test_a_seated_player_s_score_shows_before_the_launch_and_between_balls() -> void:
@@ -256,6 +264,88 @@ func test_the_captions_are_deck_keys_shown_raw_until_the_deck_has_them() -> void
 func test_no_model_shows_nothing() -> void:
 	_display.show_state(null)
 	assert_bool(_display.visible).is_false()
+
+
+## #1760: a moment's text takes the middle for PinballFeel.TEXT_S, then the score is back; the
+## multiball's launch wins over the rest, the skill shot and the jackpot carry their points.
+func test_a_moment_s_text_takes_the_middle_for_its_seconds() -> void:
+	var rules := PinballRules.new()
+	rules.skill_points = 5000
+	rules.jackpot_points = 10000
+	_display.rules = rules
+	_model.pinball.player = 1
+	_model.pinball.in_play = true
+	_model.pinball.score = 70
+	_display.show_state(_model)
+	_display.show_moment({"skill": true})
+	_display.show_state(_model)
+	assert_str(_display.score.text).is_equal("%s +5000" % tr(&"pinball.skill_shot"))
+	_display._process(PinballFeel.TEXT_S + 0.01)
+	_display.show_state(_model)
+	assert_str(_display.score.text).is_equal("70")
+	var texts := {
+		{"jackpot": true}: "%s 10000" % tr(&"pinball.jackpot"),
+		{"multiball": true, "jackpot": true}: tr(&"pinball.multiball"),
+		{"combo": true}: tr(&"pinball.combo"),
+		{"saved": true}: tr(&"pinball.saved"),
+		{"target": &"pop"}: "",
+	}
+	for moment: Dictionary in texts:
+		assert_str(PinballDisplay.moment_text(moment, rules)).is_equal(texts[moment] as String)
+	# A plain hit leaves the score showing.
+	_display.show_moment({"target": &"pop"})
+	_display.show_state(_model)
+	assert_str(_display.score.text).is_equal("70")
+
+
+## #1760: from the state, the multiplier's rise shows "×N" and a ball's end counts its bonus up
+## over PinballFeel.BONUS_COUNT_S; a new game's state starts no text.
+func test_the_multiplier_s_rise_and_the_bonus_count_show_from_the_state() -> void:
+	_model.pinball.game = 4
+	_model.pinball.player = 1
+	_model.pinball.in_play = true
+	_model.pinball.balls_left = 3
+	_display.show_state(_model)
+	_model.pinball.multiplier = 3
+	_display.show_state(_model)
+	assert_str(_display.score.text).is_equal("×3")
+	_display._process(PinballFeel.TEXT_S + 0.01)
+	_model.pinball.in_play = false
+	_model.pinball.balls_left = 2
+	# The host adds the ball's bonus to the score in the same state.
+	_model.pinball.bonus = 900
+	_model.pinball.score = 900
+	_display.show_state(_model)
+	assert_str(_display.score.text).is_equal("%s 0" % tr(&"pinball.bonus"))
+	_display._process(PinballFeel.BONUS_COUNT_S * 0.5)
+	_display.show_state(_model)
+	assert_str(_display.score.text).is_equal("%s 450" % tr(&"pinball.bonus"))
+	_display._process(PinballFeel.BONUS_COUNT_S * 0.5)
+	_display.show_state(_model)
+	assert_str(_display.score.text).is_equal("%s 900" % tr(&"pinball.bonus"))
+	_display._process(PinballFeel.TEXT_S)
+	_display.show_state(_model)
+	assert_str(_display.score.text).is_equal("900")
+	_model.pinball.game = 5
+	_model.pinball.multiplier = 5
+	_display.show_state(_model)
+	assert_str(_display.score.text).is_equal("900")
+
+
+## A game ended mid-ball (the player walked away) keeps the last ball's bonus in the state but adds
+## nothing to the score: no bonus count, the score stays.
+func test_a_game_left_mid_ball_counts_no_old_bonus() -> void:
+	_model.pinball.game = 4
+	_model.pinball.player = 1
+	_model.pinball.in_play = true
+	_model.pinball.balls_left = 2
+	_model.pinball.score = 1500
+	_model.pinball.bonus = 900
+	_display.show_state(_model)
+	_model.pinball.player = -1
+	_model.pinball.in_play = false
+	_display.show_state(_model)
+	assert_str(_display.event_now()).is_empty()
 
 
 func _member(peer: int, member_name: String, colour: int) -> void:

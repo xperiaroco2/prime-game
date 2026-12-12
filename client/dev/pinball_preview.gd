@@ -5,7 +5,10 @@ extends Node3D
 ## body colour. `stage` picks the view: "close_up" (the own player seated: the close-up lens at
 ## its marker, where its ease ends) or "table" (a bystander standing at the machine's spot, the
 ## other player seated). The sun and the sky are the preview's own (the game lights the hall).
-## Dev only, nothing here reaches the game.
+## The feedback (#1760): `bystander_m` stands the table's bystander that far from the table on the
+## line through the machine's spot (0: at the spot); `moment` plays one PinballMoment on the ball
+## (a pop's hit, the skill shot, the jackpot, the multiball's start) so its lights, pop and text
+## are in the shot; the dock lit runs its ring. Dev only, nothing here reaches the game.
 
 const LOBBY := "res://levels/lobby/lobby.tscn"
 const Preview := preload("res://client/dev/screen_preview.gd")
@@ -26,6 +29,12 @@ const OWNER_COLOUR := 3
 ## The lobby's best (0: none yet, #1752's "No record yet") and the language shown ("": as set).
 @export var best := 4800
 @export var locale := ""
+## The table's bystander's distance from the table, metres (0: at the machine's spot).
+@export var bystander_m := 0.0
+## The moment played as the shot is taken (none: the state's lights alone).
+@export_enum("none", "pop", "skill", "jackpot", "multiball") var moment := "none"
+## Nobody seated (the attract mode's chase).
+@export var attract := false
 
 var _model: ClientModel
 var _views := PinballViews.new()
@@ -45,16 +54,16 @@ func _ready() -> void:
 	# The state as the wire folds it: a client/ file never sets `.game` (client_boundary_test).
 	var state := {
 		"game": 1,
-		"player": OWN if stage == "close_up" else OWNER,
+		"player": -1 if attract else (OWN if stage == "close_up" else OWNER),
 		"left": true,
 		"right": false,
-		"in_play": true,
-		"score": 1250,
+		"in_play": not attract,
+		"score": 0 if attract else 1250,
 		"balls_left": 2,
 		"lanes": 0b010,
 		"skill_lane": -1,
 		"drops": 0b001,
-		"dock_lit": false,
+		"dock_lit": true,
 		"multiplier": 2,
 		"saving": false,
 		"multiball": false,
@@ -64,11 +73,14 @@ func _ready() -> void:
 	}
 	pinball.fold(&"PinballState", state)
 	_views.model = _model
+	_views.mode = load(Preview.MODE) as GameMode
 	_views.drawn_at = func() -> float: return float(RENDER_TICK)
 	add_child(_views)
 	_views.level = level
 	pinball.fold_snapshot({"tick": RENDER_TICK, "balls": [{"ball": 1, "at": BALL}]})
 	_views.on_snapshot(RENDER_TICK, {})
+	if moment != "none":
+		_play(pinball)
 	if stage == "close_up":
 		var lens := _views.close_up.camera
 		lens.global_transform = _views.close_up.marker.global_transform
@@ -77,10 +89,37 @@ func _ready() -> void:
 	var camera := Camera3D.new()
 	add_child(camera)
 	var spot := get_tree().get_first_node_in_group(&"spawn_pinball") as Node3D
-	camera.look_at_from_position(
-		spot.global_position + Vector3.UP * EYE_M, _views.table.global_position
-	)
+	var table := _views.table.global_position
+	var eye := spot.global_position
+	if bystander_m > 0.0:
+		var away := Vector3(eye.x - table.x, 0.0, eye.z - table.z).normalized()
+		eye = Vector3(table.x, eye.y, table.z) + away * bystander_m
+	camera.look_at_from_position(eye + Vector3.UP * EYE_M, table)
 	camera.current = true
+
+
+# Plays `moment` on the ball as the views would: its body's flash, the pop, the display's text.
+func _play(pinball: ClientPinball) -> void:
+	var fields := {
+		"pop": {"target": &"pop", "points": 100},
+		"skill": {"target": &"lane_2", "points": 5000, "skill": true},
+		"jackpot": {"target": &"orbit_left", "points": 10000, "jackpot": true},
+		"multiball": {"target": &"dock", "points": 1000, "multiball": true},
+	}
+	# The moment as the wire decodes it (every field; a client/ file never sets `.game`).
+	var decoded := {
+		"game": pinball.game_serial(),
+		"target": &"",
+		"ball": 1,
+		"points": 0,
+		"skill": false,
+		"combo": false,
+		"jackpot": false,
+		"multiball": false,
+		"saved": false,
+	}
+	decoded.merge(fields[moment] as Dictionary, true)
+	_views.play_moment(decoded, float(RENDER_TICK))
 
 
 func _member(peer: int, member_name: String, colour: int) -> void:

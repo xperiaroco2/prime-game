@@ -15,6 +15,14 @@ extends Node3D
 ##
 ## The table's sounds (#1674, PinballSounds) go out through `sound_due` as SoundChooser.CUEs at the
 ## table's mount; no table, no sound.
+##
+## The feedback (#1760): each PinballMoment the model folds waits until the ball is drawn where it
+## happened (the snapshots' render delay behind the newest, at most PinballFeel.MOST_LAG_S), then
+## the table's lights take it (the body it hit: the target's nearest to that ball), a score pop
+## rises over that body, the display shows its text, and for the seated player alone the close-up
+## shakes (a pop's hit; the multiball's start and the jackpot, bigger). The lights follow the state
+## every frame, and the cabinet's strips (the art's `pinball_cyan` surfaces under the table mount's
+## parent) pulse at the multiball's start.
 
 ## A sound of the table due now (SoundChooser.CUE and its fields), for WorldSounds.on_event.
 signal sound_due(event_name: StringName, fields: Dictionary)
@@ -24,6 +32,10 @@ const PHYSICS_PRIORITY := 8
 const TABLE_GROUP := &"pinball_table"
 const CLOSE_UP_GROUP := &"pinball_closeup"
 const DISPLAY_GROUP := &"pinball_display"
+## The cabinet's strips: the art's surface material of this name glows when they pulse.
+const STRIP_MATERIAL := "pinball_cyan"
+## The strips' glow at the pulse's top (emission energy).
+const STRIP_ENERGY := 3.0
 
 var model: ClientModel
 ## The client's own copy of the mode: the drop bank's target ids (its UsePinball's PinballRules),
@@ -32,6 +44,10 @@ var mode: GameMode:
 	set(value):
 		mode = value
 		_drop_ids = drop_ids(value)
+		var goals := rules_of(value)
+		table.lights.orbits = goals.orbits if goals != null else ([] as Array[StringName])
+		table.lights.combo_s = goals.combo_s if goals != null else 0.0
+		display.rules = goals
 ## The render tick of the remote bodies this frame: () -> float (AvatarViews.drawn_at).
 var drawn_at := Callable()
 ## The level the markers are in; setting it places the views (ItemWorld.set_level).
@@ -53,6 +69,12 @@ var sounds := PinballSounds.new()
 
 var _game := 0
 var _drop_ids: Array[StringName] = []
+## The moments read so far (ClientPinball.moment_count; -1: none read yet, so a joiner plays none
+## from before) and those waiting for their ball: [seconds left, the moment].
+var _seen := -1
+var _due: Array[Array] = []
+## The cabinet's strips' own materials (glowing copies of the art's), or none.
+var _strips: Array[StandardMaterial3D] = []
 ## The level's display marker, or null: the display shows only with one.
 var _display_at: Node3D
 
@@ -67,7 +89,13 @@ func _init() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if model == null or not table.visible:
+	if model == null:
+		return
+	if not table.visible:
+		# No table here (the ship; the hall not loaded): the moments meanwhile are not played when
+		# one shows again.
+		_seen = -1
+		_due.clear()
 		return
 	table.left = model.pinball.left
 	table.right = model.pinball.right
@@ -88,8 +116,57 @@ func _physics_process(delta: float) -> void:
 			if place != null:
 				places.append(place)
 	table.show_balls(places)
+	_feedback(delta, render)
 	for cue: Dictionary in sounds.due(model.pinball, table.global_position):
 		sound_due.emit(SoundChooser.CUE, cue)
+
+
+# The frame's feedback: the new moments queued behind the render delay, the due ones played, the
+# lights stepped and drawn, the strips' pulse.
+func _feedback(delta: float, render: float) -> void:
+	var pinball := model.pinball
+	if _seen < 0:
+		_seen = pinball.moment_count
+	var lag := 0.0
+	if render >= 0.0:
+		lag = clampf((pinball.ball_tick - render) / Ticks.RATE, 0.0, PinballFeel.MOST_LAG_S)
+	for moment: Dictionary in pinball.moments_since(_seen):
+		_due.append([lag, moment])
+	_seen = pinball.moment_count
+	table.lights.step(delta, pinball)
+	for waiting: Array in _due.duplicate():
+		waiting[0] -= delta
+		if waiting[0] > 0.0:
+			continue
+		_due.erase(waiting)
+		play_moment(waiting[1] as Dictionary, render)
+	table.show_lights(pinball)
+	var pulse := table.lights.pulse()
+	for strip: StandardMaterial3D in _strips:
+		strip.emission_energy_multiplier = STRIP_ENERGY * pulse
+
+
+## Plays moment `moment` now (its ball drawn there at the render tick `render`): the lights, the
+## score pop over the body hit, the display's text, the seated player's shake. A moment of another
+## game than the model's is dropped.
+func play_moment(moment: Dictionary, render: float) -> void:
+	if moment.get("game", -1) != model.pinball.game_serial():
+		return
+	var target := StringName(str(moment.get("target", "")))
+	var ball: int = moment.get("ball", -1)
+	var place: Variant = model.pinball.balls.get(ball)
+	if tracks.has(ball) and render >= 0.0:
+		var drawn: Variant = tracks[ball].at(render)
+		if drawn != null:
+			place = drawn
+	var body := table.body_for(target, place) if target != &"" else &""
+	table.lights.hit(moment, body)
+	table.pop_score(body, moment.get("points", 0) as int)
+	display.show_moment(moment)
+	if moment.get("multiball", false) or moment.get("jackpot", false):
+		close_up.shake(PinballFeel.SHAKE_BIG_M, PinballFeel.SHAKE_BIG_S)
+	elif table.kind_of(body) == &"pop":
+		close_up.shake(PinballFeel.SHAKE_POP_M, PinballFeel.SHAKE_POP_S)
 
 
 func _process(_delta: float) -> void:
@@ -122,16 +199,23 @@ func on_snapshot(_tick: int, _avatars: Dictionary) -> void:
 ## order: PinballState's `drops` has a bit per id. Empty for none.
 static func drop_ids(game_mode: GameMode) -> Array[StringName]:
 	var found: Array[StringName] = []
+	var goals := rules_of(game_mode)
+	if goals != null:
+		found.assign(goals.drops)
+	return found
+
+
+## The goals of `game_mode`'s pinball (the first UsePinball with PinballRules), or null.
+static func rules_of(game_mode: GameMode) -> PinballRules:
 	if game_mode == null:
-		return found
+		return null
 	for kind: StationKind in Stations.kinds_in(game_mode):
 		for rule: Rule in kind.actions:
 			for effect: RuleEffect in rule.effects:
 				var use := effect as UsePinball
 				if use != null and use.rules != null:
-					found.assign(use.rules.drops)
-					return found
-	return found
+					return use.rules
+	return null
 
 
 ## The session's events (ItemWorld): a LoadMatch clears the match, so the close-up snaps back.
@@ -141,6 +225,8 @@ func on_event(event_name: StringName, _fields: Dictionary) -> void:
 		sounds.clear()
 		tracks.clear()
 		keys.clear()
+		_due.clear()
+		table.lights.clear()
 
 
 ## Forgets the session (it ended).
@@ -156,6 +242,9 @@ func clear() -> void:
 	model = null
 	drawn_at = Callable()
 	_game = 0
+	_seen = -1
+	_due.clear()
+	_strips.clear()
 
 
 ## Places the table and the display on `level`'s markers and gives the close-up its marker; with
@@ -173,6 +262,31 @@ func _place() -> void:
 	if _display_at != null:
 		display.global_transform = _display_at.global_transform
 	close_up.marker = _marker(CLOSE_UP_GROUP)
+	_strips = _strip_materials(mount)
+
+
+## The cabinet's strips under `mount`'s parent (the level's machine): each surface whose material
+## is the art's STRIP_MATERIAL gets a glowing copy of it, so only this machine pulses. None without
+## the art (CI's stand-in) or a mount.
+static func _strip_materials(mount: Node3D) -> Array[StandardMaterial3D]:
+	var found: Array[StandardMaterial3D] = []
+	if mount == null or mount.get_parent() == null:
+		return found
+	for node: Node in mount.get_parent().find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh.mesh == null:
+			continue
+		for surface in mesh.mesh.get_surface_count():
+			var art := mesh.mesh.surface_get_material(surface) as StandardMaterial3D
+			if art == null or art.resource_name != STRIP_MATERIAL:
+				continue
+			var glowing := art.duplicate() as StandardMaterial3D
+			glowing.emission_enabled = true
+			glowing.emission = art.albedo_color
+			glowing.emission_energy_multiplier = 0.0
+			mesh.set_surface_override_material(surface, glowing)
+			found.append(glowing)
+	return found
 
 
 ## The level's marker of `group`, or null (no level, none, or the level not in the tree).
