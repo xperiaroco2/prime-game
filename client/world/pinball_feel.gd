@@ -1,10 +1,10 @@
 class_name PinballFeel
 extends RefCounted
 ## The pinball's feedback feel in one place (#1760; ARCHITECTURE §4.7.63): how long a light flashes,
-## how fast one blinks or runs, the score pop, the backbox's texts and the close-up's shake. Client
-## feel, never a game number (the points, the timers and the rules are the host's, in the mode).
-## The decision page's numbers (#1741: an 80 ms flash, a 1 s blink and dim, 2 s texts) and the
-## rest provisional, the engineer's to tune.
+## how fast one blinks or runs, the score pop, the backbox's texts, the close-up's shake and the
+## spinner's ticks (#1761). Client feel, never a game number (the points, the timers and the rules
+## are the host's, in the mode). The decision page's numbers (#1741: an 80 ms flash, a 1 s blink and
+## dim, 2 s texts) and the rest provisional, the engineer's to tune.
 
 ## A hit target's flash (a pop's cap, a sling's face), seconds.
 const FLASH_S := 0.08
@@ -56,6 +56,11 @@ const SHAKE_POP_M := 0.002
 const SHAKE_POP_S := 0.12
 const SHAKE_BIG_M := 0.005
 const SHAKE_BIG_S := 0.35
+
+## The spinner's ticks (#1761, PinballSounds): at most this many a second, and at most this many
+## turns waiting, so a fast spin ticks steadily and stops soon after the spinner does.
+const SPIN_HZ := 12.0
+const MOST_SPINS := 4
 
 ## The most a moment waits so its light meets the ball as it is drawn (the snapshots' render delay
 ## behind the host's tick), seconds.

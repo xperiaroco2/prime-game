@@ -2,15 +2,16 @@
 
 - **Files:** `assets/audio/prime_m8/*`
 - **Author:** prime-game, own synthesis: rendered from code by `tools/sfx/render_m8_sounds.gd` (the sums in
-  `tools/sfx/m8_synth.gd`, `m8_life_takes.gd`, `m8_lobby_takes.gd`, `m8_engine_takes.gd`, `m8_step_takes.gd` and
-  `synth_voices.gd`) on 2026-11-23 for #1674 and, the footsteps, on 2026-12-02 for #1746
+  `tools/sfx/m8_synth.gd`, `m8_life_takes.gd`, `m8_lobby_takes.gd`, `m8_engine_takes.gd`, `m8_step_takes.gd`,
+  `m8_pinball_takes.gd` and `synth_voices.gd`) on 2026-11-23 for #1674, the footsteps on 2026-12-02 for #1746 and the
+  pinball's hits and goals on 2026-12-12 for #1761
 - **Source:** the synthesis code in this repository; `tools\run.cmd run tools/sfx/render_m8_sounds.gd --headless`
   writes the same files again (its noise has a fixed seed)
 - **License:** own work of the project: no third party's sample, preset or recording is in any file
 - **AI generated:** false (sums of sines, FM pairs and seeded filtered noise in code; no generative model)
 - **Public repo OK:** true (own work)
 
-37 WAV files, mono 44.1 kHz 16-bit, each with its mean taken out and scaled to its peak. The engineer picked the
+48 WAV files, mono 44.1 kHz 16-bit, each with its mean taken out and scaled to its peak. The engineer picked the
 27 moments' files by ear from 61 takes on a listening page (2026-11-23, "все по рекомендаціях по звуку": the recommended take of
 every moment; #1674). `SfxSet` (`client/audio/`) plays each under the id of its file name (ARCHITECTURE §4.7.43).
 - `hit_fist.wav` (0.35 s, peak 0.8, SHA-256 `2d060007dd4c585f897c46ab966de9b68112dec3f8ca4e8aa51db6788f95d7be`):
@@ -35,8 +36,9 @@ every moment; #1674). `SfxSet` (`client/audio/`) plays each under the id of its 
   two quick gulps.
 - `pinball_flipper.wav` (0.2 s, peak 0.6, SHA-256 `8ccf2f6fb90f26180681a36cf617988d33cd929088a4ace625034c3180aa8a4c`):
   a solenoid's clack with a low thunk.
-- `pinball_bumper.wav` (0.5 s, peak 0.6, SHA-256 `6cb71a5dd7e9ff7b62d27a71a84ef6757901592b7522cffd87c610b0dd0f33e3`):
-  a pop and a bright bell (a bumper, a kicker or a target scored).
+- `pinball_bumper.wav` (0.3 s, peak 0.7, SHA-256 `076aff504a5298f7b334870b8f20ac26e0b176612f2fde8f9207c108c78dca7c`):
+  a pop bumper hit, a rubber "thwop" sweeping down from 450 Hz under a solenoid's snap and a short G5 ring (#1761's
+  take b; #1674's pop and bright bell for every hit is its take a).
 - `pinball_launch.wav` (0.8 s, peak 0.6, SHA-256 `993c28970e026e49335894e5c79b6b8f8e5bbb96ec3ea5d6bee45f43b17c7111`):
   a spring released, the ball rolling off.
 - `pinball_drain.wav` (0.9 s, peak 0.55, SHA-256 `827e0fa9161359c528aeb4cb49591ccab58f3bd14947a813bb453c0ca21c600f`):
@@ -99,3 +101,34 @@ render_step_takes.gd`); the files are take a, the recommended one; his pick is p
   a step on the soft landing pad: a low muffled thump and the sole's short low-passed brush.
 - `footstep_soft_004.wav` (0.28 s, peak 0.5, SHA-256 `7521fef0530c82501b63db529e0328ddad9c762955aea7e419874ce3a183aa47`):
   a step on the soft landing pad: a low muffled thump and the sole's short low-passed brush.
+
+The pinball's hits and goals (#1761, the decision page of #1741: its feedback table's sounds): `m8_pinball_takes.gd`
+has two takes of each, rendered by `tools/sfx/render_pinball_takes.gd` for a listening page; two fresh-context
+critics scored them, and the files are the recommended take of each with the critics' fixes, the engineer's pick
+(2026-12-12, #1761). Notes in C major, as the drain's and the best's.
+- `pinball_sling.wav` (0.1 s, peak 0.8, SHA-256 `1c50c2c376609de6c152c82b222309b16a878747278ab2837a8f6b2160c3a6f3`):
+  a sling's click, a bright snap and a tight rubber "tack".
+- `pinball_drop.wav` (0.3 s, peak 0.75, SHA-256 `83eb87eebe4113895403bbb449177506ad7bce9c9947c0a6adcd25eb2b09c7a1`):
+  a drop target falling, a woody clack, a short rattle and a soft low knock.
+- `pinball_spinner.wav` (0.05 s, peak 0.45, SHA-256 `4be9b6d41e6cf9cf2255ca5e0872775f9e919f3e88bc9f85be030fe60ae0f175`):
+  one turn of the spinner, a tiny bright tick with a faint C7 in it.
+- `pinball_lane.wav` (0.45 s, peak 0.3, SHA-256 `cd0cd00a8447e1decbc5ad8316a5447aa59d9a7d4a38d706a9f0f9971ee00fe6`):
+  a top lane lit, a small FM bell's ding on G6.
+- `pinball_lanes.wav` (1.1 s, peak 0.6, SHA-256 `a68ed3c848675f7ecd79eb59123e5871edcd71511181e2cd4951b67c088e33bc`):
+  all three top lanes lit, the lane's bell as a C major chord rolled up C6-E6-G6-C7 over a soft C5.
+- `pinball_orbit.wav` (0.55 s, peak 0.5, SHA-256 `146029b7111fbc099b015451a7cf8d5c491f017b7b07f2531231add94a086736`):
+  an orbit or a combo, a whoosh round the loop.
+- `pinball_skill.wav` (1.3 s, peak 0.65, SHA-256 `bce03060ca6cb7b99d2435115e337289b0c9f59aafac1222e6684d5a2cf280fa`):
+  the skill shot, a brass fanfare G4-C5-E5 into a C major chord ringing out.
+- `pinball_multiball.wav` (1.95 s, peak 0.5, SHA-256
+  `44198cb3a6044299dc4ae56d1f59f83e4098f64bf1837cbba0b778e6384bba2f`): the multiball's start, a soft square siren rising
+  and falling twice (500 to 1100 Hz), then the launch's spring.
+- `pinball_jackpot.wav` (2.0 s, peak 0.85, SHA-256
+  `4a8690e2eec2defafbc53cb872d5d8b9049c3f685a54853ad36f9f6aac37844b`): the jackpot, two knocks, then a crash, a boom and
+  a C major chord of bells over a brass C5.
+- `pinball_save.wav` (0.3 s, peak 0.3, SHA-256 `cf0826f8d2a7b8dea7f757f1b291196a2198227ddf63c714141c54c8873e6d9e`):
+  a ball saved, a short beep of two notes up, G5 to C6.
+- `pinball_dock.wav` (1.32 s, peak 0.6, SHA-256 `f497106eda5c0999e1f790b3c35a7058ef16180f2da69406ce8449bd2411831a`):
+  the unlit dock, the engineer's "dull thud with the ball kick-out" (2026-12-12): the ball lands in the saucer with a
+  dull thud and a short metal clonk; after the table's 1 s hold the kicker knocks it out (a low knock sweeping up, a
+  solenoid's click) and it rolls away; take b of two, the fresh critic's pick with its fixes.

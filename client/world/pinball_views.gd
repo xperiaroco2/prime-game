@@ -13,8 +13,10 @@ extends Node3D
 ## facing its +Z). A level without the mount draws no table; without the close-up marker the seat
 ## shows no close-up; without the display marker no display.
 ##
-## The table's sounds (#1674, PinballSounds) go out through `sound_due` as SoundChooser.CUEs at the
-## table's mount; no table, no sound.
+## The table's sounds (#1674, #1761, PinballSounds) go out through `sound_due` as SoundChooser.CUEs
+## at the table's mount; no table, no sound. Each moment's sound plays with its light (the body
+## hit's kind picks it); a lane hit that left no lane lit (`lanes` 0 in the state folded with it,
+## its game's ball still in play) lit the last of them, the chord's.
 ##
 ## The feedback (#1760): each PinballMoment the model folds waits until the ball is drawn where it
 ## happened (the snapshots' render delay behind the newest, at most PinballFeel.MOST_LAG_S), then
@@ -44,7 +46,9 @@ var mode: GameMode:
 	set(value):
 		mode = value
 		_drop_ids = drop_ids(value)
+		_points = target_points(value)
 		var goals := rules_of(value)
+		_lane_ids = goals.lanes if goals != null else ([] as Array[StringName])
 		table.lights.orbits = goals.orbits if goals != null else ([] as Array[StringName])
 		table.lights.combo_s = goals.combo_s if goals != null else 0.0
 		display.rules = goals
@@ -69,6 +73,10 @@ var sounds := PinballSounds.new()
 
 var _game := 0
 var _drop_ids: Array[StringName] = []
+## The top lanes' target ids and each target's points (the client's own copy of the mode): a lane
+## hit's chord, a spinner's turns.
+var _lane_ids: Array[StringName] = []
+var _points: Dictionary[StringName, int] = {}
 ## The moments read so far (ClientPinball.moment_count; -1: none read yet, so a joiner plays none
 ## from before) and those waiting for their ball: [seconds left, the moment].
 var _seen := -1
@@ -93,9 +101,10 @@ func _physics_process(delta: float) -> void:
 		return
 	if not table.visible:
 		# No table here (the ship; the hall not loaded): the moments meanwhile are not played when
-		# one shows again.
+		# one shows again, nor their sounds.
 		_seen = -1
 		_due.clear()
+		sounds.clear()
 		return
 	table.left = model.pinball.left
 	table.right = model.pinball.right
@@ -117,7 +126,7 @@ func _physics_process(delta: float) -> void:
 				places.append(place)
 	table.show_balls(places)
 	_feedback(delta, render)
-	for cue: Dictionary in sounds.due(model.pinball, table.global_position):
+	for cue: Dictionary in sounds.due(model.pinball, table.global_position, delta):
 		sound_due.emit(SoundChooser.CUE, cue)
 
 
@@ -131,7 +140,14 @@ func _feedback(delta: float, render: float) -> void:
 	if render >= 0.0:
 		lag = clampf((pinball.ball_tick - render) / Ticks.RATE, 0.0, PinballFeel.MOST_LAG_S)
 	for moment: Dictionary in pinball.moments_since(_seen):
-		_due.append([lag, moment])
+		var marked := moment.duplicate()
+		marked["lanes_done"] = (
+			_lane_ids.has(StringName(str(moment.get("target", ""))))
+			and pinball.lanes == 0
+			and pinball.in_play
+			and moment.get("game", -1) == pinball.game_serial()
+		)
+		_due.append([lag, marked])
 	_seen = pinball.moment_count
 	table.lights.step(delta, pinball)
 	for waiting: Array in _due.duplicate():
@@ -163,6 +179,7 @@ func play_moment(moment: Dictionary, render: float) -> void:
 	table.lights.hit(moment, body)
 	table.pop_score(body, moment.get("points", 0) as int)
 	display.show_moment(moment)
+	sounds.hit(moment, table.kind_of(body), turns_of(moment))
 	if moment.get("multiball", false) or moment.get("jackpot", false):
 		close_up.shake(PinballFeel.SHAKE_BIG_M, PinballFeel.SHAKE_BIG_S)
 	elif table.kind_of(body) == &"pop":
@@ -193,6 +210,36 @@ func on_snapshot(_tick: int, _avatars: Dictionary) -> void:
 		tracks[id].add(pinball.ball_tick, shown, place)
 		if not shown and tracks[id].last_shown() < pinball.ball_tick - PinballBallTrack.KEEP_TICKS:
 			tracks.erase(id)
+
+
+## The turns a spinner's moment `moment` counts: its points over its target's points (a tick's turns
+## add up in one moment), at least one.
+func turns_of(moment: Dictionary) -> int:
+	var each: int = _points.get(StringName(str(moment.get("target", ""))), 0)
+	var points: int = moment.get("points", 0)
+	if each <= 0:
+		return 1
+	@warning_ignore("integer_division")
+	return maxi(1, points / each)
+
+
+## Each target's points in `game_mode`'s pinball (the first UsePinball with targets), by id. Empty
+## for none.
+static func target_points(game_mode: GameMode) -> Dictionary[StringName, int]:
+	var found: Dictionary[StringName, int] = {}
+	if game_mode == null:
+		return found
+	for kind: StationKind in Stations.kinds_in(game_mode):
+		for rule: Rule in kind.actions:
+			for effect: RuleEffect in rule.effects:
+				var use := effect as UsePinball
+				if use == null or use.targets.is_empty():
+					continue
+				for target: PinballTarget in use.targets:
+					if target != null:
+						found[target.id] = target.points
+				return found
+	return found
 
 
 ## The drop bank's target ids in `game_mode` (the first UsePinball with PinballRules), in their
