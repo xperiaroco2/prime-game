@@ -1,3 +1,3 @@
 # Code owners: docs/AGENT_WORKFLOW.md §9. The engineer is the only human and owns everything. Code-owner review is
-# off in the ruleset; the rules in the CLAUDE.md files are what agents follow.
+# off in the ruleset; the rules in the AGENTS.md files are what agents follow.
 *                                   @xperiaroco2

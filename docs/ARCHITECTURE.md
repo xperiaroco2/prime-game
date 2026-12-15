@@ -4,7 +4,7 @@
 |---|---|
 | **Owner** | The engineer, who owns engine and content alike. The **content API** (§9) is the contract between them. |
 | **Status** | The code as built. The layer boundaries (§1) are locked; stack: [ADR](decisions/2026-09-29-technical-stack-from-the-brief.md). *Open* marks what is not designed yet; §10 holds the open questions. |
-| **How to read** | By section (`tools\run.cmd section ARCHITECTURE <§>`), never whole. The invariants are repeated in the root `CLAUDE.md`; area rules are in `core/`, `server/`, `net/`, `client/`, `voice/` `CLAUDE.md`. |
+| **How to read** | By section (`tools\run.cmd section ARCHITECTURE <§>`), never whole. The invariants are repeated in the root `AGENTS.md`; area rules are in `core/`, `server/`, `net/`, `client/`, `voice/` `AGENTS.md`. |
 | **A contract, not a changelog** | A change updates the text it makes stale: each section says what is true now, with no "Built in #n" sections. History goes in the ADR's Consequences, the PR and git log. A section's Tests paragraph is the test map and stays current. A settled question leaves §10. |
 
 ## 1. Layers and boundaries

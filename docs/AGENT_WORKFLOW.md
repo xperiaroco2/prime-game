@@ -3,10 +3,16 @@
 How agents work on prime-game: what we do, not why (the reasons: `docs/decisions/`). The process itself is §7 and
 [its ADR](decisions/2026-12-01-release-epics-cards.md). 👤 marks a step only the engineer can do.
 
+**Codex entry point.** Follow the [root instructions](../AGENTS.md) and [workspace guide](WORKSPACE.md).
+The project uses the release and review rules below. References to Claude sessions, slash commands, model
+selection, automatic hooks and permissions describe the previous client. Use the runner and checklists
+explicitly in Codex. Check the actual session permissions and tools before relying on any automation.
+Old `CLAUDE.md` files forward to their sibling `AGENTS.md` so that existing references still work.
+
 ## 1. Ground rules
 
 - **Moving state lives in GitHub**: issues (cards, epics as issues with sub-issues), PRs and the board. Durable
-  knowledge lives in `CLAUDE.md` files, `docs/` and ADRs. No planning files, no Markdown status lists.
+  knowledge lives in `AGENTS.md` files, `docs/` and ADRs. No planning files, no Markdown status lists.
 - **No workflow framework:** plain plan mode plus our own skills (§6)
   ([ADR](decisions/2026-09-28-no-workflow-framework.md)).
 - **Proportionate protection:** a hobby project for the engineer and his friends. Protections stop accidents and lost
@@ -19,10 +25,10 @@ How agents work on prime-game: what we do, not why (the reasons: `docs/decisions
 
 | Item | Rule |
 |---|---|
-| Surface | The Claude desktop app (Code tab) on Windows; `doctor` fails below Claude Code 2.1.281 |
+| Surface | Codex on Windows. The runner can use existing machine paths without launching Claude Code. |
 | Shell | PowerShell 5.1 is primary (no `&&`/`\|\|`: `A; if ($LASTEXITCODE -eq 0) { B }`); the Bash tool is Git Bash. Structured arguments go in files |
 | Machine paths | `GODOT_BIN`, `GODOT_GUI_BIN`, `PYTHON_BIN`, `GDTOOLKIT_DIR` in the `env` of `~/.claude/settings.json` ([ADR](decisions/2026-09-28-machine-env-in-user-settings.md)); the runner also reads them from there (and from `.claude/settings.local.json`) when the process lacks one, so a plain terminal needs no Windows variables. It puts an 8.3 short `TEMP`/`TMP` into its long form; `doctor` says where each value came from |
-| Checkouts | The **main checkout** `<main>` is wherever prime-game is cloned (`C:\prime-game` on the engineer's laptop), found as the folder above `git rev-parse --path-format=absolute --git-common-dir`. Task worktrees sit in `<main>\.claude\worktrees\<n>`. The sibling repos sit beside it: `..\prime-game-art` (the art), `..\prime-game-ui` (the UI pack and copy deck). No tool assumes a drive |
+| Checkouts | Locate the main checkout with `git rev-parse --path-format=absolute --git-common-dir` and existing task folders with `git worktree list`. The older runner creates `<main>\.claude\worktrees\<n>`. See the [workspace guide](WORKSPACE.md) for sibling repositories. |
 | Personal settings | `~/.claude/settings.json`: `"language"`, `"permissions": {"defaultMode": ...}`, the machine paths; personal rules in `~/.claude/CLAUDE.md`. `.claude/settings.local.json` is gitignored: personal approvals and the `claudeMdExcludes` that `doctor` adds (§3) |
 | Godot import scope | `docs/.gdignore` keeps the editor from importing `docs/` |
 
@@ -33,7 +39,7 @@ the Windows-only TwoVoIP extension left out by a sparse checkout), then `tools/r
 windows (`shot`, `playcheck`) or run the Windows-only steps.
 
 ### 2.2 Shell notes for agents
-Known shell failures on this machine (root `CLAUDE.md`, Shell, keeps the rules that prevent prompts and lost work):
+Known shell failures on this machine (root `AGENTS.md`, Shell, keeps the rules that prevent prompts and lost work):
 - PowerShell 5.1 breaks quoted arguments containing spaces for native exes (`gh --jq '.a + " " + .b'`): use Bash.
 - `bash` on PATH is the WSL launcher, not Git Bash (§11.15). In Git Bash `python` is a Store stub: use `$PYTHON_BIN`.
 - In the Bash tool `\\` arrives as `\`, even in single quotes and heredocs: write such code to a file with Write.
@@ -44,17 +50,17 @@ Known shell failures on this machine (root `CLAUDE.md`, Shell, keeps the rules t
 
 | File | Loaded | Content | Budget (`lint`) |
 |---|---|---|---|
-| Root `CLAUDE.md` | Always; re-injected after a compaction | Hard rules, architecture invariants, command names, shell rules, ownership, routing, definition of done, stop-and-ask, a pointer to `docs/HUMAN_SESSIONS.md` | 150 lines and 9,216 bytes loaded, with any unscoped rule |
-| Area `CLAUDE.md` (`core/ server/ net/ client/ voice/ content/ levels/`) | When a file there is read | That area's rules | 100 lines and 10,240 bytes each |
-| `.claude/rules/*.md` with `paths:` | When a matching file is touched | `gdscript.md`, `tests.md`, `godot-resources.md` | 60 lines each |
+| Root `AGENTS.md` | Read at the start and after compaction | Hard rules, architecture invariants, command names, shell rules, ownership, routing, definition of done, stop-and-ask, a pointer to `docs/HUMAN_SESSIONS.md` | 150 lines and 9,216 bytes loaded, with any unscoped rule |
+| Area `AGENTS.md` (`core/ server/ net/ client/ voice/ content/ levels/`) | Read before work in that folder | That area's rules | 100 lines and 10,240 bytes each |
+| `.claude/rules/*.md` with `paths:` | Read explicitly for matching files | `gdscript.md`, `tests.md`, `godot-resources.md` | 60 lines each |
 | `.claude/skills/<name>/SKILL.md` | On invocation, whole | §6 | 500 lines and 16,000 bytes; detail in files beside it |
 | `docs/HUMAN_SESSIONS.md` | Read by a chat with the engineer before its first reply and after a compaction | Talking to him, memory, the dictation glossary | none |
 | `docs/*.md` | Only when read, by section | Architecture (with the content API), GDD, roadmap, ADRs | none |
 
 - The invariants live in root because area files drop out after a compaction
-  ([ADR](decisions/2026-09-29-instruction-files-and-budgets.md)). `lint` counts what Claude Code loads: frontmatter
+  ([ADR](decisions/2026-09-29-instruction-files-and-budgets.md)). `lint` keeps the original budgets: frontmatter
   and block-level HTML comments are free. A rule added to root trims another into its doc in the same PR.
-- **Which copy loads.** A session started in `<main>` loads main's root `CLAUDE.md`; one started inside a worktree
+- **Legacy exclusions.** A Claude Code session started in `<main>` reads the forwarding file. A worktree session
   loads only that worktree's copies. `doctor` (the full one) puts `**/.claude/worktrees/*/CLAUDE.md` and
   `**/.claude/worktrees/*/.claude/rules/**` into the main checkout's `.claude/settings.local.json`, so a main-started
   session that reads worktree files loads no second copy; never into the tracked settings, where it would remove a
@@ -72,7 +78,7 @@ Known shell failures on this machine (root `CLAUDE.md`, Shell, keeps the rules t
 
 ### 4.1 Start: "start task 42" / `/start-task 42`
 1. `tools\run.cmd doctor --quick`; red blocks the task with a plain-language fix.
-2. `gh issue view 42 --comments`; read the latest handoff, the docs and ADR sections it links, the area `CLAUDE.md`.
+2. `gh issue view 42 --comments`; read the latest handoff, the docs and ADR sections it links, the area `AGENTS.md`.
 3. Ownership: the content area only on the engineer's word (§9). A scene another open PR changes is never edited.
 4. `tools\run.cmd start 42`: creates or resumes `<area>/<issue>-<slug>` from `origin/main` (area from the issue's
    `area:*` label, else `--area`), with no upstream; assigns the issue; board **In progress**; and a worktree
@@ -109,7 +115,7 @@ Known shell failures on this machine (root `CLAUDE.md`, Shell, keeps the rules t
 
 ### 4.3 Context hygiene
 - One card per session; the next card is a new session (§7.1).
-- After a compaction, read the area `CLAUDE.md` again before editing, and `docs/HUMAN_SESSIONS.md` in a chat with the
+- After a compaction, read the area `AGENTS.md` again before editing, and `docs/HUMAN_SESSIONS.md` in a chat with the
   engineer.
 - Read docs by section and logs by search (grep the failing test or `FAIL`), never whole: what is read stays in
   every later call.
@@ -122,7 +128,7 @@ enforces it, so CI needs no Claude Code install.
 
 | Agent | Job | Model |
 |---|---|---|
-| `code-reviewer` | Review the branch diff against `CLAUDE.md`, the ARCHITECTURE sections it touches (`section`) and the content API | `opus`, effort high |
+| `code-reviewer` | Review the branch diff against `AGENTS.md`, the ARCHITECTURE sections it touches (`section`) and the content API | `opus`, effort high |
 | `netcode-security-reviewer` | Information leaks, unvalidated intents, host-trust assumptions; always reads ARCHITECTURE §5, §4.2 and §4.6 | `opus`, effort high |
 | `godot-api-checker` | The change against the pinned Godot 4.7.2 API; Godot 3 idioms. Sources: `check`, `tools/out/godot-api/4.7.2/`, `docs.godotengine.org/en/4.7/` | `sonnet`, effort high |
 | `test-runner` | Run test / lint / check / bots through the runner; return only failures | `haiku` |
@@ -183,7 +189,7 @@ The decision: [ADR](decisions/2026-12-01-release-epics-cards.md). One release at
 ### 7.1 A card session
 One fresh session per card, started by the director (§7.2), in `<main>` for code, level and sound cards (`start-task`
 puts it in its own worktree), in `..\prime-game-art` for art and `..\prime-game-ui` for UI pack cards (those repos'
-own `CLAUDE.md` apply there). It takes the card end to end and ends with a note to the director.
+own `AGENTS.md` apply there). It takes the card end to end and ends with a note to the director.
 
 1. **Start:** `/start-task <n>` (§4.1). Read the card, its epic and the sections it links.
 2. **Research:** how good games solve the same thing (references, the engine's options, our code's seams). Notes stay
@@ -366,7 +372,7 @@ passes (`git reset`, `git reset -- <paths>`, `git reset HEAD -- <paths>`).
 remove|move`, `update-ref HEAD` pass in the own worktree on its task branch and in a repository outside the project;
 they ask in the main checkout, in another worktree, for a pathspec reaching another checkout, and after the same
 command switched away from the task branch. Branches and the stash are shared, so they are judged by name: branch
-deletes and forced moves pass only for the task branch and its helpers. Agents use no stash (root `CLAUDE.md`, Shell).
+deletes and forced moves pass only for the task branch and its helpers. Agents use no stash (root `AGENTS.md`, Shell).
 An interactive rebase passes like any other; agents still write `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash
 origin/<base>`, and reword through an `amend!` commit (`git commit --allow-empty -F <file>`), so no editor opens.
 Always ask: `rebase --update-refs`, `rebase -x|--exec`, `update-ref --stdin`, `git -c core.hooksPath=...`.

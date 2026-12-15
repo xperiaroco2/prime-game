@@ -88,25 +88,25 @@ class BudgetTest(unittest.TestCase):
     def test_within_budgets(self) -> None:
         report = self.check(
             {
-                "CLAUDE.md": lines(120),
-                "core/CLAUDE.md": lines(100),
+                "AGENTS.md": lines(120),
+                "core/AGENTS.md": lines(100),
                 ".claude/rules/gdscript.md": '---\npaths:\n  - "**/*.gd"\n---\n' + lines(60),
                 ".claude/agents/helper.md": AGENT,
             }
         )
         self.assertEqual(report.errors, [])
-        self.assertIn("launch-time instructions 120/150 lines (CLAUDE.md 120)", report.notes)
+        self.assertIn("launch-time instructions 120/150 lines (AGENTS.md 120)", report.notes)
 
     def test_root_byte_budget_counts_loaded_bytes(self) -> None:
         # #561: 88 lines of 100 bytes pass the line budget but not the bytes; comments stay free.
         line = "x" * 99 + "\n"
         fits = line * (instructions.ROOT_BYTES // len(line))
         note = "<!-- see docs/x.md -->\n" * 20
-        report = self.check({"CLAUDE.md": fits + note})
+        report = self.check({"AGENTS.md": fits + note})
         self.assertEqual(report.errors, [])
         size = len(fits)
-        self.assertIn(f"launch-time instructions {size}/{instructions.ROOT_BYTES} bytes (CLAUDE.md {size})", report.notes)
-        report = self.check({"CLAUDE.md": fits + line})
+        self.assertIn(f"launch-time instructions {size}/{instructions.ROOT_BYTES} bytes (AGENTS.md {size})", report.notes)
+        report = self.check({"AGENTS.md": fits + line})
         self.assertEqual(len(report.errors), 1, report.errors)
         self.assertIn(f"{size + len(line)} bytes", report.errors[0])
         self.assertIn(f"budget {instructions.ROOT_BYTES}", report.errors[0])
@@ -114,29 +114,29 @@ class BudgetTest(unittest.TestCase):
     def test_an_unscoped_rule_counts_toward_root_bytes(self) -> None:
         # Each half alone fits the budget; together they exceed it.
         half = ("y" * 99 + "\n") * (instructions.ROOT_BYTES // 200 + 1)
-        report = self.check({"CLAUDE.md": half, ".claude/rules/style.md": half})
+        report = self.check({"AGENTS.md": half, ".claude/rules/style.md": half})
         self.assertTrue(any(f"{2 * len(half)} bytes" in e for e in report.errors), report.errors)
 
     def test_unscoped_rule_counts_toward_root_budget(self) -> None:
-        report = self.check({"CLAUDE.md": lines(120), ".claude/rules/style.md": lines(31)})
+        report = self.check({"AGENTS.md": lines(120), ".claude/rules/style.md": lines(31)})
         self.assertTrue(any("151 lines" in e and "budget 150" in e for e in report.errors), report.errors)
 
     def test_broken_rule_frontmatter_fails(self) -> None:
-        report = self.check({"CLAUDE.md": lines(10), ".claude/rules/x.md": "---\npaths:\n  - **/*.gd\n---\n"})
+        report = self.check({"AGENTS.md": lines(10), ".claude/rules/x.md": "---\npaths:\n  - **/*.gd\n---\n"})
         self.assertTrue(any("load this rule at every launch" in e for e in report.errors), report.errors)
 
     def test_nested_and_rule_budgets(self) -> None:
         report = self.check(
             {
-                "CLAUDE.md": lines(10),
-                "content/CLAUDE.md": lines(101),
+                "AGENTS.md": lines(10),
+                "content/AGENTS.md": lines(101),
                 ".claude/rules/big.md": '---\npaths: "tests/**"\n---\n' + lines(61),
-                "addons/x/CLAUDE.md": lines(500),
+                "addons/x/AGENTS.md": lines(500),
             }
         )
         self.assertEqual(
             sorted(report.errors),
-            [".claude/rules/big.md: 61 lines, budget 60", "content/CLAUDE.md: 101 lines, budget 100"],
+            [".claude/rules/big.md: 61 lines, budget 60", "content/AGENTS.md: 101 lines, budget 100"],
         )
 
     def test_nested_byte_budget_counts_long_lines_not_comments(self) -> None:
@@ -144,32 +144,33 @@ class BudgetTest(unittest.TestCase):
         long_line = "x" * (instructions.NESTED_BYTES // 10) + "\n"
         report = self.check(
             {
-                "CLAUDE.md": lines(10),
-                "client/CLAUDE.md": long_line * 11,
-                "server/CLAUDE.md": long_line * 9,
-                "net/CLAUDE.md": "<!-- " + "x" * instructions.NESTED_BYTES + " -->\n" + lines(5),
+                "AGENTS.md": lines(10),
+                "client/AGENTS.md": long_line * 11,
+                "server/AGENTS.md": long_line * 9,
+                "net/AGENTS.md": "<!-- " + "x" * instructions.NESTED_BYTES + " -->\n" + lines(5),
             }
         )
         self.assertEqual(len(report.errors), 1, report.errors)
-        self.assertIn("client/CLAUDE.md:", report.errors[0])
+        self.assertIn("client/AGENTS.md:", report.errors[0])
         self.assertIn(f"budget {instructions.NESTED_BYTES}", report.errors[0])
 
-    def test_missing_root_claude_md(self) -> None:
-        self.assertIn("CLAUDE.md is missing at the repo root", self.check({}).errors)
+    def test_missing_root_agents_md(self) -> None:
+        self.assertIn("AGENTS.md is missing at the repo root", self.check({}).errors)
+        self.assertIn("AGENTS.md is missing at the repo root", self.check({"CLAUDE.md": "@AGENTS.md\n"}).errors)
 
     def test_control_character_in_markdown_fails(self) -> None:
         # The real case: "\r" from a script escape turned `tools\run.cmd` into "tools<CR>un.cmd".
-        report = self.check({"CLAUDE.md": "ok\r\n", "docs/x.md": "a\r\n`tools\run.cmd`\n\tindented tab is fine\n"})
+        report = self.check({"AGENTS.md": "ok\r\n", "docs/x.md": "a\r\n`tools\run.cmd`\n\tindented tab is fine\n"})
         self.assertEqual(report.errors, ["docs/x.md:2: control character 0x0D"])  # CRLF on line 1 is fine
 
     def test_agent_model_guard_and_read_only(self) -> None:
         bad = AGENT.replace("model: sonnet", "model: gpt").replace(", Agent", "")
-        report = self.check({"CLAUDE.md": "x\n", ".claude/agents/helper.md": bad})
+        report = self.check({"AGENTS.md": "x\n", ".claude/agents/helper.md": bad})
         joined = " | ".join(report.errors)
         self.assertIn("model: must be one of", joined)
         self.assertIn("disallowedTools: must include Agent", joined)
         # #1615: the guard on Fable ended, so an agent file may name it.
-        fable = self.check({"CLAUDE.md": "x\n", ".claude/agents/helper.md": AGENT.replace("model: sonnet", "model: fable")})
+        fable = self.check({"AGENTS.md": "x\n", ".claude/agents/helper.md": AGENT.replace("model: sonnet", "model: fable")})
         self.assertEqual(fable.errors, [])
 
     def test_every_agent_is_read_only_whatever_its_name(self) -> None:
@@ -177,12 +178,12 @@ class BudgetTest(unittest.TestCase):
         for name in ("helper", "task-implementer", "lean-writer"):
             with self.subTest(name=name):
                 text = WRITER.replace("name: helper", f"name: {name}")
-                report = self.check({"CLAUDE.md": "x\n", f".claude/agents/{name}.md": text})
+                report = self.check({"AGENTS.md": "x\n", f".claude/agents/{name}.md": text})
                 self.assertEqual(
                     report.errors,
                     [f".claude/agents/{name}.md: disallowedTools: must include Edit, Write (subagents are read-only)"],
                 )
-        report = self.check({"CLAUDE.md": "x\n", ".claude/agents/helper.md": AGENT})
+        report = self.check({"AGENTS.md": "x\n", ".claude/agents/helper.md": AGENT})
         self.assertIn("1 subagents: frontmatter, model family, read-only, body paths", report.notes)
 
     def test_an_agent_names_only_files_that_exist(self) -> None:
@@ -196,14 +197,14 @@ class BudgetTest(unittest.TestCase):
         )
         for body, extra, want in cases:
             with self.subTest(body=body):
-                files = {"CLAUDE.md": "x\n", ".claude/agents/helper.md": AGENT.replace("Body.", body), **extra}
+                files = {"AGENTS.md": "x\n", ".claude/agents/helper.md": AGENT.replace("Body.", body), **extra}
                 report = self.check(files)
                 self.assertEqual([e.split(": ", 1)[1] for e in report.errors], want)
 
     def test_no_agent_sets_permission_mode(self) -> None:
         # Project subagents inherit the session's permission mode; a field that could change it is an error.
         changed = AGENT.replace("\n---\n\n", "\npermissionMode: acceptEdits\n---\n\n", 1)
-        report = self.check({"CLAUDE.md": "x\n", ".claude/agents/helper.md": changed})
+        report = self.check({"AGENTS.md": "x\n", ".claude/agents/helper.md": changed})
         self.assertEqual(len(report.errors), 1, report.errors)
         self.assertIn("permissionMode: project subagents inherit the session's", report.errors[0])
 
@@ -227,7 +228,7 @@ class SkillTest(unittest.TestCase):
     def problems(self, text: str, folder: str = "start-task") -> list[str]:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            write(root, "CLAUDE.md", "x\n")
+            write(root, "AGENTS.md", "x\n")
             write(root, f".claude/skills/{folder}/SKILL.md", text)
             return instructions.check(root).errors
 
@@ -282,7 +283,7 @@ class SkillTest(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            write(root, "CLAUDE.md", "x\n")
+            write(root, "AGENTS.md", "x\n")
             write(root, ".claude/skills/start-task/SKILL.md", SKILL + links)
             write(root, ".claude/skills/start-task/budget.md", "Back to [the skill](SKILL.md); [gone](gone.md).\n")
             write(root, "docs/decisions/x.md", "x\n")
@@ -316,7 +317,7 @@ class SkillTest(unittest.TestCase):
         self.assertTrue(any("listing cuts at 1536" in p for p in self.problems(long)))
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            write(root, "CLAUDE.md", "x\n")
+            write(root, "AGENTS.md", "x\n")
             (root / ".claude" / "skills" / "empty").mkdir(parents=True)
             self.assertIn(".claude/skills/empty/SKILL.md: missing", " ".join(instructions.check(root).errors))
 
@@ -327,7 +328,7 @@ class SkillOverridesTest(unittest.TestCase):
     def errors(self, settings: dict) -> list[str]:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            write(root, "CLAUDE.md", "x\n")
+            write(root, "AGENTS.md", "x\n")
             write(root, ".claude/skills/start-task/SKILL.md", SKILL)
             write(root, ".claude/skills/director/SKILL.md", SKILL.replace("name: start-task", "name: director"))
             write(root, ".claude/settings.json", json.dumps(settings))

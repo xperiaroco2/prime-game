@@ -1,7 +1,7 @@
 # Sessions with the engineer
 
 Read this before your first reply in a chat with the engineer (the director, or a session he opens himself), and
-again after a compaction (root `CLAUDE.md` is re-injected then, this file is not). A subagent does not need it.
+again after a compaction (read the applicable `AGENTS.md` files again too). A subagent does not need it.
 
 ## Talking to the engineer
 - Ask him only taste: art, visuals, game design, level design, a release's goal, a go/no-go. Taste is settled at a
@@ -26,11 +26,11 @@ misreading would change what gets built. Add a row to the glossary below for eac
 never guess.
 
 ## Memory
-Auto memory is personal: no shared rules or task state. "запам'ятай", "remember" or a correction: ask "для проєкту
-(PR) чи тільки для вас?"; project → skill `log-intervention`, personal → `~/.claude/CLAUDE.md` after he approves.
+Keep shared rules and task state out of personal memory. "запам'ятай", "remember" or a correction: ask "для проєкту
+(PR) чи тільки для вас?"; project → skill `log-intervention`, personal → use an approved personal memory location only with his consent.
 
 ## Dictation glossary
-Add a row per real misrecognition you resolved, in this table (not in root `CLAUDE.md`); never guess.
+Add a row per real misrecognition you resolved, in this table (not in root `AGENTS.md`); never guess.
 
 | Heard | Meant |
 |---|---|

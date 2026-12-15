@@ -1,4 +1,4 @@
-"""Root CLAUDE.md's commands section against cli.py (#340): its names line lists every command and only commands, and
+"""Root AGENTS.md's commands section against cli.py (#340): its names line lists every command and only commands, and
 each command's --help still says what the commands table that the names line replaced said."""
 
 import argparse
@@ -50,7 +50,7 @@ OLD_ROWS = {
         "gdformat",
         "gdlint",
         "all project GDScript",
-        "CLAUDE.md budgets",
+        "AGENTS.md budgets",
         "frontmatter of rules, skills and agents",
         "relative links in skills",
     ],
@@ -192,7 +192,7 @@ def commands_section(text: str | None = None) -> list[str]:
     """The lines from `## Commands` up to the next heading, without its trailing blank lines (a blank line inside
     the section still counts, so the section cannot grow past one)."""
     if text is None:
-        text = (common.ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+        text = (common.ROOT / "AGENTS.md").read_text(encoding="utf-8")
     lines = text.splitlines()
     start = lines.index("## Commands")
     end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("#")), len(lines))
@@ -205,7 +205,7 @@ def commands_section(text: str | None = None) -> list[str]:
 def names_line() -> str:
     found = [line for line in commands_section() if line.startswith("Commands: ")]
     if len(found) != 1:
-        raise AssertionError(f"root CLAUDE.md's commands section needs one line starting 'Commands: ', found {found}")
+        raise AssertionError(f"root AGENTS.md's commands section needs one line starting 'Commands: ', found {found}")
     return found[0]
 
 
@@ -218,8 +218,8 @@ class NamesLineTest(unittest.TestCase):
     def test_the_names_line_lists_every_command_and_only_commands(self) -> None:
         listed = listed_names(names_line())
         known = set(commands(cli.build_parser())) - UNLISTED
-        self.assertEqual(sorted(known - set(listed)), [], "commands of cli.py missing from root CLAUDE.md's names line")
-        self.assertEqual(sorted(set(listed) - known), [], "names in root CLAUDE.md's names line that cli.py lacks")
+        self.assertEqual(sorted(known - set(listed)), [], "commands of cli.py missing from root AGENTS.md's names line")
+        self.assertEqual(sorted(set(listed) - known), [], "names in root AGENTS.md's names line that cli.py lacks")
         self.assertEqual(len(listed), len(set(listed)), "a name is listed twice")
 
     def test_the_names_are_in_alphabetical_order(self) -> None:

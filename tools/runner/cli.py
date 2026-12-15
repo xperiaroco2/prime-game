@@ -35,7 +35,7 @@ class _Parser(argparse.ArgumentParser):
         super().__init__(*args, **kwargs)  # type: ignore[arg-type]
 
 
-# Root CLAUDE.md lists the command names only; each command's --help is where an agent reads what it does, so its
+# Root AGENTS.md lists the command names only; each command's --help is where an agent reads what it does, so its
 # description keeps everything the old commands table said (tools/runner/tests/test_cli_help.py checks it).
 def build_parser() -> argparse.ArgumentParser:
     parser = _Parser(
@@ -59,9 +59,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser(
         "lint",
-        help="gdformat --check + gdlint; CLAUDE.md budgets and rule/agent frontmatter",
+        help="gdformat --check + gdlint; AGENTS.md budgets and rule/agent frontmatter",
         description="gdformat --check and gdlint on the named .gd files or folders. With none: all project GDScript, "
-        "plus the CLAUDE.md budgets (the lines and bytes Claude Code loads; each SKILL.md body's too), the frontmatter "
+        "plus the AGENTS.md budgets (project line and byte limits; each SKILL.md body's too), the frontmatter "
         "of rules, skills and agents, and the relative links in skills.",
     )
     p.add_argument("--fix", action="store_true", help="reformat instead of checking (then strips CR)")
