@@ -58,7 +58,7 @@ bodies, comments) go in a scratchpad file: `git commit -F`, `--body-file`.
    <scratchpad file>` with the `lesson` template's sections; if this PR adds the check, its body gets
    `Closes #<lesson>`.
    **Pull request.** None yet (`gh pr view`): fill `.github/pull_request_template.md` in a scratchpad file, then
-   `gh pr create --base <base> --title "<conventional title>" --body-file <file>`; else `gh pr edit --body-file`.
+   `gh pr create --draft --base <base> --title "<conventional title>" --body-file <file>`; else `gh pr edit --body-file`.
    - `Closes #<n>`; a summary; the verify tail; docs updated yes/no.
    - **What changed on screen:** `shot` PNGs, a `playcheck` run or a video for anything a player sees or hears (`gh`
      cannot upload images: send the files to the engineer and say what each shows); else "none". Give the director absolute private paths or attachments for evidence and open them before handoff.
@@ -69,5 +69,5 @@ bodies, comments) go in a scratchpad file: `git commit -F`, `--body-file`.
 7. **Handoff.** `gh issue comment <n> --body-file <file>`: Done, Left, Decisions (the technical choices taken by
    recommendation), Gotchas, the PR link. Then `tools\run.cmd board move <n> in-review`.
 8. **The note** (§7.1 step 7): `done:` the PR and its CI link / `running:` / `For you:`. Never merge: the director
-   merges on the engineer's word through the gate. After the merge the worktree goes with `worktree-done <n>` from the
-   main checkout, once this session is archived.
+   merges on the engineer's word through the gate. After the merge follow the checkout cleanup in
+   [§4.1](../../../docs/AGENT_WORKFLOW.md) once the worker is idle.
