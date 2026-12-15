@@ -31,23 +31,20 @@ allowed-tools:
 Commands use the PowerShell form `tools\run.cmd`; in Git Bash `tools/run.sh`. Multi-line texts (commit messages, PR
 bodies, comments) go in a scratchpad file: `git commit -F`, `--body-file`.
 
-0. **Which card.** `git branch --show-current` must be `<area>/<n>-<slug>`; `<n>` is the card. Else stop and ask.
+0. **Which card.** `git branch --show-current` must be the card's task branch (`codex/<n>-<slug>` or `<area>/<n>-<slug>`); `<n>` is the card. Else stop and ask.
    Everything committed (Conventional Commits, one logical change each).
 1. **Quality first.** A visible piece passes its own gates and a fresh critic against its concept before anything
    else (§7.1). Not good and fun yet: it is not done; keep building.
-2. **Verify.** `tools\run.cmd verify --changed` in the background with `wait <log>` (root `CLAUDE.md`, Shell). Paste
+2. **Verify.** `tools\run.cmd verify --changed` in the background with `wait <log>` (root `AGENTS.md`, Shell). Paste
    its summary (from "verify summary" to the end). `--fail-fast` only in your inner loop, never for this run. Red:
    stop and report. Never weaken, skip or delete a test to make it pass.
-3. **Fresh-context reviews,** chosen from `git diff --name-only origin/<base>...HEAD` (`<base>`: the open PR's base,
-   else the parent `start --base` recorded, else `main`), launched in one message:
-   - any code (`.gd`, `.py`, scripts) → agent `code-reviewer`; a docs-only or content-data-only diff → the bundled
-     `/code-review` at medium, or none;
-   - `core/`, `server/`, `net/`, `voice/`, `client/` (not `client/ui/`) or `tests/harness/` → also
-     `netcode-security-reviewer`;
-   - `.gd`, `.tscn` or `.tres` → also `godot-api-checker`.
-   Fix each finding in a new commit and run the tests it touches and `check` (step 5's `publish` verifies), or list
-   the ones you leave, with the reason, in the PR. Then `tools\run.cmd agents-check` (skip it when no project
-   subagent ran).
+3. **Fresh-context reviews.** Select the relevant checklist for each changed path as in
+   [§4.2](../../../docs/AGENT_WORKFLOW.md). Use a named read-only native Codex child with fresh context, the
+   exact head and base, worktree path and requested checks. Ask for findings with file and line. Verify the
+   findings, fix them or document why they remain, and rerun affected checks. Record the independent review,
+   including model and effort where visible. Report a missing reviewer as an open gate. Run agents-check
+   only for reviews performed by Claude Code and report that client audit separately.
+
 4. **Docs.** Durable knowledge changed → the owning doc (`docs/ARCHITECTURE.md` by section, `docs/AGENT_WORKFLOW.md`,
    `docs/GDD.md` on his word, an ADR). A third-party asset → `docs/credits/<asset>.md`, then `tools\run.cmd credits`.
 5. **Publish.** `tools\run.cmd publish` in the background with `wait <log>`: it rebases on the PR's base, verifies
@@ -64,12 +61,13 @@ bodies, comments) go in a scratchpad file: `git commit -F`, `--body-file`.
    `gh pr create --base <base> --title "<conventional title>" --body-file <file>`; else `gh pr edit --body-file`.
    - `Closes #<n>`; a summary; the verify tail; docs updated yes/no.
    - **What changed on screen:** `shot` PNGs, a `playcheck` run or a video for anything a player sees or hears (`gh`
-     cannot upload images: send the files to the engineer and say what each shows); else "none".
+     cannot upload images: send the files to the engineer and say what each shows); else "none". Give the director absolute private paths or attachments for evidence and open them before handoff.
    - The content area or an ADR changed: the link to his recorded word, as "Approved by the engineer: <link>" (the
      gate reads it); `content/` and `levels/` files are provisional until he plays them.
    - "Needs the engineer": his open taste items, each with options and a recommendation, or "None".
    - End the body with the attribution line this session requires.
 7. **Handoff.** `gh issue comment <n> --body-file <file>`: Done, Left, Decisions (the technical choices taken by
-   recommendation), Gotchas, the PR link. Then `tools\run.cmd board move <n> in-review`.8. **The note** (§7.1 step 7): `done:` the PR and its CI link / `running:` / `For you:`. Never merge: the director
+   recommendation), Gotchas, the PR link. Then `tools\run.cmd board move <n> in-review`.
+8. **The note** (§7.1 step 7): `done:` the PR and its CI link / `running:` / `For you:`. Never merge: the director
    merges on the engineer's word through the gate. After the merge the worktree goes with `worktree-done <n>` from the
    main checkout, once this session is archived.

@@ -688,8 +688,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser(
         "agents-check",
-        help="assert each subagent and workflow agent was served by the model family it asked for",
-        description="Assert that each subagent and workflow agent ran on the model family it asked for.",
+        help="Claude Code audit: assert the served model family for subagents and workflows",
+        description="Audit Claude Code transcripts to assert that each subagent and workflow agent ran on the model family it asked for. Codex sessions are outside this audit.",
     )
     scope = p.add_mutually_exclusive_group()
     scope.add_argument("--session", help="session id (default: this Claude Code session, else all)")
@@ -697,8 +697,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser(
         "metrics",
-        help="time, tokens and API list $ of the task workflows, from this checkout's transcripts",
-        description="Time, tokens and API list $ per task workflow, from this checkout's transcripts, with a table "
+        help="Claude Code transcripts: time, tokens and API list $ of the task workflows",
+        description="Time, tokens and API list $ per task workflow, from this checkout's Claude Code transcripts, with a table "
         "of the subagents' cache re-writes after an idle gap of 5 min or more per run and per agent (by what preceded "
         "the gap: wait, verify/publish/mutants, a shell sleep, other shell, Monitor, Read or another tool, an API "
         "wait; #558), the average and peak context per API call per agent role and the heavy agents (#584), and the "
@@ -784,7 +784,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser(
         "wave",
-        help="a manager's runs and handover args from its transcript and the journals (a wave comment's body; "
+        help="a Claude Code manager's runs and handover args from its transcript and the journals (a wave comment's body; "
         "posts nothing)",
         description="A manager's finished and running runs and handover args, from its transcript and the journals: "
         "--since T writes the whole wave comment's body (runs, PRs, merge-check, cost, housekeeping, handover args; "

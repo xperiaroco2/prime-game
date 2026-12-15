@@ -264,6 +264,11 @@ class HelpTest(unittest.TestCase):
                 with self.subTest(command=name, phrase=phrase):
                     self.assertIn(squeezed(phrase), text)
 
+    def test_agents_check_help_limits_the_audit_to_claude_transcripts(self) -> None:
+        text = squeezed(commands(cli.build_parser())["agents-check"].format_help())
+        self.assertIn("Audit Claude Code transcripts", text)
+        self.assertIn("Codex sessions are outside this audit", text)
+
     def test_the_runner_help_names_the_rules_of_the_old_section(self) -> None:
         text = squeezed(cli.build_parser().format_help())
         rules = ["each command's --help", "Godot, Python and gdtoolkit run only through the runner", "tools/out/logs/"]
