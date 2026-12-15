@@ -82,22 +82,22 @@ Known shell failures on this machine (root `AGENTS.md`, Shell, keeps the rules t
 
 ### 4.1 Start a card
 1. The director opens one fresh named Codex child for an approved issue and binds its task worktree (§7.2).
-   Run tools\run.cmd doctor --quick. A red result blocks the card with a plain-language fix.
-2. Use gh issue view <n> --comments. Read the latest handoff, the linked docs and ADR sections, and the area
+   Run `tools\run.cmd doctor --quick`. A red result blocks the card with a plain-language fix.
+2. Use `gh issue view <n> --comments`. Read the latest handoff, the linked docs and ADR sections, and the area
    AGENTS.md files. Check live main, the task branch and the open PRs for overlapping ownership (§9).
-3. Confirm the absolute worktree path, branch, status and base with git rev-parse --show-toplevel,
-   git status -sb, git remote -v and git worktree list. Run every task command from the task worktree.
-4. Create new checkouts with git worktree add under the Codex worktree directory, from live origin/main
-   for a normal card. Use codex/<n>-<slug> unless the card names a branch. For a stacked card use
-   start <n> --base <parent> to preserve the recorded parent and base tip used by publish after parent
+3. Confirm the absolute worktree path, branch, status and base with `git rev-parse --show-toplevel`,
+   `git status -sb`, `git remote -v` and `git worktree list`. Run every task command from the task worktree.
+4. Create new checkouts with `git worktree add` under the Codex worktree directory, from live `origin/main`
+   for a normal card. Use `codex/<n>-<slug>` unless the card names a branch. For a stacked card use
+   `start <n> --base <parent>` to preserve the recorded parent and base tip used by publish after parent
    retargeting. Attach the checkout to the director chat. Confirm assignment and board status, using
-   board move <n> in-progress where needed.
+   `board move <n> in-progress` where needed.
 5. Restate the goal, acceptance criteria, plan, verification and risks. The approved card and its blueprint
    stand for a plan approval. A session opened directly by the engineer uses plan mode for non-trivial work.
 
 The runner's start command still supports runner-managed worktrees under .claude/worktrees/<n>.
-Read start --help for --here, --include, --base and --dry-run. Its client-session probe covers Claude Code.
-Confirm actual ownership independently. After merge, use worktree-done for an idle runner-managed worktree.
+Read `start --help` for `--here`, `--include`, `--base` and `--dry-run`. Its client-session probe covers Claude Code.
+Confirm actual ownership independently. After merge, use `worktree-done` for an idle runner-managed worktree.
 For a Codex-linked checkout, confirm it is idle, that its head is preserved and the status is clean before
 removing it through the host or Git.
 
@@ -257,8 +257,8 @@ decisions, evidence and status. It never edits tracked files, commits, publishes
 - **Check each handoff** against the actual PR with gh pr view and gh pr checks and read the issue comment.
   Match the live SHA to the verified head. Open each exact private artifact before sharing it with the
   engineer and check its visual gates. Ask the worker to fix red results or stale evidence.
-- **Merge** only on his word, PR by PR: tools\run.cmd merge <pr> --base main --dry-run, then without
-  --dry-run (§10). For art pass --repo art. A visible PR waits for his review of its shots or clip.
+- **Merge** only on his word. Run `tools\run.cmd merge <pr> --base main --dry-run`, then repeat without
+  `--dry-run` (§10). For art pass `--repo art`. A visible PR waits for his review of its shots or clip.
 - **One "For you" list** covers taste, go/no-go, money, destructive steps and gate exceptions. Include the
   evidence, options and recommendation. Read the history first. Read back an ambiguous choice before relaying
   it to the child, which records the answer on GitHub. Use the lessons loop (§7.4) for a correction or rejection.

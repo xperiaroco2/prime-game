@@ -268,8 +268,8 @@ class HelpTest(unittest.TestCase):
         parsers = commands(cli.build_parser())
         for name in ("agents-check", "metrics", "permissions", "wave"):
             with self.subTest(command=name):
-                self.assertIn("Claude Code", squeezed(parsers[name].format_help()))
-        self.assertIn("Codex sessions are outside this audit", squeezed(parsers["agents-check"].format_help()))
+                self.assertIn(squeezed("Claude Code"), squeezed(parsers[name].format_help()))
+        self.assertIn(squeezed("Codex sessions are outside this audit"), squeezed(parsers["agents-check"].format_help()))
 
     def test_the_runner_help_names_the_rules_of_the_old_section(self) -> None:
         text = squeezed(cli.build_parser().format_help())

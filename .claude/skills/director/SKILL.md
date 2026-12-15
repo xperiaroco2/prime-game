@@ -39,7 +39,7 @@ the engineer's answer. Use the director chat's own child status and GitHub for c
 
 ## Card workers
 
-- Start only approved cards, with at most three workers and one per kind. Spawn a named native child with a
+- Start only approved cards, with at most three workers, never two of one kind. Spawn a named native child with a
   fresh brief and an attached task worktree. Give the child the issue, approval, relevant instructions,
   release, acceptance criteria, paths, base, permitted write scope and handoff format. Keep orchestration
   in the director chat. The worker uses the start-task and finish-task checklists. A new card gets a fresh child.
