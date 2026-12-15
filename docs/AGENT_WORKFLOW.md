@@ -88,9 +88,10 @@ Known shell failures on this machine (root `AGENTS.md`, Shell, keeps the rules t
 3. Confirm the absolute worktree path, branch, status and base with git rev-parse --show-toplevel,
    git status -sb, git remote -v and git worktree list. Run every task command from the task worktree.
 4. Create new checkouts with git worktree add under the Codex worktree directory, from live origin/main
-   or an approved parent. Use codex/<n>-<slug> unless the card names a branch. Attach each checkout to the
-   director chat. On a stacked branch pass publish --base <parent> on first publication. Confirm assignment
-   and board status, using board move <n> in-progress where needed.
+   for a normal card. Use codex/<n>-<slug> unless the card names a branch. For a stacked card use
+   start <n> --base <parent> to preserve the recorded parent and base tip used by publish after parent
+   retargeting. Attach the checkout to the director chat. Confirm assignment and board status, using
+   board move <n> in-progress where needed.
 5. Restate the goal, acceptance criteria, plan, verification and risks. The approved card and its blueprint
    stand for a plan approval. A session opened directly by the engineer uses plan mode for non-trivial work.
 
@@ -248,7 +249,8 @@ says so in its body, `Likeness: not a player-facing piece (<why>)`); 5. behaviou
 The engineer talks to one top-level Codex chat rooted in the main checkout. That chat owns orchestration,
 decisions, evidence and status. It never edits tracked files, commits, publishes or decides taste.
 
-- **Start work** only on an approved card. Spawn a fresh native child with a clear name, for example
+- **Start work** only on an approved card. Start a native child with fresh context where the host exposes
+  that option. Give it a clear name, for example
   tooling_1806_codex_migration. Give it the card and approval links, acceptance criteria, absolute task
   worktree and applicable instructions. Keep the card worker and its handoffs inside the director chat.
   A cross-repository card can have multiple attached task worktrees. Report each head separately.
