@@ -264,10 +264,12 @@ class HelpTest(unittest.TestCase):
                 with self.subTest(command=name, phrase=phrase):
                     self.assertIn(squeezed(phrase), text)
 
-    def test_agents_check_help_limits_the_audit_to_claude_transcripts(self) -> None:
-        text = squeezed(commands(cli.build_parser())["agents-check"].format_help())
-        self.assertIn("Audit Claude Code transcripts", text)
-        self.assertIn("Codex sessions are outside this audit", text)
+    def test_legacy_audit_help_names_the_client_it_reads(self) -> None:
+        parsers = commands(cli.build_parser())
+        for name in ("agents-check", "metrics", "permissions", "wave"):
+            with self.subTest(command=name):
+                self.assertIn("Claude Code", squeezed(parsers[name].format_help()))
+        self.assertIn("Codex sessions are outside this audit", squeezed(parsers["agents-check"].format_help()))
 
     def test_the_runner_help_names_the_rules_of_the_old_section(self) -> None:
         text = squeezed(cli.build_parser().format_help())

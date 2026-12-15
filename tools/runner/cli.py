@@ -786,7 +786,7 @@ def build_parser() -> argparse.ArgumentParser:
         "wave",
         help="a Claude Code manager's runs and handover args from its transcript and the journals (a wave comment's body; "
         "posts nothing)",
-        description="A manager's finished and running runs and handover args, from its transcript and the journals: "
+        description="A Claude Code manager's finished and running runs and handover args, from its transcript and the journals: "
         "--since T writes the whole wave comment's body (runs, PRs, merge-check, cost, housekeeping, handover args; "
         "--base B: whose merges, open PRs and merge-check; it posts nothing; its last line is the handover verdict, "
         "'handover due: <why>' or 'handover not due', after an Instructions line when there is one: merged instruction changes and their diff, the "
@@ -861,8 +861,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser(
         "permissions",
-        help="replay local transcripts through the permission rules and the guard",
-        description="Replay this machine's transcripts through the permission rules and the guard, compared with "
+        help="replay local Claude Code transcripts through the permission rules and the guard",
+        description="Replay this machine's Claude Code transcripts through the permission rules and the guard, compared with "
         "--before.",
     )
     p.add_argument("--before", default="origin/main", help="the revision to compare with (default origin/main)")
