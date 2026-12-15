@@ -20,23 +20,18 @@ Commands use the PowerShell form `tools\run.cmd`; in Git Bash `tools/run.sh`.
 
 1. **Environment.** `tools\run.cmd doctor --quick`. Red blocks the card: explain the fix in plain words and stop.
 2. **Read.** `gh issue view <n> --comments`: the card, its epic (the parent issue), the latest handoff, the docs and
-   ADR sections they link (by section), and the `CLAUDE.md` of every area the card touches. The card's "Done when" is
-   the definition of the task; anything new and visible that it does not name is not built (root `CLAUDE.md`).
+   ADR sections they link (by section), and the `AGENTS.md` of every area the card touches. The card's "Done when" is
+   the definition of the task; anything new and visible that it does not name is not built (root `AGENTS.md`).
 3. **Ownership.** The content area (`content/ levels/ docs/GDD.md docs/design/`): go on only on the engineer's word
    (the card he approved, an issue, his comment or chat); else stop and ask. Scenes (`.tscn`) the card edits:
    `gh pr list --state open --json number,files`; a scene another open PR changes is never edited. Touching
    `.tscn`/`.tres` with the editor open: remind him to Save All Scenes (Ctrl+Shift+Alt+S, «Зберегти всі сцени»).
-4. **Branch, worktree, board.** `tools\run.cmd start <n>`: creates or resumes `<area>/<n>-<slug>` from `origin/main`,
-   assigns the card, moves it to In progress and prints `WORKTREE <path>`: enter it with EnterWorktree (else
-   `cd <path> && ...` / `Set-Location <path>; ...` on every command). There git and deletes need no prompt.
-   - Stacked on an open PR: `start <n> --base <parent branch>`.
-   - "uncommitted changes": ask whether they belong to this card (`--include`) or go into a WIP commit on their
-     branch; never discard, never `git stash`.
-   - "no area label": ask which area and rerun with `--area <x>`.
-   - "checked out in the worktree <path>": the card was started before; enter that worktree (EnterWorktree).
-   - "another Claude session is working on this checkout": say which, and ask the engineer or the director to
-     finish or close it; `--here` only when told it is idle.
-   - Unsure: `start <n> --dry-run` only fetches and says what it would do.
+4. **Branch, worktree, board.** In Codex run from the card worktree attached to the director chat. Confirm the
+   absolute checkout, task branch, status, remote, live base and existing PR. Create or resume it as described
+   in [§4.1](../../../docs/AGENT_WORKFLOW.md). Keep other worktrees intact. Confirm assignment and move the card
+   to In progress if necessary. The runner's start command remains available for runner-managed checkouts.
+   Read start --help first. Treat the Claude-specific session probe as a legacy ownership signal.
+
 5. **The path** (§7.1): research → concepts scored by a fresh-context critic → blueprint → build → finish, with a
    video or shots. A pure code card skips the concepts. Say which steps this card takes.
 6. **Restate** in his chat language, briefly: the goal, "done when", the plan, the verification you will run, the

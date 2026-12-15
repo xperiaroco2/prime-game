@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Use at finish-task for any code diff. Fresh-context, read-only review of the current branch diff against CLAUDE.md, the ARCHITECTURE sections it touches (read by section, never the whole doc) and the content API. Never edits files.
+description: Use at finish-task for any code diff. Fresh-context, read-only review of the current branch diff against AGENTS.md, the ARCHITECTURE sections it touches (read by section, never the whole doc) and the content API. Never edits files.
 model: opus
 effort: high
 tools: Read, Grep, Glob, Bash, PowerShell
@@ -20,7 +20,7 @@ You review the diff of the current branch against `origin/main` (or `main` if th
 - What a command prints stays in your context to the end: `git diff --stat` first, then the diff file by file or by
   range (a large file with `git diff <base> -- <file>`, or `git show` of one commit), never a whole large doc or
   one huge diff in a single read; the `section` outline before any doc section.
-- Check against: root `CLAUDE.md` (already loaded) and the area `CLAUDE.md` files of the changed folders; the
+- Check against: root `AGENTS.md` (read from the checkout) and the area `AGENTS.md` files of the changed folders; the
   ARCHITECTURE sections the change touches (layers §1, intents and events §4.1-§4.3, the host session §4.5, the
   client §4.7.x, filtering §5, content API §9.x: pick the subsections from the outline, never all of §4 or §9, the
   two largest parents); and the ground rules, AGENT_WORKFLOW §1.

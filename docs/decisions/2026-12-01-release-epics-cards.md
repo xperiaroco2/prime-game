@@ -55,9 +55,9 @@ pinball (#1741) well: research, concepts scored by a fresh critic, a blueprint, 
 
 ## Consequences
 - The managers, `orchestrate-stage`, the task workflows and their agent types, the design track, the designer and the
-  interventions log are deleted. The rules that were still true live in root `CLAUDE.md`, `docs/AGENT_WORKFLOW.md`
+  interventions log are deleted. The rules that were still true live in root `AGENTS.md`, `docs/AGENT_WORKFLOW.md`
   and `docs/HUMAN_SESSIONS.md`.
-- Each card starts with a clean context, so its first reads (root `CLAUDE.md`, the card, its sections) matter more:
+- Each card starts with a clean context, so its first reads (root `AGENTS.md`, the card, its sections) matter more:
   the docs stay compact.
 - The runner's workflow-era commands (`wave` but `--in-flight`/`--stalled`, `metrics`, `merge-train`) are retired in
   a follow-up card.

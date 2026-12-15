@@ -1,6 +1,6 @@
-"""Instruction files for Claude Code: line and byte budgets, frontmatter and skills' links (docs/AGENT_WORKFLOW.md §3, §5).
+"""Project instruction files: line and byte budgets, frontmatter and skills' links (docs/AGENT_WORKFLOW.md §3, §5).
 
-Budgets count the lines and bytes Claude Code loads: frontmatter and block-level HTML comments are removed before
+Budgets preserve the original accounting: frontmatter and block-level HTML comments are removed before
 injection (code.claude.com/docs/en/memory), so `<!-- ... -->` notes are free.
 Frontmatter is checked strictly: when a rule's YAML does not parse, Claude Code silently ignores its
 `paths:` and loads the rule at every launch.
@@ -14,9 +14,9 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-ROOT_BUDGET = 150  # root CLAUDE.md plus every rule without paths: (all of them load at launch)
+ROOT_BUDGET = 150  # root AGENTS.md plus every rule without paths: (all of them load at launch)
 ROOT_BYTES = 9216  # the same files' loaded bytes (9 KiB, #561; the engineer raised it from 8.5 KiB for headroom): every agent pays them on every call
-NESTED_BUDGET = 100  # each CLAUDE.md below the root (loads when a file in its folder is read)
+NESTED_BUDGET = 100  # each AGENTS.md below the root (loads when a file in its folder is read)
 NESTED_BYTES = 10240  # the same files' loaded bytes (10 KiB, #1242): the largest area files sit near 9.9 KB, a long-line map got client/ to 14.7 KB
 RULE_BUDGET = 60  # each .claude/rules/**/*.md
 # The model families an agent file may name, a typo guard (fable since #1615, when the model guard ended).
@@ -164,14 +164,14 @@ def _as_list(value: str | list[str] | None) -> list[str]:
     return [part.strip() for part in value.split(",") if part.strip()]
 
 
-def _nested_claude_files(root: Path) -> list[Path]:
+def _nested_instruction_files(root: Path) -> list[Path]:
     found: list[Path] = []
     for folder, dirs, files in os.walk(root):
         rel = Path(folder).relative_to(root).as_posix()
         dirs[:] = sorted(d for d in dirs if (f"{rel}/{d}" if rel != "." else d) not in SKIP)
-        if rel != "." and "CLAUDE.md" in files:
-            found.append(Path(folder) / "CLAUDE.md")
-    return [p for p in found if p != root / ".claude" / "CLAUDE.md"]
+        if rel != "." and "AGENTS.md" in files:
+            found.append(Path(folder) / "AGENTS.md")
+    return found
 
 
 def check(root: Path) -> Report:
@@ -180,16 +180,16 @@ def check(root: Path) -> Report:
     def rel(path: Path) -> str:
         return path.relative_to(root).as_posix()
 
-    # Launch-time files: root CLAUDE.md, .claude/CLAUDE.md and unscoped rules share one budget.
+    # Launch-time files: root AGENTS.md, .claude/CLAUDE.md and unscoped rules share one budget.
     launch: list[tuple[str, int]] = []
     launch_bytes: list[tuple[str, int]] = []
-    for path in (root / "CLAUDE.md", root / ".claude" / "CLAUDE.md"):
+    for path in (root / "AGENTS.md", root / ".claude" / "CLAUDE.md"):
         if path.is_file():
             body = path.read_text(encoding="utf-8").splitlines()
             launch.append((rel(path), loaded_lines(body)))
             launch_bytes.append((rel(path), loaded_bytes(body)))
-    if not (root / "CLAUDE.md").is_file():
-        report.errors.append("CLAUDE.md is missing at the repo root")
+    if not (root / "AGENTS.md").is_file():
+        report.errors.append("AGENTS.md is missing at the repo root")
 
     rules = sorted((root / ".claude" / "rules").rglob("*.md")) if (root / ".claude" / "rules").is_dir() else []
     largest_rule = ("", 0)
@@ -230,7 +230,7 @@ def check(root: Path) -> Report:
         report.notes.append(f"launch-time instructions {size}/{ROOT_BYTES} bytes ({detail})")
 
     nested = []
-    for path in _nested_claude_files(root):
+    for path in _nested_instruction_files(root):
         body = parse(path.read_text(encoding="utf-8")).body
         nested.append((rel(path), loaded_lines(body), loaded_bytes(body)))
     for name, lines, size in nested:
@@ -243,7 +243,7 @@ def check(root: Path) -> Report:
             )
     if nested:
         name, lines, _ = max(nested, key=lambda item: item[1])
-        report.notes.append(f"{len(nested)} nested CLAUDE.md, largest {name} {lines}/{NESTED_BUDGET} lines")
+        report.notes.append(f"{len(nested)} nested AGENTS.md, largest {name} {lines}/{NESTED_BUDGET} lines")
         name, _, size = max(nested, key=lambda item: item[2])
         report.notes.append(f"largest nested by bytes {name} {size}/{NESTED_BYTES}")
 

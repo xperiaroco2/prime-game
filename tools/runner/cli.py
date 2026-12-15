@@ -35,7 +35,7 @@ class _Parser(argparse.ArgumentParser):
         super().__init__(*args, **kwargs)  # type: ignore[arg-type]
 
 
-# Root CLAUDE.md lists the command names only; each command's --help is where an agent reads what it does, so its
+# Root AGENTS.md lists the command names only; each command's --help is where an agent reads what it does, so its
 # description keeps everything the old commands table said (tools/runner/tests/test_cli_help.py checks it).
 def build_parser() -> argparse.ArgumentParser:
     parser = _Parser(
@@ -59,9 +59,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser(
         "lint",
-        help="gdformat --check + gdlint; CLAUDE.md budgets and rule/agent frontmatter",
+        help="gdformat --check + gdlint; AGENTS.md budgets and rule/agent frontmatter",
         description="gdformat --check and gdlint on the named .gd files or folders. With none: all project GDScript, "
-        "plus the CLAUDE.md budgets (the lines and bytes Claude Code loads; each SKILL.md body's too), the frontmatter "
+        "plus the AGENTS.md budgets (project line and byte limits; each SKILL.md body's too), the frontmatter "
         "of rules, skills and agents, and the relative links in skills.",
     )
     p.add_argument("--fix", action="store_true", help="reformat instead of checking (then strips CR)")
@@ -688,8 +688,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser(
         "agents-check",
-        help="assert each subagent and workflow agent was served by the model family it asked for",
-        description="Assert that each subagent and workflow agent ran on the model family it asked for.",
+        help="Claude Code audit: assert the served model family for subagents and workflows",
+        description="Audit Claude Code transcripts to assert that each subagent and workflow agent ran on the model family it asked for. Codex sessions are outside this audit.",
     )
     scope = p.add_mutually_exclusive_group()
     scope.add_argument("--session", help="session id (default: this Claude Code session, else all)")
@@ -697,8 +697,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser(
         "metrics",
-        help="time, tokens and API list $ of the task workflows, from this checkout's transcripts",
-        description="Time, tokens and API list $ per task workflow, from this checkout's transcripts, with a table "
+        help="Claude Code transcripts: time, tokens and API list $ of the task workflows",
+        description="Time, tokens and API list $ per task workflow, from this checkout's Claude Code transcripts, with a table "
         "of the subagents' cache re-writes after an idle gap of 5 min or more per run and per agent (by what preceded "
         "the gap: wait, verify/publish/mutants, a shell sleep, other shell, Monitor, Read or another tool, an API "
         "wait; #558), the average and peak context per API call per agent role and the heavy agents (#584), and the "
@@ -784,9 +784,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser(
         "wave",
-        help="a manager's runs and handover args from its transcript and the journals (a wave comment's body; "
+        help="a Claude Code manager's runs and handover args from its transcript and the journals (a wave comment's body; "
         "posts nothing)",
-        description="A manager's finished and running runs and handover args, from its transcript and the journals: "
+        description="A Claude Code manager's finished and running runs and handover args, from its transcript and the journals: "
         "--since T writes the whole wave comment's body (runs, PRs, merge-check, cost, housekeeping, handover args; "
         "--base B: whose merges, open PRs and merge-check; it posts nothing; its last line is the handover verdict, "
         "'handover due: <why>' or 'handover not due', after an Instructions line when there is one: merged instruction changes and their diff, the "
@@ -861,8 +861,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser(
         "permissions",
-        help="replay local transcripts through the permission rules and the guard",
-        description="Replay this machine's transcripts through the permission rules and the guard, compared with "
+        help="replay local Claude Code transcripts through the permission rules and the guard",
+        description="Replay this machine's Claude Code transcripts through the permission rules and the guard, compared with "
         "--before.",
     )
     p.add_argument("--before", default="origin/main", help="the revision to compare with (default origin/main)")

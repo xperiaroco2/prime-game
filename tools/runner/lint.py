@@ -193,7 +193,7 @@ def changed_targets(root: Path, every: list[Path]) -> tuple[list[Path] | None, s
 
 
 def instruction_files() -> bool:
-    """CLAUDE.md budgets, rule/agent/skill frontmatter and skill links. Returns True when something failed."""
+    """AGENTS.md budgets, rule/agent/skill frontmatter and skill links. Returns True when something failed."""
     report = instructions.check(ROOT)
     for line in report.errors:
         bad(line)

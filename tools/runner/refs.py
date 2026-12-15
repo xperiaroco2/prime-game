@@ -32,9 +32,9 @@ DOC_RE = re.compile(
     r"|(?<![\w/-])([\w./-]*[\w-]\.md)\b"
     r"|\b(KICKOFF|GDD|ROADMAP|ADRs?)\b"
 )
-# Markdown files without numbered sections: naming one takes no § ("the rest is in `server/CLAUDE.md` (§4.5)" in
+# Markdown files without numbered sections: naming one takes no § ("the rest is in `server/AGENTS.md` (§4.5)" in
 # ARCHITECTURE is its own §4.5), so the § falls through to the next scope rule.
-NO_SECTIONS = ("CLAUDE.md", "README.md", "CREDITS.md")
+NO_SECTIONS = ("AGENTS.md", "CLAUDE.md", "README.md", "CREDITS.md")
 DOC_LINK_RE = re.compile(r"\bdocs/[\w./-]+\.md\b")
 COMMENT_RE = re.compile(r"^\s*(#|//|/\*|\*|<!--|--)")
 
@@ -73,16 +73,16 @@ def own_doc(path: str, text: str) -> str | None:
 
 
 def declared_doc(path: str, texts: dict[str, str]) -> str | None:
-    """The design doc of a file without sections of its own: an area `CLAUDE.md`'s first link to a doc under docs/;
-    any other file has its nearest `CLAUDE.md`'s, in its folder or above (the root's excepted: it routes, it is no
+    """The design doc of a file without sections of its own: an area `AGENTS.md`'s first link to a doc under docs/;
+    any other file has its nearest `AGENTS.md`'s, in its folder or above (the root's excepted: it routes, it is no
     area's design doc)."""
     folder = path.rpartition("/")[0]
-    candidate = path if path.endswith("/CLAUDE.md") else ""
+    candidate = path if path.endswith("/AGENTS.md") else ""
     while not candidate:
         if not folder:
             return None
-        if f"{folder}/CLAUDE.md" in texts:
-            candidate = f"{folder}/CLAUDE.md"
+        if f"{folder}/AGENTS.md" in texts:
+            candidate = f"{folder}/AGENTS.md"
         folder = folder.rpartition("/")[0]
     link = DOC_LINK_RE.search(texts.get(candidate, ""))
     if not link:

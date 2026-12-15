@@ -1,6 +1,6 @@
 """The trimmed instruction files keep what other files cite (#561; the rebuild of 2026-12-01).
 
-Root CLAUDE.md keeps every heading other files name ("root CLAUDE.md, Shell") and the Shell rules they point to; the
+Root AGENTS.md keeps every heading other files name ("root AGENTS.md, Shell") and the Shell rules they point to; the
 rules for a chat with the engineer load from docs/HUMAN_SESSIONS.md, found by root's pointer; the one process (the
 release, epics and cards ADR, AGENT_WORKFLOW §7 and the director skill) keeps the director's status lines. The byte
 budgets themselves are lint's (instructions.ROOT_BYTES and SKILL_BYTES, test_instructions.py).
@@ -58,9 +58,9 @@ def flat(text: str) -> str:
     return " ".join(text.split())
 
 
-class RootClaudeMdTest(unittest.TestCase):
+class RootAgentsMdTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.sections = sections((common.ROOT / "CLAUDE.md").read_text(encoding="utf-8"))
+        self.sections = sections((common.ROOT / "AGENTS.md").read_text(encoding="utf-8"))
 
     def section(self, start: str) -> str:
         return next(text for title, text in self.sections.items() if title.startswith(start))
@@ -88,7 +88,7 @@ class RootClaudeMdTest(unittest.TestCase):
     def test_the_human_sessions_doc_is_read_again_after_a_compaction(self) -> None:
         # Review of #836: root is re-injected after a compaction, the doc is not, so each pointer says to read it again.
         intro = flat(HUMAN_SESSIONS.read_text(encoding="utf-8").split("\n## ")[0])
-        for where, text in (("root CLAUDE.md", flat(self.section("Talking"))), ("the doc's intro", intro)):
+        for where, text in (("root AGENTS.md", flat(self.section("Talking"))), ("the doc's intro", intro)):
             self.assertIn("again after a compaction", text, where)
 
     def test_the_moved_rules_load_from_the_human_sessions_doc(self) -> None:
@@ -100,7 +100,7 @@ class RootClaudeMdTest(unittest.TestCase):
         self.assertRegex(doc["Dictation glossary"], r"\| Heard \| Meant \|\n\|---\|---\|\n\| ")
 
     def test_the_moved_rules_are_no_longer_loaded_by_every_agent(self) -> None:
-        root = (common.ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+        root = (common.ROOT / "AGENTS.md").read_text(encoding="utf-8")
         for gone in ("A command for him goes in the chat itself", "personal → `~/.claude/CLAUDE.md`", "| Heard | Meant |"):
             self.assertNotIn(gone, root)
 
@@ -123,7 +123,7 @@ class RootClaudeMdTest(unittest.TestCase):
         self.assertIn("`gh pr edit <n> --base <its base>` (AGENT_WORKFLOW §8.5)", done)
 
     def test_every_section_reference_names_its_document(self) -> None:
-        root = (common.ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+        root = (common.ROOT / "AGENTS.md").read_text(encoding="utf-8")
         for match in re.finditer(r"\(§\d", root):
             self.fail(f"a bare section reference at {match.start()}: {root[match.start():match.start() + 12]!r}")
 

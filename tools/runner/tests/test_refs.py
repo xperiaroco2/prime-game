@@ -80,13 +80,14 @@ class ScopeTest(unittest.TestCase):
         text = "- AGENT_WORKFLOW §3.\n- Then §4.5.\n\n| a | ARCHITECTURE §1. |\n| b | §1.1 |\n"
         self.assertEqual(docs_of("notes.md", text), ["AGENT_WORKFLOW", None, "ARCHITECTURE", None])
 
-    def test_a_code_file_takes_its_area_claude_md_first_doc_link(self) -> None:
-        area = {"core/CLAUDE.md": "# core\nRead the root `CLAUDE.md`. Design: `docs/ARCHITECTURE.md` (§3, §9).\n"}
+    def test_a_code_file_takes_its_area_agents_md_first_doc_link(self) -> None:
+        area = {"core/AGENTS.md": "# core\nRead the root `AGENTS.md`. Design: `docs/ARCHITECTURE.md` (§3, §9).\n"}
+        area["core/CLAUDE.md"] = "@AGENTS.md\n"
         self.assertEqual(docs_of("core/match/m.gd", "## The loop (§3.1).\n", area), ["ARCHITECTURE"])
-        self.assertEqual(docs_of("core/CLAUDE.md", area["core/CLAUDE.md"], area), ["ARCHITECTURE", "ARCHITECTURE"])
-        gdd = {"content/CLAUDE.md": "# content\nRead `docs/GDD.md` and `docs/ARCHITECTURE.md`.\n"}
+        self.assertEqual(docs_of("core/AGENTS.md", area["core/AGENTS.md"], area), ["ARCHITECTURE", "ARCHITECTURE"])
+        gdd = {"content/AGENTS.md": "# content\nRead `docs/GDD.md` and `docs/ARCHITECTURE.md`.\n"}
         self.assertEqual(docs_of("content/a.tres", "; §9 rules\n", gdd), ["other"])
-        self.assertEqual(docs_of("tests/a.gd", "# (§9.4)\n", area), [None])  # the root's CLAUDE.md declares nothing
+        self.assertEqual(docs_of("tests/a.gd", "# (§9.4)\n", area), [None])  # the root's AGENTS.md declares nothing
 
     def test_other_docs_and_adrs_own_their_sections(self) -> None:
         self.assertEqual(
@@ -99,9 +100,10 @@ class ScopeTest(unittest.TestCase):
 
 
     def test_a_markdown_file_without_sections_takes_no_section(self) -> None:
-        text = "ARCHITECTURE §4.5; the rest is in `server/CLAUDE.md` (§4.5.1), README.md §1 and CREDITS.md §1.1.\n"
+        self.assertEqual(docs_of("notes.md", "ARCHITECTURE §4.5 and server/CLAUDE.md (§4.5.1)"), ["ARCHITECTURE"] * 2)
+        text = "ARCHITECTURE §4.5; the rest is in `server/AGENTS.md` (§4.5.1), README.md §1 and CREDITS.md §1.1.\n"
         self.assertEqual(docs_of("notes.md", text), ["ARCHITECTURE"] * 4)
-        own = ARCH + "The rest is in `server/CLAUDE.md` (§4.5).\n"
+        own = ARCH + "The rest is in `server/AGENTS.md` (§4.5).\n"
         self.assertEqual(docs_of("docs/ARCHITECTURE.md", own), ["ARCHITECTURE"])
 
 
