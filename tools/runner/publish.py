@@ -15,6 +15,10 @@ step lints the changed GDScript only; a human's publish lints every file, and CI
 A design-only change (#1123, design_only.check: every changed path on .github/design-only-paths.txt) verifies with
 doctor and lint only, no Godot check, as verify's fast run does for it.
 
+A branch that changes art of the nightly `lfs` job, or one of its suites, runs those suites on this checkout's real LFS
+content after the verify; pointer files or a red suite push nothing. The result goes on the pushed head as a commit
+status, which the merge gate asks for (#1809, lfs_suites.py). Any other branch runs nothing more.
+
 Its verify is quiet unless `--verbose` (#572): its red steps' failure lines and its summary; the whole output in
 tools/out/logs/verify-output.log. Publish's own lines are few and print as before.
 """
@@ -26,7 +30,7 @@ import os
 import re
 import shutil
 
-from . import verify, wait
+from . import lfs_suites, verify, wait
 from .common import AGENT_ENV, ROOT, Failure, Result, bad, must, ok, run, say, warn
 
 REMOTE = "origin"
@@ -39,6 +43,68 @@ TIMEOUT = 300
 
 def _git(*args: str, env: dict[str, str] | None = None) -> Result:
     return run(["git", *args], timeout=TIMEOUT, env=env, cwd=REPO)
+
+
+def gh_exe() -> str:
+    exe = shutil.which("gh")
+    if not exe:
+        raise Failure("GitHub CLI (gh) not found: winget install --id GitHub.cli")
+    return exe
+
+
+def gh(*args: str) -> Result:
+    """One gh call in the checkout (tests replace it)."""
+    return run([gh_exe(), *args], timeout=60, cwd=REPO)
+
+
+def art_tests(base: str | None = None) -> int:
+    """`publish --art-tests`: only the art tests (lfs_suites) of what HEAD changes since its fork from the base, and
+    their result on that commit, which origin must have. For a head publish does not push: a release branch's, or one
+    merge-train pushed. No rebase, no verify, no push."""
+    say("publish --art-tests")
+    dirty = _git("status", "--porcelain", "--untracked-files=no").out.strip()
+    if dirty:
+        raise Failure(f"uncommitted changes; the result would not be the commit's:\n{dirty}")
+    must(_git("fetch", "--prune", REMOTE), f"git fetch {REMOTE}")
+    head = must(_git("rev-parse", "HEAD"), "reading HEAD")
+    if not _git("for-each-ref", "--points-at", head, f"refs/remotes/{REMOTE}").out.strip():
+        raise Failure(
+            f"HEAD {head[:10]} is no branch's head on {REMOTE}: publish a task branch, or check out a pushed head"
+        )
+    fork = must(_git("merge-base", "HEAD", f"{REMOTE}/{base or 'main'}"), "finding the fork point")
+    if not lfs_suites.needed(_git, fork, head):
+        say(f"publish --art-tests: {head[:10]} changes nothing the art tests cover")
+        return 0
+    gh_exe()  # it records the result after the run
+    art = lfs_suites.require_content(_git, REPO, fork)
+    run_art(art, head, on_github=True)
+    lfs_suites.record(gh, head, art)
+    say("publish --art-tests: done")
+    return 0
+
+
+def run_art(art: lfs_suites.Lists, head: str, on_github: bool) -> None:
+    """The art suites on this checkout, for the commit head; a Failure unless they are green and it is still there. Red
+    on a commit GitHub has is recorded, over an earlier green of the same commit."""
+    try:
+        lfs_suites.run_suites(art)
+    except lfs_suites.RedSuites as red:
+        if on_github:
+            try:
+                refuse_moved(head)
+                lfs_suites.record(gh, head, art, green=False)
+            except Failure as exc:
+                raise Failure(f"{red}; and an earlier green result of that commit may still stand: {exc}") from None
+        raise
+    refuse_moved(head)
+
+
+def refuse_moved(head: str) -> None:
+    """The art tests ran on what the checkout held: a Failure unless that is still the commit their result goes on."""
+    now = _git("rev-parse", "HEAD").out.strip()
+    dirty = _git("status", "--porcelain", "--untracked-files=no").out.strip()
+    if now != head or dirty:
+        raise Failure(f"the checkout changed while the art tests ran, so their result is not {head[:10]}'s: {dirty or now}")
 
 
 def pr_base(branch: str) -> str | None:
@@ -197,6 +263,17 @@ def main(base: str | None = None, verbose: bool = False) -> int:
     elif parent and base == parent:
         must(_git("config", tip_key(branch), _sha(upstream)), "recording the parent's tip")
 
+    # The art tests (#1809), by what this branch changes since its fork; the content is checked before a long verify.
+    fork = must(_git("merge-base", "HEAD", upstream), "finding the fork point")
+    touched = lfs_suites.needed(_git, fork, after)
+    art = None
+    if touched:
+        gh_exe()  # it records the result after the push
+        try:
+            art = lfs_suites.require_content(_git, REPO, fork)
+        except Failure as exc:
+            raise Failure(f"{exc}. Nothing was pushed.") from None
+
     say()
     why = reuse_refusal()
     if not why:
@@ -214,6 +291,14 @@ def main(base: str | None = None, verbose: bool = False) -> int:
         if verify.main(verbose=verbose, changed=bool(os.environ.get(AGENT_ENV))) != 0:
             raise Failure("verify is red after the rebase; nothing was pushed")
     say()
+    if art:
+        more = f" and {len(touched) - 1} more" if len(touched) > 1 else ""
+        say(f"publish: the art tests of {lfs_suites.WORKFLOW} run: this branch changes {touched[0]}{more}")
+        try:
+            run_art(art, after, on_github=after == remote_oid)
+        except Failure as exc:
+            raise Failure(f"{exc}; nothing was pushed") from None
+        say()
 
     # An empty expected value means the branch must not exist on the remote yet.
     lease = f"--force-with-lease=refs/heads/{branch}:{remote_oid}"
@@ -228,5 +313,7 @@ def main(base: str | None = None, verbose: bool = False) -> int:
             "run publish again, and ask the human if it repeats."
         )
     ok(f"pushed {branch} at {after[:10]}" + (f" (was {remote_oid[:10]} on {REMOTE})" if remote_oid else " (new)"))
+    if art:
+        lfs_suites.record(gh, after, art)
     say("publish: done")
     return 0

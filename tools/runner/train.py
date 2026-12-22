@@ -21,6 +21,8 @@ go strictly in series. For each PR, in the order given, with no manager turn bet
    the task branch (a conflict is aborted; a red verify undoes the merge commit). Otherwise the worktree's own
    `publish` (rebase, verify, push with a lease). A red verify is retried once, logged (a timeout on a busy PC is
    the usual cause); a rebase or merge conflict, a second red or any other stop skips the PR.
+   A pushed head that changes art of the nightly `lfs` job and has no result of its suites (#1809: the merge way, or
+   a head pushed before that check) gets it from the worktree's `publish --art-tests`; a red one skips the PR.
 3. CI: GitHub shows the pushed head (at most HEAD_WAIT s), then its checks are polled from their JSON, never the
    exit code of `gh pr checks` (non-zero both while one is pending and when one failed): any failed or cancelled
    check skips the PR at once and names it (a new required job counts like any other), all passed or skipped goes
@@ -49,7 +51,7 @@ import re
 import subprocess
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -205,7 +207,12 @@ def plan(pr: merge.PullRequest, recent_minutes: int) -> Plan | str:
     tip = merge._sha(f"refs/remotes/{REMOTE}/main")
     if tip and merge._is_ancestor(tip, pr.oid):
         return Plan(pr, wt, "up to date")
-    if tip and not merge.behind_reason(pr, "main", tip, merge.mergeable_state(pr)):  # the gate's rule (#632)
+    # Without a result of the art tests (#1809) a behind head takes main in first: ride() then runs them on it.
+    if (
+        tip
+        and not merge.art_tests_refusal(pr, tip)
+        and not merge.behind_reason(pr, "main", tip, merge.mergeable_state(pr))  # the gate's rule (#632)
+    ):
         return Plan(pr, wt, "no overlap")
     merges = _wt(wt, "rev-list", "--merges", f"{REMOTE}/main..HEAD").out.split()
     return Plan(pr, wt, "merge" if merges else "publish")
@@ -217,6 +224,15 @@ def publish_in(wt: Path, log: str) -> Result:
     return run(
         [sys.executable, str(wt / "tools" / "run.py"), "publish"], cwd=wt, timeout=PUBLISH_TIMEOUT, log=log, echo=True
     )
+
+
+def art_tests_in(wt: Path, log: str) -> Result:
+    """The worktree's own `publish --art-tests`: the art suites on its LFS content, the result on its pushed head."""
+    say(f"publish --art-tests in {wt.as_posix()} (log: tools/out/logs/{log}.log)")
+    return run(
+        [sys.executable, str(wt / "tools" / "run.py"), "publish", "--art-tests"],
+        cwd=wt, timeout=PUBLISH_TIMEOUT, log=log, echo=True,
+    )  # fmt: skip
 
 
 def verify_in(wt: Path, log: str) -> Result:
@@ -358,6 +374,12 @@ def ride(number: int, recent_minutes: int) -> Outcome:
         if not wait_head(number, oid):
             why = f"GitHub did not show the pushed head {oid[:10]} within {HEAD_WAIT:.0f} s"
             return Outcome(number, pr.head, False, why)
+        pr = replace(pr, oid=oid)
+    tip = merge._sha(f"refs/remotes/{REMOTE}/main")
+    if tip and merge.art_tests_refusal(pr, tip):  # publish gave none (the merge way, an old head)
+        result = art_tests_in(planned.worktree, f"train-{number}-art-tests")
+        if result.rc != 0 or result.timed_out:
+            return Outcome(number, pr.head, False, f"its art tests gave no green result: {_last_fail(result)}")
     say(f"train: {pr.label}: waiting for CI (at most {CI_WAIT / 60:.0f} min)")
     why = wait_ci(number)
     if why:

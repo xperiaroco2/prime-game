@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from runner import cli, common, guard, merge, permissions
+from runner import cli, common, guard, lfs_suites, merge, permissions
 from runner.common import ROOT, Failure, Result, force_rmtree
 
 MAIN = re.sub(r"[\\/]\.claude[\\/]worktrees[\\/][^\\/]+$", "", str(ROOT)).replace("\\", "/")
@@ -143,6 +143,13 @@ def _git(where: Path, *args: str) -> str:
     if res.returncode != 0:
         raise AssertionError(f"git {' '.join(args)} failed: {res.stderr}")
     return res.stdout.strip()
+
+
+# The nightly `lfs` job's lists, which the gate reads (#1809).
+NIGHTLY = (
+    "jobs:\n  lfs:\n    env:\n      LFS_INCLUDE: assets/hands/**,assets/mug/mug.glb\n"
+    "      LFS_SUITES: tests/hands_test.gd\n"
+)
 
 
 class Repo:
@@ -522,6 +529,7 @@ class FakeGitHub:
 
     def __init__(self, repo: Repo) -> None:
         self.repo, self.prs, self.checks = repo, {}, {}
+        self.statuses: dict[str, object] = {}  # commit -> GitHub's list of its statuses, newest first
         self.user = merge.ENGINEER_LOGIN
         self.merges: list[tuple[str, ...]] = []
         self.merge_rc = 0  # 1: GitHub refuses the merge and changes nothing
@@ -580,6 +588,8 @@ class FakeGitHub:
             return self.merge(args)
         if args == ("api", "user"):
             return _gh_result({"login": self.user})
+        if args[0] == "api" and args[1].startswith("repos/{owner}/{repo}/commits/"):
+            return _gh_result(self.statuses.get(args[1].split("/")[4], []))
         raise AssertionError(f"unexpected gh {args}")
 
 
@@ -588,7 +598,7 @@ class MergeCase(unittest.TestCase):
 
     FILES = {
         "core/content/player_rules.gd": PLAYER_RULES, "client/player/player_controller.gd": CONTROLLER,
-        "tools/runner/gdunit.py": GDUNIT,
+        "tools/runner/gdunit.py": GDUNIT, lfs_suites.WORKFLOW: NIGHTLY,
     }  # fmt: skip
 
     def setUp(self) -> None:
@@ -942,6 +952,17 @@ class CommandTest(MergeCase):
         self.assertIn(f"wave: merged #7 ({branch}) into release/m1 as ", self.printed[-1])
         self.assertIn(f"through GitHub; {gate} (CI tests the push)", self.printed[-1])
         self.assertEqual((len(self.gh.merges), self.verified), (1, []))
+
+    def test_a_release_merge_needs_the_lfs_suites_result_too(self) -> None:
+        branch = self.task(67, {"assets/hands/a.glb": "new\n"})
+        self.repo.push(branch)
+        with self.assertRaises(Failure) as caught:
+            merge.merge(67, base="release/m1", dry_run=True)
+        self.assertIn("it changes assets/hands/a.glb", str(caught.exception))
+        self.gh.statuses[self.gh.prs[67]["headRefOid"]] = [
+            {"state": "success", "context": lfs_suites.CONTEXT, "creator": {"login": merge.ENGINEER_LOGIN}}
+        ]
+        self.assertEqual(merge.merge(67, base="release/m1", dry_run=True), 0)
 
     def test_a_head_that_contains_the_release_tip_is_not_behind(self) -> None:
         # The tip moved first and the task was cut from it: up to date.
@@ -1356,6 +1377,90 @@ class MainGateTest(MergeCase):
         self.assert_refused(70, "\"Needs the engineer\": item 2 (\"The scope of the rule. Keep it.\") has no")
         self.gh.prs[70]["body"] = body.replace("Keep it.", f"Keep it. Answered: {LINK}")
         self.assertEqual(self.verdict(70)[0], 0)
+
+    def lfs_status(self, state: str = "success", login: str = merge.ENGINEER_LOGIN) -> dict[str, object]:
+        return {"state": state, "context": lfs_suites.CONTEXT, "creator": {"login": login}}
+
+    def test_a_change_of_the_nightly_lfs_files_needs_the_suites_result_on_its_head(self) -> None:
+        # #1809: art that broke its own test merged on green CI, which has no LFS content.
+        for number, path in ((61, "assets/hands/a.glb"), (62, "assets/mug/mug.glb"), (63, "tests/hands_test.gd")):
+            with self.subTest(path):
+                self.pr(number, {path: "new\n"})
+                head = self.gh.prs[number]["headRefOid"]
+                text = self.assert_refused(number, f"it changes {path}")
+                self.assertIn("no result", text)
+                self.gh.statuses[head] = [self.lfs_status("failure"), self.lfs_status()]
+                self.assert_refused(number, f"it changes {path}")
+                self.gh.statuses[head] = [self.lfs_status(login="someone")]
+                self.assert_refused(number, f"it changes {path}", dry_run=False)
+                # A result on another commit is none for this head.
+                self.gh.statuses = {"b" * 40: [self.lfs_status()]}
+                self.assert_refused(number, f"it changes {path}")
+                self.gh.statuses[head] = [self.lfs_status()]
+                self.assertEqual(self.verdict(number)[0], 0, self.printed)
+
+    def test_a_change_outside_the_nightly_lfs_files_asks_github_nothing_more(self) -> None:
+        self.pr(64, {"assets/other/a.glb": "new\n"})
+        with mock.patch.object(lfs_suites, "missing_result", side_effect=AssertionError("asked")):
+            self.assertEqual(self.verdict(64)[0], 0, self.printed)
+
+    def test_art_behind_a_main_that_changed_such_files_is_rebased_first(self) -> None:
+        # Each is green alone; CI never runs the new art against the new test, so nobody would before the night.
+        self.pr(68, {"assets/hands/a.glb": "new\n"})
+        self.gh.statuses[self.gh.prs[68]["headRefOid"]] = [self.lfs_status()]
+        self.repo.commit({"core/b.gd": "extends Node\n"}, "other")
+        self.repo.push("main")
+        self.assertEqual(self.verdict(68)[0], 0, self.printed)
+        self.repo.commit({"tests/hands_test.gd": "new\n"}, "the suite")
+        self.repo.push("main")
+        text = self.assert_refused(68, "it changes assets/hands/a.glb")
+        self.assertIn("main changed tests/hands_test.gd since its fork: rebase it with publish", text)
+
+    def test_art_that_main_put_on_the_list_since_the_fork_is_rebased_first(self) -> None:
+        # How each new art suite arrives: the PR's file was on no list when it was published.
+        self.pr(70, {"assets/lamp/lamp.glb": "new\n"})
+        self.assertEqual(self.verdict(70)[0], 0, self.printed)
+        lists = NIGHTLY.replace("assets/mug/mug.glb", "assets/mug/mug.glb,assets/lamp/**")
+        self.repo.commit({lfs_suites.WORKFLOW: lists}, "a new art suite")
+        self.repo.push("main")
+        text = self.assert_refused(70, "it changes assets/lamp/lamp.glb")
+        self.assertIn(f"main changed {lfs_suites.WORKFLOW} since its fork: rebase it with publish", text)
+
+    def test_main_s_art_that_only_the_pr_s_new_list_covers_is_rebased_on_first(self) -> None:
+        # The other way round: the PR brings the suite, green on the old lamp; main changed the lamp meanwhile.
+        lists = NIGHTLY.replace("assets/mug/mug.glb", "assets/mug/mug.glb,assets/lamp/**")
+        self.pr(71, {lfs_suites.WORKFLOW: lists})
+        self.gh.statuses[self.gh.prs[71]["headRefOid"]] = [self.lfs_status()]
+        self.assertEqual(self.verdict(71)[0], 0, self.printed)
+        self.repo.commit({"assets/lamp/lamp.glb": "new\n"}, "the lamp")
+        self.repo.push("main")
+        text = self.assert_refused(71, f"it changes {lfs_suites.WORKFLOW}")
+        self.assertIn("main changed assets/lamp/lamp.glb since its fork: rebase it with publish", text)
+
+    def test_a_closing_release_pr_with_art_names_the_command_that_gives_its_result(self) -> None:
+        self.repo.branch("release/m9", "main")
+        self.repo.commit({"assets/hands/a.glb": "new\n"}, "art")
+        self.repo.push("release/m9")
+        self.gh.add(69, "release/m9", "main", body=f"Approved by the engineer: {LINK}\n")
+        _git(self.repo.work, "switch", "-q", "main")
+        text = self.assert_refused(69, "it changes assets/hands/a.glb")
+        self.assertIn("run publish --art-tests --base main", text)
+        self.gh.statuses[self.gh.prs[69]["headRefOid"]] = [self.lfs_status()]
+        self.assertEqual(self.verdict(69)[0], 0, self.printed)
+        self.repo.commit({"tests/hands_test.gd": "new\n"}, "the suite")
+        self.repo.push("main")
+        text = self.assert_refused(69, "it changes assets/hands/a.glb")
+        self.assertIn("merge --sync-main --base release/m9, then publish --art-tests --base main", text)
+
+    def test_a_head_whose_lfs_lists_cannot_be_read_is_refused(self) -> None:
+        self.pr(65, {lfs_suites.WORKFLOW: "jobs: {}\n"})
+        self.assert_refused(65, "the art tests: cannot read LFS_INCLUDE")
+
+    def test_the_suites_result_is_no_ci(self) -> None:
+        # Posted right after the push, before CI reports: alone it must not read as a green CI.
+        self.pr(66, {"core/a.gd": "extends Node\n"})
+        self.gh.checks[66] = [{"name": lfs_suites.CONTEXT, "state": "SUCCESS", "bucket": "pass"}]
+        self.assert_refused(66, "CI is not green on its head: no checks reported")
 
     def test_a_closing_release_pr_needs_the_go(self) -> None:
         # The milestone's closing PR: release/m1 into main, with provisional content and a new ADR in its diff.

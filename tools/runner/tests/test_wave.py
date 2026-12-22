@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from unittest import mock
 
-from runner import cli, metrics, sessions, wave
+from runner import cli, lfs_suites, metrics, sessions, wave
 from runner.common import Failure
 
 T0 = datetime(2026, 10, 3, 8, 0, tzinfo=timezone.utc)
@@ -790,6 +790,8 @@ class WaveTest(unittest.TestCase):
         self.assertEqual(wave.ci_cell([run_("verify", conclusion="FAILURE"), run_("lint")]), "red: verify")
         self.assertEqual(wave.ci_cell([run_("verify", status="IN_PROGRESS", conclusion=""),
                                        run_("lint", status="QUEUED", conclusion="")]), "pending: verify, lint")
+        art = {"__typename": "StatusContext", "context": lfs_suites.CONTEXT, "state": "SUCCESS"}  # no CI (#1809)
+        self.assertEqual(wave.ci_cell([art]), "none")
         self.assertEqual(wave.ci_cell([ctx("ext", "PENDING")]), "pending: ext")
         self.assertEqual(wave.ci_cell([ctx("ext", "ERROR"), run_("verify", status="IN_PROGRESS", conclusion="")]),
                          "red: ext", "red beats pending")  # fmt: skip

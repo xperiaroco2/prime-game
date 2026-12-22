@@ -3113,6 +3113,12 @@ texture checked out as a pointer file: in CI mode the import prints no error and
 and `check` passes with nothing dropped, a script that uses a preloading `class_name` included; in local mode both fail
 as before; and every stand-in imported under the `.import` file a real import of it wrote).
 
+The suites that need the real art print "skip" on such a checkout, so before a push `publish` runs them where the art
+is (`tools/runner/lfs_suites.py`, #1809; AGENT_WORKFLOW §8.3). It reads the nightly `lfs` job's two lists as text from
+the branch's commits (the head's and the fork's together) and records the result as a
+commit status, which `merge.art_tests_refusal` asks for and `merge.checks` leaves out of CI. Tests: `test_lfs_suites.py`,
+`test_publish.py`, `test_merge.py`.
+
 #### 4.7.22 `playcheck`: scripted windows with screenshots (#186), the AI productivity design's P9
 For the UI and camera bugs only a playtest would see. `tools\run.cmd playcheck [scenario ...]` runs each scenario of
 `tools/playcheck/scenarios/` as `host` would with windows: window 1 is `game.tscn` hosting on 127.0.0.1

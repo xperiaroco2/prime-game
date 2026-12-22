@@ -48,7 +48,9 @@ it merges and CI runs on `main` after the merge; else the overlapping paths are 
 it changes since its fork (the content area, or an ADR added, changed or deleted, without an "Approved by the
 engineer: <GitHub link>" line (#563); `.claude/settings*.json`, `.claude/githooks/` and
 the guard, always); a milestone's closing PR (head `release/*`) without that line, the engineer's go; and an item under
-"Needs the engineer" without "Answered: <GitHub link>" (an unreadable section refuses too). Markers in HTML comments
+"Needs the engineer" without "Answered: <GitHub link>" (an unreadable section refuses too); and a changed file of the
+nightly `lfs` job (its art or its suites) without a green result of that job's suites on the head (#1809,
+lfs_suites.py: publish runs them on the real LFS content; the same into a release branch). Markers in HTML comments
 do not count. No local verify: the head contains `main`, so the merged tree is the one CI tested on an up-to-date
 head, or (behind with no overlap) CI tests it on `main` after the merge; `release/m<k>` takes the same check below
 (#622).
@@ -107,6 +109,7 @@ from functools import wraps
 from pathlib import Path
 from typing import Any, TypeVar, cast
 
+from . import lfs_suites
 from .common import (
     OUT,
     ROOT,
@@ -242,7 +245,10 @@ def checks(number: int) -> tuple[list[dict[str, Any]], str]:
         found = json.loads(res.out)
     except ValueError:
         return [], res.out.strip()[-300:] or "gh pr checks gave no answer"
-    return (found, "") if isinstance(found, list) else ([], res.out.strip()[-300:])
+    if not isinstance(found, list):
+        return [], res.out.strip()[-300:]
+    # publish's art-test result is no CI: posted right after the push, it would look like a green CI before CI reports.
+    return [c for c in found if c.get("name") != lfs_suites.CONTEXT], ""
 
 
 def ci_problems(number: int) -> list[str]:
@@ -1624,6 +1630,9 @@ def merge(number: int | None, base: str, sync_main: bool = False, dry_run: bool 
         if why:
             raise Failure(f"#{number} is {why}. Nothing was changed.")
         gate = f"CI green, {behind_note(pr, base, tip)}"
+    art = art_tests_refusal(pr, tip)
+    if art:
+        raise Failure(f"#{number}: {art}. Nothing was changed.")
     if dry_run:
         say(f"gate: #{number} would merge into {base} through GitHub ({gate}, no local verify)")
         return 0
@@ -1970,7 +1979,49 @@ def main_gate(pr: PullRequest) -> tuple[list[str], list[str], str]:
         if why:
             reasons.append(why)
     reasons += _content_refusals(pr, view, tip)
+    art = art_tests_refusal(pr, tip)
+    if art:
+        reasons.append(art)
     return reasons, gate_notes(pr), tip
+
+
+def art_tests_refusal(pr: PullRequest, tip: str) -> str:
+    """"" unless the head changes, since its fork from the base at tip, a file of the nightly `lfs` job (its art or one
+    of its suites) and has no green result of that job's suites on the real LFS content (#1809, lfs_suites), or is
+    behind a base that changed such files too: no CI runs the two together, so the pair would first meet at night. Not
+    among standing_refusals: a publish gives the result."""
+    fork = _merge_base(tip, pr.oid)
+
+    def touched(head: str) -> list[str]:
+        paths = [path for _, path in changed_paths(fork, head)]
+        return cast(
+            "list[str]", _fact("lfs-touched", (fork, head), lambda: lfs_suites.touched_at(_git, fork, head, paths))
+        )
+
+    try:
+        mine = touched(pr.oid)
+        if fork != tip:  # the base's lists since then: art that a new suite there covers
+            late = lfs_suites.lists_at(_git, tip).touched(p for _, p in changed_paths(fork, pr.oid))
+            mine = mine + [path for path in late if path not in mine]  # a copy: touched() keeps its list for the run
+        if not mine:
+            return ""
+        theirs = touched(tip) if fork != tip else []
+        if fork != tip:  # and the base's art that only the head's own new lists cover
+            own = lfs_suites.lists_at(_git, pr.oid).touched(p for _, p in changed_paths(fork, tip))
+            theirs = theirs + [path for path in own if path not in theirs]
+        why = "" if theirs else lfs_suites.missing_result(gh, pr.oid, ENGINEER_LOGIN)
+    except Failure as exc:
+        return f"the art tests: {exc}"
+    covered = f"it changes {_files_cell(mine, 3)}, which the art tests of {lfs_suites.WORKFLOW} cover, but "
+    task = bool(TASK_BRANCH_RE.match(pr.head))
+    alone = f"publish --art-tests --base {pr.base} in a clean checkout of its head"  # publish pushes task branches only
+    if theirs:
+        fix = "rebase it with publish" if task else f"merge --sync-main --base {pr.head}, then {alone}"
+        return f"{covered}{pr.base} changed {_files_cell(theirs, 3)} since its fork: {fix}"
+    if not why:
+        return ""
+    fix = "publish in its worktree (it runs them on the real LFS content and records the result)" if task else alone
+    return f"{covered}{why}: run {fix}"
 
 
 def behind_reason(pr: PullRequest, base: str, tip: str, mergeable: str) -> str:
