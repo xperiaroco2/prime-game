@@ -237,8 +237,8 @@ When the card is done the session stops; the next card is a new session.
 **Player-facing pieces: the order** <!-- see #1799 -->. A piece the player sees (a character, a garment, a prop, a
 room, a field, a machine) is built in this order, never behaviour first:
 1. references; 2. concepts scored by a fresh critic, his yes on one; 3. the blueprint; 4. the art build, merged
-with a passing likeness verdict for its head (the art merge gate checks it, §10; a PR that is no player-facing piece
-says so in its body, `Likeness: not a player-facing piece (<why>)`); 5. behaviour and juice on the real art; 6. the review for him.
+with a passing likeness verdict for its head, or the engineer's written exception (the art merge gate checks it, §10; a
+PR that is no player-facing piece says so in its body, `Likeness: not a player-facing piece (<why>)`); 5. behaviour and juice on the real art; 6. the review for him.
 - An epic orders its cards so: the piece's art card comes before its behaviour cards, and a card that shows him the
   piece for judgment (a review, a "final" clip) is not opened or started until that art has merged.
 - Before the art lands, behaviour may run on a placeholder, but every shot or clip of a placeholder carries
@@ -483,12 +483,14 @@ edit <n> --base <its base>`).
   repo's `likeness record --comment pr:<n>`, its `docs/likeness.md`) unless its body says `Likeness: not a
   player-facing piece (<why>)` with a real reason and no verdict was ever posted on it (the exemption shows as a gate
   note). The engineer can take a failed score in writing (#1815): a comment on the art PR with the line `Likeness
-  exception: <score> of 10 at <the full head commit>`, posted after the verdict, and in the PR's body the line
+  exception: <score> of 10 at <the full head commit>` as a paragraph of its own (plain text, no code block or HTML),
+  posted after the verdict and never edited, and in the PR's body the line
   `Likeness exception by the engineer: <that comment's link>`. It excuses only that head's newest verdict, a real `fail`
   with its critics and decoys in range; a new commit or verdict ends it, anything unclear refuses, and `Approved by the
   engineer:` does not count. **Only the director records one**, quoting the engineer's words in that comment; a card
-  session never does, because the gate sees only the account, which sessions share with him. Log: `tools/out/logs/merge-art-<pr>-output.log`. A stacked art PR merges after
-  its parent, once GitHub retargets it to `main` (the art repo deletes a merged head branch).
+  session never does, because the gate sees only the account, which sessions share with him. The director then takes
+  the PR out of draft (the art repo's `likeness check` still says fail). Log:
+  `tools/out/logs/merge-art-<pr>-output.log`. A stacked art PR merges after its parent, once GitHub retargets it to `main` (the art repo deletes a merged head branch).
 - **Board:** [Project 1](https://github.com/users/xperiaroco2/projects/1) "prime-game", Backlog → Ready → In
   progress → In review → Done; its built-in workflows set Backlog on add and Done on close or merge. Agents set only
   In progress and In review: `tools\run.cmd board move <issue> in-progress|in-review`.

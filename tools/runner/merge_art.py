@@ -23,7 +23,8 @@ objects into the game repository. The gate collects every refusal (a dry run pri
   `docs/likeness.md`); that line on a PR that carries a verdict is refused, and an accepted one is a gate note.
   One way past a failed verdict (#1815): the engineer's written exception to exactly that head and score. The body has
   the line `Likeness exception by the engineer: <link>`, the link of a comment on this PR by the engineer's account with
-  the line `Likeness exception: <score> of 10 at <the full head commit>`, posted after the verdict. The verdict must be
+  the line `Likeness exception: <score> of 10 at <the full head commit>` as a paragraph of its own, posted after the
+  verdict and never edited (an edit by another account with write access keeps the author). The verdict must be
   a real `fail`: by the engineer's account, unedited, one block, its critics' scores readable with every decoy in range,
   and no likeness block newer than it. Anything missing or unclear refuses. The account is all the gate can check, and
   sessions post as it too: only the director records an exception, quoting the engineer (AGENT_WORKFLOW §10). An
@@ -66,18 +67,21 @@ LIKENESS_CRITICS = 2
 LIKENESS_DECOY_MAX = 4
 LIKENESS_MARK_RE = re.compile(r"<!--\s*likeness-verdict\b")
 CRITICS_RE = re.compile(r"(?m)^- Critics:[ \t]*(.*)$")
-CRITIC_RE = re.compile(r"(?P<name>\S.*?) (?P<score>\d+(?:\.\d+)?) \(decoy (?P<decoy>\d+(?:\.\d+)?)\)")
+CRITIC_RE = re.compile(r"(?P<name>\S.*?) (?P<score>[0-9]+(?:\.[0-9]+)?) \(decoy (?P<decoy>[0-9]+(?:\.[0-9]+)?)\)")
 # The exception's two lines: the PR body's, with the comment's link, and that comment's, with the score and the head.
 # A line that only looks like one (the loose pattern) is refused with the right form, never skipped.
 EXCEPTION_FORM = f"Likeness exception by the engineer: https://github.com/{ART_REPO}/pull/<this PR>#issuecomment-<id>"
 EXCEPTION_LOOSE_RE = re.compile(r"(?i)likeness exception by the engineer")
 EXCEPTION_RE = re.compile(
-    rf"Likeness exception by the engineer: (?P<link>https://github\.com/{re.escape(ART_REPO)}/pull/(?P<pr>\d+)"
-    r"#issuecomment-\d+)"
+    rf"Likeness exception by the engineer: (?P<link>https://github\.com/{re.escape(ART_REPO)}/pull/(?P<pr>[0-9]{{1,9}})"
+    r"#issuecomment-[0-9]+)"
 )
 EXCUSED_FORM = "Likeness exception: <score> of 10 at <the full 40-character head commit>"
 EXCUSED_LOOSE_RE = re.compile(r"(?i)likeness exception:")
-EXCUSED_RE = re.compile(r"Likeness exception: (?P<score>\d+(?:\.\d+)?) of 10 at (?P<head>[0-9a-f]{40})")
+EXCUSED_RE = re.compile(r"Likeness exception: (?P<score>[0-9]+(?:\.[0-9]+)?) of 10 at (?P<head>[0-9a-f]{40})")
+# A code block or raw HTML in that comment: the line may be shown as an example, or not at all.
+NOT_PLAIN_RE = re.compile(r"```|~~~|<[A-Za-z/!?]")
+TIME_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")  # GitHub's createdAt; sorts as text
 
 
 def gh_json(*args: str) -> Any:
@@ -264,11 +268,16 @@ def likeness_verdicts(view: dict[str, Any]) -> list[tuple[dict[str, Any], dict[s
 
 
 def _is_number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:  # an integer no float holds
+        return False
 
 
 def _g(value: Any) -> str:
-    """A score as people write it: 7, not 7.0."""
+    """A score as people and the art repo's comment write it: 7, not 7.0, at most 6 digits. Scores compare so."""
     return format(value, "g") if _is_number(value) else str(value)
 
 
@@ -276,10 +285,9 @@ def _author(comment: dict[str, Any]) -> str:
     return str((comment.get("author") or {}).get("login") or "?")
 
 
-def _visible_lines(text: Any, loose: re.Pattern[str]) -> list[str]:
-    """The lines of a body or a comment that `loose` finds, as GitHub shows it (no HTML comment, also none left open)."""
-    shown = merge.strip_comments(str(text or "")).partition("<!--")[0]
-    return [line.rstrip() for line in shown.split("\n") if loose.search(line)]
+def _without_hints(text: Any) -> str:
+    """A body or a comment without its HTML comments, also one left open."""
+    return merge.strip_comments(str(text or "")).partition("<!--")[0]
 
 
 def _verdict_problem(verdict: dict[str, Any], comment: dict[str, Any], view: dict[str, Any]) -> str:
@@ -314,7 +322,7 @@ def _verdict_problem(verdict: dict[str, Any], comment: dict[str, Any], view: dic
             return (f"critic {name} scored the decoy {_g(decoy)} (at most {LIKENESS_DECOY_MAX} counts), so the scores "
                     "do not count: run the likeness gate on this head again")  # fmt: skip
     lowest = min(s for _, s, _ in found)
-    if lowest != score:
+    if _g(lowest) != _g(score):
         return f"its critics' lowest score is {_g(lowest)}, not the verdict's {_g(score)}: {again}"
     newer = _comments(view)
     newer = newer[[c is comment for c in newer].index(True) + 1:]  # fmt: skip
@@ -330,7 +338,7 @@ def likeness_exception(
     """The engineer's written exception to a failed verdict's score (#1815): (the comment's link, "") when it holds for
     exactly this head and score, ("", what is missing and how to put it right) when it does not, ("", "") when the body
     has no line for one."""
-    lines = _visible_lines(view.get("body"), EXCEPTION_LOOSE_RE)
+    lines = [ln.rstrip() for ln in _without_hints(view.get("body")).split("\n") if EXCEPTION_LOOSE_RE.search(ln)]
     if not lines:
         return "", ""
     if len(lines) > 1:
@@ -350,21 +358,30 @@ def likeness_exception(
     form = f"`{EXCUSED_FORM}`"
     if _author(word) != merge.ENGINEER_LOGIN:
         return "", f"its comment is by {_author(word)}, not {merge.ENGINEER_LOGIN}: the director records the exception"
-    if word.get("isMinimized"):
-        return "", "its comment is hidden on GitHub: the director records the exception in a new comment"
-    if "```" in str(word.get("body")) or "~~~" in str(word.get("body")):
-        return "", f"its comment has a code block, so its line may be an example: post it with {form} as plain text"
-    stated = _visible_lines(word.get("body"), EXCUSED_LOOSE_RE)
-    excused = EXCUSED_RE.fullmatch(stated[0]) if len(stated) == 1 else None
+    if word.get("isMinimized") is not False:
+        return "", ("its comment is hidden on GitHub (or GitHub does not say): the director records the exception in a "
+                    "new comment")  # fmt: skip
+    if word.get("includesCreatedEdit") is not False:
+        return "", ("its comment was edited after it was posted (or GitHub does not say): the director records the "
+                    "exception in a new comment")  # fmt: skip
+    text = _without_hints(word.get("body"))
+    if NOT_PLAIN_RE.search(text):
+        return "", ("its comment has a code block or HTML, so its line may be an example: record the exception in a "
+                    f"new comment, {form} as plain text")  # fmt: skip
+    # A paragraph of its own: a line inside a longer one may be struck out or quoted with it.
+    paragraphs = [p.strip("\n").rstrip() for p in re.split(r"\n[ \t]*\n", text) if EXCUSED_LOOSE_RE.search(p)]
+    excused = EXCUSED_RE.fullmatch(paragraphs[0]) if len(paragraphs) == 1 else None
     if not excused:
-        return "", f"its comment needs one line {form}, and has {len(stated)} that mention an exception"
+        return "", (f"its comment needs one line {form}, with an empty line above and below it: record the exception "
+                    "in a new comment")  # fmt: skip
     if excused["head"] != pr.oid:
-        return "", (f"it is for {excused['head'][:10]}, not the head {pr.oid[:10]}: a new commit ends an exception, ask "
-                    "the engineer again")  # fmt: skip
-    if float(excused["score"]) != verdict["score"]:
+        return "", (f"it is for {excused['head'][:10]}, not the head {pr.oid[:10]}: a new commit ends an exception, "
+                    "ask the engineer again")  # fmt: skip
+    if _g(float(excused["score"])) != _g(verdict["score"]):
         return "", (f"it is for {excused['score']} of 10, not the newest verdict's {_g(verdict['score'])}: ask the "
                     "engineer again")  # fmt: skip
-    if not str(comment.get("createdAt") or "") < str(word.get("createdAt") or ""):
+    judged, taken = str(comment.get("createdAt")), str(word.get("createdAt"))
+    if not (TIME_RE.fullmatch(judged) and TIME_RE.fullmatch(taken) and judged < taken):
         return "", ("its comment is not newer than the newest verdict for this head: a new verdict ends an exception, "
                     "ask the engineer again")  # fmt: skip
     return link, ""
@@ -406,6 +423,9 @@ def likeness_gate(pr: merge.PullRequest, view: dict[str, Any]) -> tuple[list[str
         return [], [taken], taken
     if problem:
         return [f"{verdict}, and the exception does not count: {problem}"], [], ""
+    if last.get("status") != "fail":
+        again = "run the likeness gate on this head again; nothing reaches the engineer without a pass"
+        return [f"{verdict}: {again}"], [], ""
     return [
         f"{verdict}: fix the build or change the route; nothing reaches the engineer without a pass, unless he takes "
         "this score in writing and the director records it (AGENT_WORKFLOW §10; `Approved by the engineer:` does not "

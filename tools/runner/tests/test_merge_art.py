@@ -319,6 +319,16 @@ class ArtGateTest(unittest.TestCase):
         self.assertEqual(rc, 0, text)
         self.assertIn("exception, 7.5/10 (pass at 8)", text)
 
+    def test_a_long_score_and_a_huge_one(self) -> None:
+        # The art repo writes the critics' scores with 6 digits and the block's score whole.
+        self.take(failed(score=7.1234567, critics="a 7.12346 (decoy 2); b 8 (decoy 1)"),
+                  exception(f"Likeness exception: 7.12346 of 10 at {HEAD}"))  # fmt: skip
+        self.assertEqual(self.verdict()[0], 0)
+        self.take(failed(score=10**400), exception())
+        self.assertIn("the verdict has no readable score", self.assert_refused("its likeness verdict for"))
+        self.take(failed(), exception(), body=f"{EXCEPTION_LINE.partition('/pull/')[0]}/pull/{'9' * 5000}#issuecomment-2")
+        self.assert_no_exception("its line in the PR's body is not")
+
     def test_no_exception_line_refuses_as_before(self) -> None:
         for body in ("", f"Approved by the engineer: {comment_url(2)}", f"<!-- {EXCEPTION_LINE} -->",
                      f"<!-- a hint left open\n{EXCEPTION_LINE}"):  # fmt: skip
@@ -327,6 +337,10 @@ class ArtGateTest(unittest.TestCase):
                 text = self.assert_refused(f"its likeness verdict for {HEAD[:10]} is fail (7/10, pass at 8): fix the "
                                            "build or change the route")  # fmt: skip
                 self.assertIn("`Approved by the engineer:` does not count here", text)
+        # What cannot be excused is not offered: only a real `fail` is the engineer's to take.
+        self.take(failed(status="no-verdict"), body="")
+        text = self.assert_refused(f"its likeness verdict for {HEAD[:10]} is no-verdict (7/10, pass at 8): run the")
+        self.assertNotIn("in writing", text)
 
     def test_the_exception_line_in_the_body(self) -> None:
         for name, body, why in (
@@ -360,12 +374,20 @@ class ArtGateTest(unittest.TestCase):
             ("a refusal", exception(f"{line} is refused"), unread),
             ("quoted", exception(f"> {line}"), unread),
             ("in a hint", exception(f"<!-- {line} -->"), unread),
-            ("an example", exception(f"Write this:\n```text\n{line}\n```"), "its comment has a code block"),
+            ("an example", exception(f"Write this:\n```text\n{line}\n```"), "its comment has a code block or HTML"),
             ("two lines", exception(f"{line}\nLikeness exception: 6 of 10 at {HEAD}"), unread),
             ("empty", exception(body=None), unread),
             ("before the verdict", exception(createdAt="2026-12-22T12:00:00Z"), "its comment is not newer than the"),
             ("the same second", exception(createdAt="2026-12-22T13:00:00Z"), "its comment is not newer than the"),
             ("no time", exception(createdAt=None), "its comment is not newer than the"),
+            ("an odd time", exception(createdAt="x"), "its comment is not newer than the"),
+            # Someone with write access can rewrite another account's comment; its author stays the same.
+            ("edited", exception(includesCreatedEdit=True), "its comment was edited"),
+            ("edited or not, unknown", exception(includesCreatedEdit=None), "its comment was edited"),
+            ("hidden or not, unknown", exception(isMinimized=None), "its comment is hidden on GitHub"),
+            ("struck out", exception(f"~~Earlier:\n{line}\nwithdrawn~~"), unread),
+            ("a quote's second line", exception(f"> He was asked about\n{line}"), unread),
+            ("an HTML example", exception(f"<pre>\n\n{line}\n\n</pre>"), "its comment has a code block or HTML"),
         ):
             with self.subTest(name):
                 self.take(failed(), comment)
@@ -409,6 +431,7 @@ class ArtGateTest(unittest.TestCase):
             ("another account's verdict", {**failed(), "author": {"login": "someone"}}, "the verdict is by someone, not"),
             ("an edited verdict", {**failed(), "includesCreatedEdit": True}, "the verdict's comment was edited"),
             ("edited or not, unknown", {**failed(), "includesCreatedEdit": None}, "the verdict's comment was edited"),
+            ("no time", failed(at=None), "its comment is not newer than the"),
             ("two blocks", {**failed(), "body": failed()["body"] * 2}, "the verdict's comment has 2 verdict blocks"),
         ):  # fmt: skip
             with self.subTest(name):
