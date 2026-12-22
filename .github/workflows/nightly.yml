@@ -316,9 +316,9 @@ jobs:
 
   # The suites that need LFS content (#1213, #877 e6, #1557, #1556, #1587, #1690, #1751, #1793): CI checks out with no LFS (the
   # LFS ADR), so there they print "skip" and check only that the GLB is a pointer. This job pulls the LFS files these
-  # suites load and nothing else (58,940,190 bytes a ref: assets/characters/slice_m1/, two House kit GLBs, the four ship
+  # suites load and nothing else (60,452,394 bytes a ref: assets/characters/slice_m1/, two House kit GLBs, the four ship
   # station GLBs, the energy crystal and mug GLBs, assets/body/fp_hands/, assets/characters/alien_chameleon/ and the docked
-  # ship's assets/environment/ship/, about 59 MB a night, against the 10 GiB of free LFS bandwidth a month), imports and
+  # ship's assets/environment/ship/, about 60 MB a night, against the 10 GiB of free LFS bandwidth a month), imports and
   # runs them through the runner; red when any fails.
   lfs:
     name: lfs suites on ${{ matrix.ref }} (the art-bound tests, only their LFS files)
@@ -383,7 +383,7 @@ jobs:
             assets/environment/house_kit/dormer_gable.glb assets/environment/start_console/start_console.glb \
             assets/environment/crystal_socket/crystal_socket.glb assets/environment/breaker_board/breaker_board.glb \
             assets/environment/crystal_charger/crystal_charger.glb assets/environment/energy_crystal/energy_crystal.glb \
-            assets/environment/mug/mug.glb \
+            assets/environment/mug/mug.glb assets/body/fp_hands assets/characters/alien_chameleon \
             assets/environment/ship -type f \( -name '*.glb' -o -name '*.png' \) -print0)
           if [ "$count" -lt 8 ]; then
             echo "::error::Only $count LFS files with content after git lfs pull."

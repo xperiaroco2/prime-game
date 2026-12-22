@@ -400,7 +400,9 @@ class GithubWorkflowsTest(unittest.TestCase):
         self.assertIn("assets/environment/mug/mug.glb", include)
         self.assertIn("tests/integration/client/player/fp_hands_art_test.gd", job["env"]["LFS_SUITES"].split())
         pull = next(step["run"] for step in job["steps"] if step.get("name") == "Pull only the LFS files of the suites")
-        self.assertIn("assets/environment/mug/mug.glb", pull)
+        # A package left as pointers would make its suite print "skip" and the job green.
+        for path in ("assets/environment/mug/mug.glb", "assets/body/fp_hands", "assets/characters/alien_chameleon"):
+            self.assertIn(path, pull)
         self.assertTrue((ROOT / "assets/environment/mug/mug.glb").is_file())
 
     def test_perf_compares_with_the_last_nights_report_kept_in_the_cache(self) -> None:
