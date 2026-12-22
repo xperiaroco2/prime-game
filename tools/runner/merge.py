@@ -167,8 +167,11 @@ ANSWERED_RE = re.compile(r"(?i)\bAnswered\W*https://github\.com/\S+")
 # level or higher; a bold or plain one at the next heading or bold label. Inside, a sub-heading or a bold label is a
 # sub-label: it groups the items below it, or is a question of its own when no item follows. A label that starts with
 # a number ("### 1. ...", "**1. ...**") never ends a section. An indented bold line inside an item ("   **Recommended
-# (b).**") is part of that item: it neither starts a sub-label nor ends a section (#417).
+# (b).**") is part of that item: it neither starts a sub-label nor ends a section (#417). A plain line that is the
+# wrapped text of a list item is no label (#1808, _is_wrapped_prose).
 NEEDS_LABEL_RE = re.compile(r"^(?:#{1,6}[ \t]*)?(?:\*\*|__)?Needs the engineer\b(.*)$")
+# The end of a wrapped sentence, and nothing else: closing punctuation, or a word that points at the section.
+PROSE_NEEDS_RE = re.compile(r"^Needs the engineer(?: (?:below|above|section))*(?:[.,;)]+| (?:below|above|section))$")
 HEADING_RE = re.compile(r"^(#{1,6})\s")
 BOLD_LINE_RE = re.compile(r"^(?:\*\*|__)[^*_\n]+(?:\*\*|__)\s*:?\s*$")
 NUMBERED_LABEL_RE = re.compile(r"^(?:#{1,6}\s+(?:\*\*|__)?|\*\*|__)\s*\d+[.)]?\s")
@@ -1747,7 +1750,7 @@ def open_needs(body: str) -> list[str]:
     found = False
     i = 0
     while i < len(lines):
-        label = NEEDS_LABEL_RE.match(lines[i].strip())
+        label = None if _is_wrapped_prose(lines, i) else NEEDS_LABEL_RE.match(lines[i].strip())
         i += 1
         if not label:
             continue
@@ -1777,6 +1780,67 @@ def open_needs(body: str) -> list[str]:
             "its own): cannot read it"
         )
     return problems
+
+
+def _is_wrapped_prose(lines: list[str], i: int) -> bool:
+    """Whether line i, "Needs the engineer" with nothing marking it as a label, is the wrapped text of a list item
+    (#1808). It must read as the end of a sentence that began above it: PROSE_NEEDS_RE (no heading, no bold, not the
+    bare phrase, no words of a request), a line above that is no title and does not end a sentence, and that line in a
+    list item whose marker is less indented, with no blank line between. And what follows must be something else, not
+    the section's content (_starts_afresh). Anything less clear stays a label, so the section fails closed; a false
+    refusal costs a reworded line."""
+    if not i or not _indent(lines[i]) or not PROSE_NEEDS_RE.match(lines[i].strip()):
+        return False
+    item_text = ITEM_RE.match(lines[i - 1].strip())
+    above = item_text.group(1).strip() if item_text else lines[i - 1].strip()
+    if _is_label(above, False) or above.rstrip(" \t*_`)\"'").endswith((".", "!", "?", ":")):
+        return False
+    for text in reversed(lines[:i]):
+        if ITEM_RE.match(text.strip()):
+            return _indent(text) < _indent(lines[i]) and _starts_afresh(lines[i + 1 :], lines[:i])
+        if not text.strip() or not _indent(text):
+            return False
+    return False
+
+
+def _starts_afresh(after: list[str], above: list[str]) -> bool:
+    """Whether the lines after a list item's last line (`above`: the lines up to it) clearly leave it: the body's end;
+    right below, the next item of its list or of one around it; or, there or after a blank line, an unindented heading
+    or bold label. What it opens (a heading alone, else all up to and with the next unindented heading) must hold no
+    question mark, no numbered label (NUMBERED_LABEL_RE), no list that starts at 1 and no marker those lists lack."""
+    k = next((n for n, text in enumerate(after) if text.strip()), -1)
+    if k < 0:
+        return True
+    lists = _open_lists(above)
+    for text in after[k:]:
+        line = text.strip()
+        if "?" in line or NUMBERED_LABEL_RE.match(line) or re.match(r"1[.)]\s", line):
+            return False
+        if ITEM_RE.match(line) and _marker(line) not in lists.values():
+            return False
+        if HEADING_RE.match(text):
+            break
+    first = after[k]
+    if ITEM_RE.match(first.strip()):
+        return k == 0 and lists.get(_indent(first)) == _marker(first)
+    return not _indent(first) and _is_label(first, False)
+
+
+def _open_lists(above: list[str]) -> dict[int, str]:
+    """The marker of the last item of `above` and of each item around it, by indentation."""
+    lists: dict[int, str] = {}
+    for text in reversed(above):
+        if ITEM_RE.match(text.strip()):
+            if not lists or _indent(text) < min(lists):
+                lists[_indent(text)] = _marker(text)
+        elif text.strip() and not _indent(text):
+            break
+    return lists
+
+
+def _marker(item: str) -> str:
+    """The kind of a list item's marker: its bullet, or what follows its number."""
+    return item.strip().lstrip("0123456789")[0]
 
 
 def _ends_needs(line: str, level: int, in_item: bool) -> bool:

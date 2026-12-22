@@ -1442,6 +1442,104 @@ class GateTextTest(unittest.TestCase):
         self.assertIn("no section starts with it", merge.open_needs("Listed under Needs the engineer.\n")[0])
         self.assertEqual(len(merge.open_needs("## Needs the engineer\n1. x Answered: https://example.com/1\n")), 1)
 
+    # The reviews list of PR #1803's body before it was reworded (#1808): a wrapped line is only the phrase.
+    WRAPPED = (
+        "**Reviews** (fresh context):\n- `code-reviewer`:\n  - Medium 1 (a drain): fixed in 2e7262aee.\n"
+        "  - Medium 2 (the dock): fixed in f3a355109. It plays the old bell as a placeholder, listed under\n"
+        "    Needs the engineer.\n  - Low 1 (a false chord): fixed.\n- `netcode-security-reviewer`: no leak.\n"
+        "- `agents-check` passed.\n\n## Docs updated\nYes.\n\n"
+    )
+
+    def test_a_wrapped_line_of_a_list_item_is_prose_not_the_section(self) -> None:
+        # #1808: the gate read the bullets after it, up to the next heading, as four unanswered items.
+        real = "## Needs the engineer\n1. **The takes.** a or b?\n"
+        self.assertEqual(merge.open_needs(self.WRAPPED + "## Needs the engineer\nNone.\n"), [])
+        self.assertEqual(merge.open_needs(self.WRAPPED + real + f"\n   Answered: {LINK}\n"), [])
+        # The real section still refuses, below it and above it, with a heading, a bold label or a plain line.
+        unanswered = ["item 1 (\"The takes. a or b?\") has no \"Answered: <GitHub link>\""]
+        for label in ("## Needs the engineer", "**Needs the engineer**", "Needs the engineer:", "Needs the engineer"):
+            with self.subTest(label):
+                section = real.replace("## Needs the engineer", label)
+                self.assertEqual(merge.open_needs(self.WRAPPED + section), unanswered)
+                self.assertEqual(merge.open_needs(section + "\n## Verification\n" + self.WRAPPED), unanswered)
+        # Only the phrase in prose and no section: refused as before.
+        self.assertIn("no section starts with it", merge.open_needs(self.WRAPPED)[0])
+        # Deeper wraps, a numbered item and a phrase with more words after it.
+        for prose in ("1. Fixed; it is\n   listed under\n   Needs the engineer.\n2. Two.\n",
+                      "- Fixed, see\n  Needs the engineer below.\n- Two.\n",
+                      "- Fixed, see\n\tNeeds the engineer.\n- Two.\n",
+                      "- Fixed, see\n  Needs the engineer.\n## Docs\nx\n",
+                      "- Fixed, see\n  Needs the engineer.\n## Docs\nx\n### 1. Why?\n",  # below the heading
+                      "1. Fixed:\n   - a, see\n     Needs the engineer.\n2. Two.\n",  # back to the list around it
+                      "- Fixed, see\n  Needs the engineer.\n\n**Merge order**\nx\n",
+                      "- Fixed, see\n  Needs the engineer.\n- Two.\n\n## Notes\nWhy so?\n"):  # fmt: skip
+            with self.subTest(prose):
+                self.assertEqual(merge.open_needs(prose + "\n## Needs the engineer\nNone.\n"), [])
+
+    def test_an_indented_section_that_is_not_clearly_prose_still_fails_closed(self) -> None:
+        none = "\n## Needs the engineer\nNone.\n"
+        for section in ("  Needs the engineer\n1. A or b?\n",  # indented, but no list item before it
+                        "- Done.\n\n  Needs the engineer\n- A or b?\n",  # a paragraph of its own
+                        "Text.\n  Needs the engineer\n- A or b?\n",
+                        "- Done.\nNeeds the engineer\n- A or b?\n",  # not indented
+                        "- Done.\n  Needs the engineer:\n- A or b?\n",  # a colon: a label
+                        "- Done.\n  Needs the engineer: a or b?\n",
+                        "- Done.\n  Needs the engineer - a or b?\n",
+                        "- Done.\n  **Needs the engineer**\n- A or b?\n",
+                        "- Done.\n  ## Needs the engineer\n- A or b?\n",
+                        "- Done.\n  Needs the engineer.\n  1. A or b?\n",  # items of its own under it
+                        "- Done.\n  Needs the engineer.\n\n    - A or b?\n",
+                        "- Done.\n  - Part.\n  Needs the engineer\n- A or b?\n",
+                        # The line above ends its sentence, or the line is the bare phrase.
+                        "- Done.\n  Needs the engineer\n- A or b?\n",
+                        "- Done.\n  Needs the engineer.\n- A or b?\n",
+                        "- Done\n  Needs the engineer\n- A or b?\n",
+                        "- Status, see\n    Needs the engineer.\n  - A or b?\n",  # an item nested in the same item
+                        "- Status, see\n  Needs the engineer (audio): a or b?\n",
+                        "- Status, see\n  Needs the engineer. Red or blue?\n",
+                        "- Lamp colour\n  Needs the engineer to pick red or blue.\n",  # words of a request
+                        "- Audio takes\n  Needs the engineer (1 open item)\n- A or b?\n",
+                        "- **Audio.**\n  Needs the engineer.\n- A or b?\n",
+                        # What follows may be the section's content, or the line above is a title.
+                        "- Lamp colour\n  Needs the engineer.\n\n  Red or blue?\n",
+                        "- Lamp colour\n  Needs the engineer.\n\n1. Red or blue.\n",
+                        "- Lamp colour\n  Needs the engineer.\n\nPick red or blue.\n",
+                        "- Lamp colour\n  Needs the engineer.\n  Pick red or blue.\n",
+                        "- Lamp colour\n  Needs the engineer.\n- Red or blue?\n",
+                        "- Lamp colour\n  Needs the engineer.\n- Red\n  or blue?\n",
+                        "- Lamp colour\n  Needs the engineer.\n1. Red or blue.\n",  # a new list, as the gate asks for
+                        "- Lamp colour\n  Needs the engineer.\n\n**Options**\n- Red or blue?\n",
+                        "- Lamp colour\n  Needs the engineer.\n\n**Questions**\n1. Pick red or blue.\n2. Pick a mug.\n",
+                        "- Lamp colour\n  Needs the engineer.\n**Questions**\n1. Pick red or blue.\n",
+                        "- Lamp colour\n  Needs the engineer.\n\n**Questions**\n**1. Red or blue**\nx\n",
+                        "- Lamp colour\n  Needs the engineer.\n- Red lamp.\n\n- Or blue?\n",
+                        "- Lamp colour\n  Needs the engineer.\n\n**Options**\n- Red\n  **Recommended**\n  or blue?\n",
+                        "- Lamp colour\n  Needs the engineer.\n\n**Options**\n- Red\n\n**Which one**\nRed or blue?\n",
+                        "- Lamp colour\n  Needs the engineer.\n- Red lamp.\n\n### 1. Red or blue\n",
+                        "- Lamp colour\n  Needs the engineer.\n* Pick red or blue.\n",
+                        "- Lamp colour\n  Needs the engineer.\n- Red lamp\n  ### Which one\n  or blue?\n",
+                        "- Lamp colour\n  Needs the engineer.\n- Red lamp:\n  ```\n  # shot\n  ```\n- Or blue?\n",
+                        "- Lamp colour\n  Needs the engineer.\n\n**Options**\n- Red\n  ### Other\n  or blue?\n",
+                        "- Lamp colour\n  Needs the engineer.\n- Options\n  ### Pick\n1. Red or blue\n",
+                        "- Lamp colour\n  Needs the engineer.\n- Options below.\n\n### Red or blue?\nPick one.\n",
+                        "- Lamp colour\n  Needs the engineer.\n\n**Options**\n- red\n### Red or blue?\n",
+                        "- Lamp colour\n  Needs the engineer.\n- Two.\n* Pick red or blue.\n",
+                        "- Lamp colour\n  Needs the engineer.\n- Two.\n\n2. Pick red or blue.\n",
+                        "- Lamp colour\n  Needs the engineer.\n\n**Questions**\n2. Pick red or blue.\n",
+                        "- Status\n  - Lamp colour, see\n    Needs the engineer.\n* Pick red or blue.\n",
+                        "- Status\n  - Lamp colour, see\n    Needs the engineer.\n+ Pick red or blue.\n",
+                        "- Status\n  - Lamp colour, see\n    Needs the engineer.\n2. Pick red or blue.\n",
+                        "- Lamp colour\n  Needs the engineer.\n2. Pick red or blue.\n",
+                        "- Lamp colour\n  Needs the engineer.\n\n**1. Red or blue**\n",
+                        "- Lamp colour\n  Needs the engineer.\n### 1. Red or blue\n",
+                        "- **Lamp colour**\n  Needs the engineer.\n- Red or blue.\n",
+                        "- Status\n  ### Open points\n  Needs the engineer.\n- Pick a or b.\n",
+                        "- Status, see\n  Needs the engineer.\n  Red or blue lamp?\n",
+                        "- Status, see\n  Needs the engineer.\n  **1. Pick a or b**\n",
+                        "- Status, see\n  Needs the engineer.\n\n  **1. Pick a or b**\n"):  # fmt: skip
+            with self.subTest(section):
+                self.assertTrue(merge.open_needs(section + none), section)
+
     def test_needs_the_engineer_with_sub_labels(self) -> None:
         # Questions written as sub-headings or bold labels are items: they do not end the section (#300's review).
         for body in ("## Needs the engineer\n### 1. ADR approval\nPlease check.\n### 2. Pair\nA or B?\n",
