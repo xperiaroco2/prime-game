@@ -11,8 +11,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from unittest import mock
 
-from runner import publish, wait
+from runner import lfs_suites, publish, wait
 from runner.common import ROOT, Failure, Result, force_rmtree
+
+
+# The nightly `lfs` job's lists (#1809): a branch that changes none of these files runs none of its suites.
+NIGHTLY = "jobs:\n  lfs:\n    env:\n      LFS_INCLUDE: assets/hands/**\n      LFS_SUITES: tests/h_test.gd\n"
 
 
 # An hour after the passed records below start (10:00): inside wait.REUSE_MAX_AGE.
@@ -82,7 +86,10 @@ class RealGitTest(unittest.TestCase):
         self.write(self.work, "f.txt", "one\n")
         (self.work / "tools" / "runner").mkdir(parents=True)
         self.write(self.work, "tools/runner/r.py", "")  # its tree hash is the runner's version in a verify record
-        self.git(self.work, "add", "f.txt", "tools")
+        for name, text in ((lfs_suites.WORKFLOW, NIGHTLY), ("assets/hands/a.glb", "glTF"), ("tests/h_test.gd", "h\n")):
+            (self.work / name).parent.mkdir(parents=True, exist_ok=True)
+            self.write(self.work, name, text)
+        self.git(self.work, "add", "f.txt", "tools", ".github", "assets", "tests")
         self.git(self.work, "commit", "-q", "-m", "c1")
         self.git(self.work, "push", "-q", "origin", "main")
         self.git(self.work, "config", "core.hooksPath", str(hooks))
@@ -91,16 +98,161 @@ class RealGitTest(unittest.TestCase):
         self.verify = mock.patch.object(publish.verify, "main", return_value=0).start()
         self.addCleanup(mock.patch.stopall)
         self.ok = mock.patch.object(publish, "ok").start()
+        self.suites = mock.patch.object(lfs_suites.gdunit, "main", return_value=0).start()
+        self.posted: list[tuple[str, ...]] = []
+        self.post_rc = 0
         for patch in (
             mock.patch.object(publish, "REPO", self.work),
+            mock.patch.object(lfs_suites.gdunit, "LAST_RUN", None),  # no earlier test run's record
             mock.patch.object(publish, "say"),
             mock.patch.object(publish, "bad"),
             mock.patch.object(publish, "pr_base", return_value=None),
             mock.patch.object(publish.verify, "HISTORY", self.history),  # never this checkout's own history
             mock.patch.object(wait, "utc_now", return_value=NOW),
+            mock.patch.object(publish, "gh", self.fake_gh),
+            mock.patch.object(publish.shutil, "which", return_value="gh"),
         ):
             patch.start()
             self.addCleanup(patch.stop)
+
+    def fake_gh(self, *args: str) -> Result:
+        self.posted.append(args)
+        return _result(self.post_rc, json.dumps({"state": next(a for a in args if a.startswith("state="))[6:]}))
+
+    def on_remote(self, branch: str) -> bool:
+        return bool(self.git(self.tmp / "remote.git", "branch", "--list", branch))
+
+    def art_branch(self, text: str = "glTF new") -> None:
+        self.git(self.work, "switch", "-q", "-c", "tooling/1-x")
+        self.commit(self.work, "assets/hands/a.glb", text, "art")
+
+    def test_art_the_nightly_lfs_job_pulls_runs_its_suites_and_records_the_head(self) -> None:
+        # #1809: PR CI has no LFS content, so a stale art test merged and turned the nightly job red for a month.
+        self.art_branch()
+        self.assertEqual(publish.main(), 0)
+        self.assertEqual(self.suites.call_args.kwargs["paths"], ["tests/h_test.gd"])
+        head = self.git(self.work, "rev-parse", "HEAD")
+        self.assertEqual(self.remote("tooling/1-x"), head)
+        self.assertEqual([args[1] for args in self.posted], ["repos/{owner}/{repo}/statuses/" + head])
+
+    def test_a_red_art_suite_pushes_nothing(self) -> None:
+        self.art_branch()
+        self.suites.return_value = 1
+        with self.assertRaises(Failure) as caught:
+            publish.main()
+        self.assertIn("nothing was pushed", str(caught.exception))
+        self.assertFalse(self.on_remote("tooling/1-x"))
+        self.assertEqual(self.posted, [])
+
+    def test_art_with_pointers_only_is_refused_before_the_verify(self) -> None:
+        self.art_branch("version https://git-lfs.github.com/spec/v1\noid sha256:" + "a" * 64 + "\nsize 9\n")
+        with self.assertRaises(Failure) as caught:
+            publish.main()
+        self.assertIn("git lfs pull", str(caught.exception))
+        self.verify.assert_not_called()
+        self.suites.assert_not_called()
+        self.assertFalse(self.on_remote("tooling/1-x"))
+
+    def test_art_without_gh_is_refused_before_the_verify(self) -> None:
+        # gh records the result after the push: missing, it would leave a pushed head without one.
+        self.art_branch()
+        with mock.patch.object(publish.shutil, "which", return_value=None), self.assertRaises(Failure) as caught:
+            publish.main()
+        self.assertIn("GitHub CLI (gh) not found", str(caught.exception))
+        self.verify.assert_not_called()
+        self.assertFalse(self.on_remote("tooling/1-x"))
+
+    def test_a_branch_without_such_a_file_runs_and_asks_nothing(self) -> None:
+        self.git(self.work, "switch", "-q", "-c", "tooling/1-x")
+        self.commit(self.work, "g.txt", "mine\n", "mine")
+        self.assertEqual(publish.main(), 0)
+        self.suites.assert_not_called()
+        self.assertEqual(self.posted, [])
+
+    def test_art_tests_alone_run_on_a_pushed_head_and_push_nothing(self) -> None:
+        # A release branch's head, or one merge-train pushed: publish itself cannot give those a result.
+        self.git(self.work, "switch", "-q", "-c", "release/m9")
+        self.commit(self.work, "assets/hands/a.glb", "glTF new", "art")
+        with self.assertRaises(Failure) as caught:
+            publish.art_tests()
+        self.assertIn("is no branch's head on origin", str(caught.exception))
+        self.git(self.work, "push", "-q", "origin", "release/m9")
+        self.assertEqual(publish.art_tests(), 0)
+        head = self.git(self.work, "rev-parse", "HEAD")
+        self.assertEqual([args[1] for args in self.posted], ["repos/{owner}/{repo}/statuses/" + head])
+        self.verify.assert_not_called()
+        self.suites.return_value = 1
+        with self.assertRaises(Failure) as caught:
+            publish.art_tests()
+        self.assertIn("are red", str(caught.exception))
+        self.assertEqual([args[3] for args in self.posted], ["state=success", "state=failure"])  # the newest counts
+        self.write(self.work, "f.txt", "dirty\n")
+        with self.assertRaises(Failure) as caught:
+            publish.art_tests()
+        self.assertIn("uncommitted changes", str(caught.exception))
+        self.assertEqual(len(self.posted), 2)
+
+    def test_a_red_run_of_a_head_already_pushed_green_takes_its_green_back(self) -> None:
+        self.art_branch()
+        self.assertEqual(publish.main(), 0)
+        self.suites.return_value = 1
+        with self.assertRaises(Failure):
+            publish.main()  # nothing new to push: the head is the one with the green result
+        self.assertEqual([args[3] for args in self.posted], ["state=success", "state=failure"])
+        # GitHub refuses it: the message names both.
+        self.post_rc = 1
+        with self.assertRaises(Failure) as caught:
+            publish.art_tests()
+        self.assertIn("are red on the real LFS content; and an earlier green", str(caught.exception))
+        # A run that gave no verdict is no red result.
+        posted = len(self.posted)
+        self.suites.side_effect = Failure("tests timed out")
+        with self.assertRaises(Failure) as caught:
+            publish.art_tests()
+        self.assertIn("timed out", str(caught.exception))
+        self.assertEqual(len(self.posted), posted)
+
+    def test_a_checkout_that_changed_while_the_art_tests_ran_gives_no_result(self) -> None:
+        self.art_branch()
+        self.suites.side_effect = lambda **_: self.write(self.work, "f.txt", "edited meanwhile\n") or 0
+        with self.assertRaises(Failure) as caught:
+            publish.main()
+        self.assertIn("changed while the art tests ran", str(caught.exception))
+        self.assertIn("nothing was pushed", str(caught.exception))
+        self.assertFalse(self.on_remote("tooling/1-x"))
+        self.git(self.work, "checkout", "-q", "f.txt")
+        self.git(self.work, "push", "-q", "origin", "tooling/1-x")
+        with self.assertRaises(Failure):
+            publish.art_tests()
+        self.assertEqual(self.posted, [])
+        # Red there: not recorded either, and the message still says that they were red.
+        self.git(self.work, "checkout", "-q", "f.txt")
+        self.suites.side_effect = lambda **_: self.write(self.work, "f.txt", "edited meanwhile\n") or 1
+        with self.assertRaises(Failure) as caught:
+            publish.art_tests()
+        self.assertIn("are red on the real LFS content; and an earlier green", str(caught.exception))
+        self.assertIn("changed while the art tests ran", str(caught.exception))
+        self.assertEqual(self.posted, [])
+
+    def test_art_tests_alone_have_nothing_to_run_without_such_a_change(self) -> None:
+        self.assertEqual(publish.art_tests(), 0)  # main's own head
+        self.suites.assert_not_called()
+
+    def test_main_s_own_art_is_not_the_branchs_change(self) -> None:
+        self.git(self.work, "switch", "-q", "-c", "tooling/1-x")
+        self.commit(self.work, "g.txt", "mine\n", "mine")
+        self.commit(self.other, "assets/hands/a.glb", "glTF theirs", "main's art")
+        self.git(self.other, "push", "-q", "origin", "main")
+        self.assertEqual(publish.main(), 0)
+        self.suites.assert_not_called()
+
+    def test_a_result_github_did_not_take_is_a_failure_after_the_push(self) -> None:
+        self.art_branch()
+        self.post_rc = 1
+        with self.assertRaises(Failure) as caught:
+            publish.main()
+        self.assertIn("run publish (or publish --art-tests) again", str(caught.exception))
+        self.assertTrue(self.on_remote("tooling/1-x"))
 
     def clone(self, name: str) -> Path:
         self.git(self.tmp, "clone", "-q", str(self.tmp / "remote.git"), name)

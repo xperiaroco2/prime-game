@@ -48,7 +48,9 @@ it merges and CI runs on `main` after the merge; else the overlapping paths are 
 it changes since its fork (the content area, or an ADR added, changed or deleted, without an "Approved by the
 engineer: <GitHub link>" line (#563); `.claude/settings*.json`, `.claude/githooks/` and
 the guard, always); a milestone's closing PR (head `release/*`) without that line, the engineer's go; and an item under
-"Needs the engineer" without "Answered: <GitHub link>" (an unreadable section refuses too). Markers in HTML comments
+"Needs the engineer" without "Answered: <GitHub link>" (an unreadable section refuses too); and a changed file of the
+nightly `lfs` job (its art or its suites) without a green result of that job's suites on the head (#1809,
+lfs_suites.py: publish runs them on the real LFS content; the same into a release branch). Markers in HTML comments
 do not count. No local verify: the head contains `main`, so the merged tree is the one CI tested on an up-to-date
 head, or (behind with no overlap) CI tests it on `main` after the merge; `release/m<k>` takes the same check below
 (#622).
@@ -107,6 +109,7 @@ from functools import wraps
 from pathlib import Path
 from typing import Any, TypeVar, cast
 
+from . import lfs_suites
 from .common import (
     OUT,
     ROOT,
@@ -167,8 +170,11 @@ ANSWERED_RE = re.compile(r"(?i)\bAnswered\W*https://github\.com/\S+")
 # level or higher; a bold or plain one at the next heading or bold label. Inside, a sub-heading or a bold label is a
 # sub-label: it groups the items below it, or is a question of its own when no item follows. A label that starts with
 # a number ("### 1. ...", "**1. ...**") never ends a section. An indented bold line inside an item ("   **Recommended
-# (b).**") is part of that item: it neither starts a sub-label nor ends a section (#417).
+# (b).**") is part of that item: it neither starts a sub-label nor ends a section (#417). A plain line that is the
+# wrapped text of a list item is no label (#1808, _is_wrapped_prose).
 NEEDS_LABEL_RE = re.compile(r"^(?:#{1,6}[ \t]*)?(?:\*\*|__)?Needs the engineer\b(.*)$")
+# The end of a wrapped sentence, and nothing else: closing punctuation, or a word that points at the section.
+PROSE_NEEDS_RE = re.compile(r"^Needs the engineer(?: (?:below|above|section))*(?:[.,;)]+| (?:below|above|section))$")
 HEADING_RE = re.compile(r"^(#{1,6})\s")
 BOLD_LINE_RE = re.compile(r"^(?:\*\*|__)[^*_\n]+(?:\*\*|__)\s*:?\s*$")
 NUMBERED_LABEL_RE = re.compile(r"^(?:#{1,6}\s+(?:\*\*|__)?|\*\*|__)\s*\d+[.)]?\s")
@@ -239,7 +245,10 @@ def checks(number: int) -> tuple[list[dict[str, Any]], str]:
         found = json.loads(res.out)
     except ValueError:
         return [], res.out.strip()[-300:] or "gh pr checks gave no answer"
-    return (found, "") if isinstance(found, list) else ([], res.out.strip()[-300:])
+    if not isinstance(found, list):
+        return [], res.out.strip()[-300:]
+    # publish's art-test result is no CI: posted right after the push, it would look like a green CI before CI reports.
+    return [c for c in found if c.get("name") != lfs_suites.CONTEXT], ""
 
 
 def ci_problems(number: int) -> list[str]:
@@ -1621,6 +1630,9 @@ def merge(number: int | None, base: str, sync_main: bool = False, dry_run: bool 
         if why:
             raise Failure(f"#{number} is {why}. Nothing was changed.")
         gate = f"CI green, {behind_note(pr, base, tip)}"
+    art = art_tests_refusal(pr, tip)
+    if art:
+        raise Failure(f"#{number}: {art}. Nothing was changed.")
     if dry_run:
         say(f"gate: #{number} would merge into {base} through GitHub ({gate}, no local verify)")
         return 0
@@ -1747,7 +1759,7 @@ def open_needs(body: str) -> list[str]:
     found = False
     i = 0
     while i < len(lines):
-        label = NEEDS_LABEL_RE.match(lines[i].strip())
+        label = None if _is_wrapped_prose(lines, i) else NEEDS_LABEL_RE.match(lines[i].strip())
         i += 1
         if not label:
             continue
@@ -1777,6 +1789,67 @@ def open_needs(body: str) -> list[str]:
             "its own): cannot read it"
         )
     return problems
+
+
+def _is_wrapped_prose(lines: list[str], i: int) -> bool:
+    """Whether line i, "Needs the engineer" with nothing marking it as a label, is the wrapped text of a list item
+    (#1808). It must read as the end of a sentence that began above it: PROSE_NEEDS_RE (no heading, no bold, not the
+    bare phrase, no words of a request), a line above that is no title and does not end a sentence, and that line in a
+    list item whose marker is less indented, with no blank line between. And what follows must be something else, not
+    the section's content (_starts_afresh). Anything less clear stays a label, so the section fails closed; a false
+    refusal costs a reworded line."""
+    if not i or not _indent(lines[i]) or not PROSE_NEEDS_RE.match(lines[i].strip()):
+        return False
+    item_text = ITEM_RE.match(lines[i - 1].strip())
+    above = item_text.group(1).strip() if item_text else lines[i - 1].strip()
+    if _is_label(above, False) or above.rstrip(" \t*_`)\"'").endswith((".", "!", "?", ":")):
+        return False
+    for text in reversed(lines[:i]):
+        if ITEM_RE.match(text.strip()):
+            return _indent(text) < _indent(lines[i]) and _starts_afresh(lines[i + 1 :], lines[:i])
+        if not text.strip() or not _indent(text):
+            return False
+    return False
+
+
+def _starts_afresh(after: list[str], above: list[str]) -> bool:
+    """Whether the lines after a list item's last line (`above`: the lines up to it) clearly leave it: the body's end;
+    right below, the next item of its list or of one around it; or, there or after a blank line, an unindented heading
+    or bold label. What it opens (a heading alone, else all up to and with the next unindented heading) must hold no
+    question mark, no numbered label (NUMBERED_LABEL_RE), no list that starts at 1 and no marker those lists lack."""
+    k = next((n for n, text in enumerate(after) if text.strip()), -1)
+    if k < 0:
+        return True
+    lists = _open_lists(above)
+    for text in after[k:]:
+        line = text.strip()
+        if "?" in line or NUMBERED_LABEL_RE.match(line) or re.match(r"1[.)]\s", line):
+            return False
+        if ITEM_RE.match(line) and _marker(line) not in lists.values():
+            return False
+        if HEADING_RE.match(text):
+            break
+    first = after[k]
+    if ITEM_RE.match(first.strip()):
+        return k == 0 and lists.get(_indent(first)) == _marker(first)
+    return not _indent(first) and _is_label(first, False)
+
+
+def _open_lists(above: list[str]) -> dict[int, str]:
+    """The marker of the last item of `above` and of each item around it, by indentation."""
+    lists: dict[int, str] = {}
+    for text in reversed(above):
+        if ITEM_RE.match(text.strip()):
+            if not lists or _indent(text) < min(lists):
+                lists[_indent(text)] = _marker(text)
+        elif text.strip() and not _indent(text):
+            break
+    return lists
+
+
+def _marker(item: str) -> str:
+    """The kind of a list item's marker: its bullet, or what follows its number."""
+    return item.strip().lstrip("0123456789")[0]
 
 
 def _ends_needs(line: str, level: int, in_item: bool) -> bool:
@@ -1906,7 +1979,49 @@ def main_gate(pr: PullRequest) -> tuple[list[str], list[str], str]:
         if why:
             reasons.append(why)
     reasons += _content_refusals(pr, view, tip)
+    art = art_tests_refusal(pr, tip)
+    if art:
+        reasons.append(art)
     return reasons, gate_notes(pr), tip
+
+
+def art_tests_refusal(pr: PullRequest, tip: str) -> str:
+    """"" unless the head changes, since its fork from the base at tip, a file of the nightly `lfs` job (its art or one
+    of its suites) and has no green result of that job's suites on the real LFS content (#1809, lfs_suites), or is
+    behind a base that changed such files too: no CI runs the two together, so the pair would first meet at night. Not
+    among standing_refusals: a publish gives the result."""
+    fork = _merge_base(tip, pr.oid)
+
+    def touched(head: str) -> list[str]:
+        paths = [path for _, path in changed_paths(fork, head)]
+        return cast(
+            "list[str]", _fact("lfs-touched", (fork, head), lambda: lfs_suites.touched_at(_git, fork, head, paths))
+        )
+
+    try:
+        mine = touched(pr.oid)
+        if fork != tip:  # the base's lists since then: art that a new suite there covers
+            late = lfs_suites.lists_at(_git, tip).touched(p for _, p in changed_paths(fork, pr.oid))
+            mine = mine + [path for path in late if path not in mine]  # a copy: touched() keeps its list for the run
+        if not mine:
+            return ""
+        theirs = touched(tip) if fork != tip else []
+        if fork != tip:  # and the base's art that only the head's own new lists cover
+            own = lfs_suites.lists_at(_git, pr.oid).touched(p for _, p in changed_paths(fork, tip))
+            theirs = theirs + [path for path in own if path not in theirs]
+        why = "" if theirs else lfs_suites.missing_result(gh, pr.oid, ENGINEER_LOGIN)
+    except Failure as exc:
+        return f"the art tests: {exc}"
+    covered = f"it changes {_files_cell(mine, 3)}, which the art tests of {lfs_suites.WORKFLOW} cover, but "
+    task = bool(TASK_BRANCH_RE.match(pr.head))
+    alone = f"publish --art-tests --base {pr.base} in a clean checkout of its head"  # publish pushes task branches only
+    if theirs:
+        fix = "rebase it with publish" if task else f"merge --sync-main --base {pr.head}, then {alone}"
+        return f"{covered}{pr.base} changed {_files_cell(theirs, 3)} since its fork: {fix}"
+    if not why:
+        return ""
+    fix = "publish in its worktree (it runs them on the real LFS content and records the result)" if task else alone
+    return f"{covered}{why}: run {fix}"
 
 
 def behind_reason(pr: PullRequest, base: str, tip: str, mergeable: str) -> str:

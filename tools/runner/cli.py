@@ -402,9 +402,17 @@ def build_parser() -> argparse.ArgumentParser:
         description="Fetch, rebase the task branch on its PR's base (else start --base, else main), run verify, "
         "push the branch with a lease. The only way a rebased branch goes up. The verify is skipped, and publish says "
         "so, when an identical tree was just verified green: the newest verify passed at the same head, tree and "
-        "runner, with a clean tree then and now, under 2 hours ago (wait --verified tells in advance).",
+        "runner, with a clean tree then and now, under 2 hours ago (wait --verified tells in advance). A branch that "
+        "changes art or a suite of the nightly lfs job also runs those suites on the real LFS content, and the merge "
+        "gate asks for the result (#1809).",
     )
     p.add_argument("--base", help="branch to rebase on (default: the open PR's base, else start --base, else main)")
+    p.add_argument(
+        "--art-tests",
+        action="store_true",
+        help="only the art tests of a commit origin already has, and their result on it: no rebase, verify or push "
+        "(a release branch's head, or one merge-train pushed; #1809)",
+    )
     p.add_argument(
         "--verbose",
         action="store_true",
@@ -1005,6 +1013,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "publish":
             from . import publish
 
+            if args.art_tests:
+                return publish.art_tests(base=args.base)
             return publish.main(base=args.base, verbose=args.verbose)
         if args.command == "merge-check":
             from . import merge

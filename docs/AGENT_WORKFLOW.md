@@ -424,6 +424,13 @@ merge into `main` is GitHub's merge commit through the gate (§10), never a push
   holds its base's tip is not rebased. A stacked child replays only its own commits; once its parent is merged
   (`main` holds the parent's last known tip) it moves to `main` and drops the record, else it stops and asks
   (`publish --base main` is the word that the parent is merged).
+- **Art tests (#1809).** A branch that changes a file under `LFS_INCLUDE` of `nightly.yml`'s `lfs` job, or one of its
+  `LFS_SUITES`, or the lists themselves, also runs those suites here on the real LFS content (about 75 s); a pointer
+  file (`git lfs pull`), a missing or untracked file or a red suite pushes nothing. The green result goes on the pushed
+  head as the commit status `lfs-suites`, which the merge gate asks for (§10). Other branches run nothing more. The
+  lists live only in `nightly.yml`; the code is `tools/runner/lfs_suites.py`. `publish --art-tests` does only this
+  part for a pushed head that `publish` does not push (a release branch's). A red run on a head already pushed is
+  recorded too, over its earlier green.
 - `core.hooksPath` switches off Git LFS's own hooks, so the hook runs `git lfs pre-push` itself; use `git lfs install
   --skip-repo`, never `git lfs update --force`.
 
@@ -459,7 +466,9 @@ edit <n> --base <its base>`).
   not the PR's head; `main` not in the head (unless no path it changes overlaps `main`'s changes and GitHub says
   MERGEABLE); the content area or an ADR added, changed or deleted without "Approved by the engineer: <GitHub link>";
   `.claude/settings*.json`, `.claude/githooks/` or the guard (always his to merge); an item under "Needs the engineer"
-  without "Answered: <GitHub link>". Markers inside HTML comments do not count. It re-reads `origin/main`, merges with
+  without "Answered: <GitHub link>" (a sentence of a list item that wraps before "Needs the engineer." is prose, #1808); art or a
+  suite of the nightly `lfs` job changed without a green `lfs-suites` status by the engineer's account on the head, or
+  behind a `main` that changed such files too (run `publish`, §8.3). Markers inside HTML comments do not count. It re-reads `origin/main`, merges with
   a merge commit pinned to the checked head, and prints the commit. If `main` breaks after a merge: a revert PR
   (`git revert -m 1 <merge>` on a task branch) through the same gate. `merge-check [<pr>...]` lists textual conflicts
   and symbol overlaps between open PRs; `--trial` merges them in a scratch worktree and verifies.
@@ -718,7 +727,7 @@ Deterministic jobs on GitHub's free runners, and one Claude audit lens on the en
 | `nightly.yml` `flaky`: `test --repeat 3`, one job per half of the suites | GitHub Actions, 01:17 UTC, per ref: `main` and the newest `release/*` if any; or by hand (`gh workflow run nightly.yml`, `-f ref=<ref>`) | Summary page, artifact `nightly-flaky-half<n>-<ref>`; a failure comments on the "Night jobs" issue |
 | `perf` against the same ref's last good night | Same | Artifact `nightly-perf-<ref>`; moves are listed, never a failure |
 | `chaos`: `bots --chaos --long --runs 10`, then `--enet` | Same | Artifact `nightly-chaos-<ref>`; a failure comments |
-| `lfs`: pulls the LFS art the art suites load, runs those suites | Same | Artifact `nightly-lfs-<ref>`; a failure comments |
+| `lfs`: pulls the LFS art the art suites load, runs those suites (`publish` runs them too for a branch that changes them, §8.3) | Same | Artifact `nightly-lfs-<ref>`; a failure comments |
 | `windows`: `selftest --group python` on Windows PowerShell 5.1 | Same, `windows-latest` | Artifact `nightly-windows-<ref>`; a failure comments |
 | Skill `night-audit`: one lens by weekday (Sunday `lessons`, §7.4) | The Desktop scheduled task `night-audit`, 23:30 local, in a detached worktree at `origin/main` | Confirmed findings as issues (`Found by: night-audit <lens>`); a summary on "Night jobs" |
 

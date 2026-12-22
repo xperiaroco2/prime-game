@@ -9,8 +9,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from runner import publish, start
+from runner import lfs_suites, publish, start
 from runner.common import ROOT, Failure
+from runner.tests.test_publish import NIGHTLY
 from runner.tests.test_start import copy_template, git, make_template
 
 PARENT = "core/32-parent"
@@ -32,6 +33,10 @@ class Repos(unittest.TestCase):
         (hooks / "pre-push").chmod(0o755)
         git(cls.template, "init", "-q", "--bare", "-b", "main", "remote.git")
         work = cls.clone_in(cls.template, "work")  # the child's session
+        workflow = work / lfs_suites.WORKFLOW  # publish reads its lists on every branch (#1809)
+        workflow.parent.mkdir(parents=True)
+        workflow.write_text(NIGHTLY, encoding="utf-8", newline="\n")
+        git(work, "add", lfs_suites.WORKFLOW)
         cls.commit(work, "f.txt", "c1")
         git(work, "push", "-q", "origin", "main")
         git(work, "config", "core.hooksPath", hooks.as_posix())  # copy_template points it at each test's copy

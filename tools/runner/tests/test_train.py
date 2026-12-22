@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from runner import cli, guard, merge, permissions, sessions, slots, train
+from runner import cli, guard, lfs_suites, merge, permissions, sessions, slots, train
 from runner.common import Failure, Result
 from runner.tests.test_merge import MAIN, RULES, FakeGitHub, GitCounter, MergeCase, _gh_result, _git
 
@@ -62,6 +62,8 @@ class TrainCase(MergeCase):
         self.published: list[int] = []
         self.verify_script: dict[int, list[int]] = {}
         self.verified_in: list[int] = []
+        self.art_tested: list[int] = []
+        self.art_rc = 0
         self.holders: list[slots.Holder] = []
         self.live: list[sessions.Session] = []
         self.clock = [0.0]
@@ -71,6 +73,7 @@ class TrainCase(MergeCase):
             mock.patch.object(merge, "gh", self.gh),
             mock.patch.object(train, "publish_in", self.fake_publish),
             mock.patch.object(train, "verify_in", self.fake_verify_in),
+            mock.patch.object(train, "art_tests_in", self.fake_art_tests),
             mock.patch.object(train, "slot_holders", lambda: self.holders),
             mock.patch.object(sessions, "alive_in", lambda path, folder=None: self.live),
             mock.patch.object(train, "_now", lambda: self.clock[0]),
@@ -133,6 +136,16 @@ class TrainCase(MergeCase):
         _git(wt, "rebase", "-q", "origin/main")
         _git(wt, "push", "-q", "--no-verify", "--force", "origin", branch)
         return Result(0, "publish: done\n", False, 0.0)
+
+    def fake_art_tests(self, wt: Path, log: str) -> Result:
+        """publish --art-tests as the worktree's runner would: a green result on its pushed head, or a red run."""
+        self.art_tested.append(self.number_of(wt))
+        if self.art_rc:
+            return Result(1, "  FAIL  the art tests are red\n", False, 0.0)
+        self.gh.statuses[_git(wt, "rev-parse", "HEAD")] = [
+            {"state": "success", "context": lfs_suites.CONTEXT, "creator": {"login": merge.ENGINEER_LOGIN}}
+        ]
+        return Result(0, "publish --art-tests: done\n", False, 0.0)
 
     def fake_verify_in(self, wt: Path, log: str) -> Result:
         number = self.number_of(wt)
@@ -511,6 +524,33 @@ class TrainTest(TrainCase):
         self.assertIn("merging origin/main stopped on a conflict (aborted): pr-rebase", self.summary()[1])
         self.assertEqual(_git(wt, "rev-parse", "HEAD"), before)
         self.assertEqual(_git(wt, "status", "--porcelain"), "")
+
+    def test_art_without_a_result_gets_its_art_tests_and_a_red_one_is_skipped(self) -> None:
+        # #1809: up to date, the train publishes nothing, so nothing else would give the head its result.
+        self.pr(35, {"assets/hands/a.glb": "new\n"}, shared=False)
+        self.pr(36, {"core/a.gd": "extends Node\n"}, shared=False)
+        self.assertEqual(train.main([35, 36], "main", recent_minutes=0), 0, self.printed)
+        self.assertEqual(self.art_tested, [35])
+        self.pr(37, {"assets/hands/b.glb": "new\n"}, shared=False)
+        self.art_rc = 1
+        self.assertEqual(train.main([37], "main", recent_minutes=0), 1)
+        self.assertIn("its art tests gave no green result: the art tests are red", "\n".join(self.printed))
+
+    def test_art_behind_main_is_published_and_the_merge_way_runs_its_art_tests(self) -> None:
+        # Behind with no overlap: without the art's result the no-publish way would end at the gate.
+        self.pr(38, {"assets/hands/a.glb": "new\n"}, shared=False)
+        self.main_moves({"core/z.gd": "extends Node\n"}, shared=False)
+        rc, text = self.train(38)
+        self.assertEqual((rc, self.published, self.art_tested), (0, [38], [38]), text)
+        # The merge way pushes a head of its own, which no publish gave a result.
+        wt = self.pr(39, {"assets/hands/b.glb": "new\n"})
+        self.main_moves({"core/y.gd": "extends Node\n"})
+        _git(wt, "fetch", "-q", "origin")
+        _git(wt, "merge", "-q", "--no-edit", "origin/main")
+        self.repo.push("core/39-task")
+        self.main_moves({"core/x.gd": "extends Node\n"})
+        rc, text = self.train(39)
+        self.assertEqual((rc, self.verified_in, self.art_tested), (0, [39], [38, 39]), text)
 
     def test_dry_run_prints_the_plan_and_changes_nothing(self) -> None:
         self.pr(30, {"core/a.gd": "extends Node\n"})

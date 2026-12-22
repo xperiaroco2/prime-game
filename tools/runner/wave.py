@@ -93,7 +93,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePath, PureWindowsPath
 from typing import Any
 
-from . import agents_check, common, merge, metrics, sessions
+from . import agents_check, common, lfs_suites, merge, metrics, sessions
 from .common import OUT, Failure, ensure_out, say, warn
 
 RELAUNCH = "relaunch fresh, never resume"
@@ -758,6 +758,7 @@ def ci_cell(rollup: object) -> str:
     """A PR's statusCheckRollup in one word and the checks behind it: red (any failed) beats pending, else green;
     none when no check reported."""
     checks = [c for c in rollup if isinstance(c, dict)] if isinstance(rollup, list) else []
+    checks = [c for c in checks if c.get("context") != lfs_suites.CONTEXT]  # publish's art-test result is no CI (#1809)
     if not checks:
         return "none"
     red: list[str] = []
