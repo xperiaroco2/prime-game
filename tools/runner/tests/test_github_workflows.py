@@ -392,6 +392,19 @@ class GithubWorkflowsTest(unittest.TestCase):
         self.assertIn("assets/environment/ship -type f", pull)
         self.assertTrue((ROOT / "assets/environment/ship/skin_belly.glb").is_file())
 
+    def test_the_lfs_job_pulls_the_hands_and_the_mug_their_suite_holds(self) -> None:
+        # #1793: without the mug's art its Grip on the hands' MugSocket goes unchecked.
+        job = load(GITHUB / "workflows" / "nightly.yml")["jobs"]["lfs"]
+        include = job["env"]["LFS_INCLUDE"].split(",")
+        self.assertIn("assets/body/fp_hands/**", include)
+        self.assertIn("assets/environment/mug/mug.glb", include)
+        self.assertIn("tests/integration/client/player/fp_hands_art_test.gd", job["env"]["LFS_SUITES"].split())
+        pull = next(step["run"] for step in job["steps"] if step.get("name") == "Pull only the LFS files of the suites")
+        # A package left as pointers would make its suite print "skip" and the job green.
+        for path in ("assets/environment/mug/mug.glb", "assets/body/fp_hands", "assets/characters/alien_chameleon"):
+            self.assertIn(path, pull)
+        self.assertTrue((ROOT / "assets/environment/mug/mug.glb").is_file())
+
     def test_perf_compares_with_the_last_nights_report_kept_in_the_cache(self) -> None:
         steps = load(GITHUB / "workflows" / "nightly.yml")["jobs"]["perf"]["steps"]
         names = [step.get("name", step.get("uses", "")) for step in steps]

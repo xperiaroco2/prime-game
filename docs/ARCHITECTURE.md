@@ -5645,13 +5645,13 @@ with a transparent background, no SSAO, SSIL, SDFGI, fog or glow, and no shadow 
   the switch's blend opens the fists onto the crystal over its 0.15 s and closes them again. A crystal taken or dropped
   during a hit of the other state ends that hit at once (its clip would key the old fists), and the new state's clip
   blends in. Tests: `fp_hands_test.gd` on a fixture; `tests/integration/client/player/fp_hands_art_test.gd` on the
-  package (keys on `FPArms` in every clip, blend, colour, layer, the mug's grip), in the nightly `lfs` job (CI has only
-  the Git LFS stand-in: skip).
+  package (keys on `FPArms` in every clip, blend, colour, layer, the mug on `MugSocket` in the mug clips and, on a copy
+  of the package without them, the #1678 grip), in the nightly `lfs` job (CI has only the Git LFS stand-in: skip).
 
 The hands have no sound beyond the swing. A later art package replaces the one GLB (its `.import`, credits, and the
 textures Godot extracts, which `check` writes and which keep `compress/mode=2`): the code uses only the HANDOFF's node
-and clip names, and the import check (§11.3) holds them (`asset_contract.json`'s `body` row: the six clips with their
-loops and `CrystalSocket`). Without the package's nodes (CI's Git LFS stand-in) the hands show nothing and every call
+and clip names, and the import check (§11.3) holds them (`asset_contract.json`'s `body` row: the eight clips with their
+loops, `CrystalSocket` and `MugSocket`). Without the package's nodes (CI's Git LFS stand-in) the hands show nothing and every call
 is harmless. Stills: `client/dev/fp_hands_preview_<state>.tscn` (idle, run, punch, crystal, crystal_hit;
 punch_default in the package's default colour), the eye in the ship's hall. Tests:
 `tests/unit/client/player/fp_hands_test.gd`.
