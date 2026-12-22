@@ -74,11 +74,21 @@ func test_the_look_dresses_the_model_in_a_player_s_colour() -> void:
 	for material: Variant in materials:
 		assert_object(material as ShaderMaterial).is_not_null()
 		shaders.append(material as ShaderMaterial)
+	# With no colour picked the head and the body wear the look file's own skin (art#450).
+	var look: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(LOOK))
+	var rgb: Array = look["skin"]
+	var own := Color(rgb[0] as float, rgb[1] as float, rgb[2] as float)
+	for material: ShaderMaterial in shaders:
+		assert_that(material.get_shader_parameter(&"skin_color")).is_equal(own)
+		assert_float(material.get_shader_parameter(&"light_gain") as float).is_equal(
+			look["light_gain"] as float
+		)
 	# A player's colour (the art's set_skin through its colour slots) reaches every material.
 	var colour := Color("e98a8c")
 	AlienStatic.set_skin(shaders, colour)
 	for material: ShaderMaterial in shaders:
 		assert_that(material.get_shader_parameter(&"skin_color")).is_equal(colour)
+		assert_float(material.get_shader_parameter(&"light_gain") as float).is_equal(1.0)
 
 
 ## The package against the contract's own row for it (tools/assets/asset_contract.json, #1690):

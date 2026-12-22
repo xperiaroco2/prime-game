@@ -74,3 +74,22 @@ func test_the_own_paint_again_follows_the_skin() -> void:
 	assert_that(_uniform(skin, &"skin_color")).is_equal(TINT)
 	assert_that(_uniform(skin, &"lip_color")).is_equal(follows)
 	assert_float(_uniform(skin, &"detail_on") as float).is_equal(0.0)
+
+
+## A look with its own skin (art#450): the white tint wears it, a player's colour is exactly that
+## colour, and white puts the own skin back.
+func test_a_white_tint_wears_the_look_s_own_skin() -> void:
+	var made := _rig()
+	var rig: CharacterRig = made[0]
+	var skin: ShaderMaterial = made[1]
+	var own := Color(0.24, 0.44, 0.43)
+	AlienStatic.set_own_skin(rig._skins, own, 2.5)
+	rig.set_tint(TINT)
+	assert_that(_uniform(skin, &"skin_color")).is_equal(TINT)
+	assert_float(_uniform(skin, &"light_gain") as float).is_equal(1.0)
+	rig.set_tint(Color.WHITE)
+	assert_that(_uniform(skin, &"skin_color")).is_equal(own)
+	assert_float(_uniform(skin, &"light_gain") as float).is_equal(2.5)
+	rig.set_details(LIPS, OWN_PAINT)
+	assert_that(_uniform(skin, &"skin_color")).is_equal(own)
+	assert_that(_uniform(skin, &"lip_color")).is_equal(LIPS)

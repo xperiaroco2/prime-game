@@ -12,6 +12,8 @@ const BASES := {
 	"front": Color(0.8, 0.85, 0.8),
 	"gill_tips": Color(0.6, 0.3, 0.3),
 }
+const OWN_SKIN := Color(0.24, 0.44, 0.43)
+const OWN_GAIN := 2.5
 
 
 func test_no_pick_keeps_every_base() -> void:
@@ -44,3 +46,60 @@ func test_a_skin_alone_moves_the_lips_with_it() -> void:
 	assert_that(u["lip_color"]).is_equal(
 		AlienStatic.recolour(BASES["lips"] as Color, BASES["skin"] as Color, Color(0.9, 0.5, 0.5))
 	)
+
+
+## The look's own skin (art#450): worn, with its light_gain, while no skin colour is picked; the
+## paint's base stays the recolour's base.
+func test_no_pick_wears_the_look_s_own_skin() -> void:
+	var mats := _materials()
+	AlienStatic.set_own_skin(mats, OWN_SKIN, OWN_GAIN)
+	for material: ShaderMaterial in mats:
+		_assert_own_skin(material)
+	# A detail picked alone leaves the own skin; the caller's picks stay as they were.
+	var picks := {"lips": Color(0.6, 0.3, 0.3)}
+	AlienStatic.set_colours(mats, picks)
+	for material: ShaderMaterial in mats:
+		_assert_own_skin(material)
+		assert_that(material.get_shader_parameter(&"lip_color")).is_equal(picks["lips"])
+	assert_bool(picks.has("skin")).is_false()
+
+
+## A picked colour is exactly that colour, every uniform as on a look without its own skin; no pick
+## again puts the own skin back.
+func test_a_picked_skin_is_exact_over_the_own_skin() -> void:
+	var picked := Color("#264df2")
+	var plain := _materials()
+	AlienStatic.set_skin(plain, picked)
+	var mats := _materials()
+	AlienStatic.set_own_skin(mats, OWN_SKIN, OWN_GAIN)
+	AlienStatic.set_skin(mats, picked)
+	for material: ShaderMaterial in mats:
+		assert_that(material.get_shader_parameter(&"skin_color")).is_equal(picked)
+		assert_float(material.get_shader_parameter(&"light_gain") as float).is_equal(1.0)
+		for uniform: String in AlienStatic.slot_colours(BASES, {}):
+			(
+				assert_that(material.get_shader_parameter(uniform))
+				. override_failure_message(uniform)
+				. is_equal(plain[0].get_shader_parameter(uniform))
+			)
+	AlienStatic.set_colours(mats, {})
+	for material: ShaderMaterial in mats:
+		_assert_own_skin(material)
+
+
+## The head's and the body's materials, as apply() and apply_body() leave their colours.
+func _materials() -> Array[ShaderMaterial]:
+	var mats: Array[ShaderMaterial] = []
+	for i: int in 2:
+		var material := ShaderMaterial.new()
+		material.shader = AlienStatic.SHADER
+		material.set_meta("colour_bases", BASES)
+		mats.append(material)
+	AlienStatic.set_colours(mats, {})
+	return mats
+
+
+func _assert_own_skin(material: ShaderMaterial) -> void:
+	assert_that(material.get_shader_parameter(&"skin_color")).is_equal(OWN_SKIN)
+	assert_that(material.get_shader_parameter(&"base_skin")).is_equal(BASES["skin"])
+	assert_float(material.get_shader_parameter(&"light_gain") as float).is_equal(OWN_GAIN)
