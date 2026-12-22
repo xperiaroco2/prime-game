@@ -4,7 +4,9 @@ extends RefCounted
 ## is mono 44.1 kHz 16-bit PCM, its mean taken out and scaled to its peak. The engineer picked each
 ## by ear on a listening page of 61 takes (2026-11-23, "все по рекомендаціях": every recommended
 ## take); the rest were dropped. The ten footsteps (#1746) are take a of m8_step_takes.gd until
-## he picks between a and b on render_step_takes.gd's page.
+## he picks between a and b on render_step_takes.gd's page. The pinball's hits and goals (#1761)
+## are the takes of m8_pinball_takes.gd fresh critics recommended, his pick on
+## render_pinball_takes.gd's page (2026-12-12).
 
 const EngineSynth := preload("res://tools/sfx/engine_synth.gd")
 const FOLDER := "res://assets/audio/prime_m8/"
@@ -14,6 +16,7 @@ const TAKES: Array[GDScript] = [
 	preload("res://tools/sfx/m8_lobby_takes.gd"),
 	preload("res://tools/sfx/m8_engine_takes.gd"),
 	preload("res://tools/sfx/m8_step_takes.gd"),
+	preload("res://tools/sfx/m8_pinball_takes.gd"),
 ]
 
 ## Each sound's file name (without `.wav`, SfxSet's id) and the take it is: the function named
@@ -30,10 +33,24 @@ const PICKS: Dictionary[StringName, StringName] = {
 	&"tap_pour": &"tap_pour_a",
 	&"drink": &"drink_b",
 	&"pinball_flipper": &"pinball_flipper_a",
-	&"pinball_bumper": &"pinball_bumper_a",
+	&"pinball_bumper": &"pinball_bumper_b",
 	&"pinball_launch": &"pinball_launch_a",
 	&"pinball_drain": &"pinball_drain_a",
 	&"pinball_best": &"pinball_best_a",
+	# The pinball's hits and goals (#1761, m8_pinball_takes.gd; the bumper's take b replaces #1674's
+	# sound of every hit): the takes the fresh critics recommended, the engineer's pick (2026-12-12).
+	&"pinball_sling": &"pinball_sling_a",
+	&"pinball_drop": &"pinball_drop_b",
+	&"pinball_spinner": &"pinball_spinner_a",
+	&"pinball_lane": &"pinball_lane_a",
+	&"pinball_lanes": &"pinball_lanes_a",
+	&"pinball_orbit": &"pinball_orbit_a",
+	&"pinball_skill": &"pinball_skill_a",
+	&"pinball_multiball": &"pinball_multiball_a",
+	&"pinball_jackpot": &"pinball_jackpot_b",
+	&"pinball_save": &"pinball_save_a",
+	# The unlit dock: his "dull thud with the ball kick-out" (2026-12-12), the fresh critic's take.
+	&"pinball_dock": &"pinball_dock_b",
 	&"mirror_open": &"mirror_open_a",
 	&"engine_gill_open": &"engine_gill_open_a",
 	&"engine_gill_shut": &"engine_gill_shut_a",
@@ -71,10 +88,21 @@ const PEAKS: Dictionary[StringName, float] = {
 	&"tap_pour": 0.55,
 	&"drink": 0.65,
 	&"pinball_flipper": 0.6,
-	&"pinball_bumper": 0.6,
+	&"pinball_bumper": 0.7,
 	&"pinball_launch": 0.6,
 	&"pinball_drain": 0.55,
 	&"pinball_best": 0.5,
+	&"pinball_sling": 0.8,
+	&"pinball_drop": 0.75,
+	&"pinball_spinner": 0.45,
+	&"pinball_lane": 0.3,
+	&"pinball_lanes": 0.6,
+	&"pinball_orbit": 0.5,
+	&"pinball_skill": 0.65,
+	&"pinball_multiball": 0.5,
+	&"pinball_jackpot": 0.85,
+	&"pinball_save": 0.3,
+	&"pinball_dock": 0.6,
 	&"mirror_open": 0.45,
 	&"engine_gill_open": 0.55,
 	&"engine_gill_shut": 0.6,

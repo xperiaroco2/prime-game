@@ -1,9 +1,10 @@
 extends GdUnitTestSuite
-## The M8 sounds (#1674, tools/sfx/m8_synth.gd): each of the 37 picks (the engineer's 27 and
-## #1746's ten footsteps) has its take, renders the same samples every time, scaled to its peak
-## with no DC offset, starting at once and within sfx-check's band of its category; each has its
-## rendered file in assets/audio/prime_m8/ (in CI an LFS pointer, which is still a file) that SfxSet
-## plays under its id (a footstep under its surface's); the charger's loop is imported looping.
+## The M8 sounds (#1674, tools/sfx/m8_synth.gd): each of the 48 picks (the engineer's 27, #1746's
+## ten footsteps and #1761's eleven pinball hits and goals) has its take, renders the same samples
+## every time, scaled to its peak with no DC offset, starting at once and within sfx-check's band of
+## its category; each has its rendered file in assets/audio/prime_m8/ (in CI an LFS pointer, which
+## is still a file) that SfxSet plays under its id (a footstep under its surface's); the charger's
+## loop is imported looping.
 
 const Synth := preload("res://tools/sfx/m8_synth.gd")
 ## sfx-check's widest band of the categories the files fall in (tools/sfx/categories.json): item,
@@ -13,7 +14,7 @@ const MAX_SECONDS := 3.0
 
 
 func test_every_pick_has_its_take_and_its_peak() -> void:
-	assert_int(Synth.PICKS.size()).is_equal(37)
+	assert_int(Synth.PICKS.size()).is_equal(48)
 	assert_array(Synth.PEAKS.keys()).contains_exactly_in_any_order(Synth.PICKS.keys())
 	for sound: StringName in Synth.PICKS:
 		var values: PackedFloat32Array = Synth.samples(sound)
@@ -44,6 +45,30 @@ func test_each_sound_starts_at_once_and_fits_its_band() -> void:
 				break
 		var by := int(0.05 * Synth.EngineSynth.RATE)
 		assert_int(first).override_failure_message(label).is_between(0, by)
+
+
+func test_the_dock_s_kick_out_sounds_as_the_table_throws_the_ball() -> void:
+	# The unlit dock's sound (#1761) plays at the catch; the table holds the ball dock_hold_s, then
+	# throws it, so its kick-out (the loudest rise after the thud) lands there, not while it sits.
+	var spec := load("res://levels/pinball/pinball_table_spec.tres") as PinballTableSpec
+	var values: PackedFloat32Array = Synth.samples(&"pinball_dock")
+	var window := roundi(0.005 * Synth.EngineSynth.RATE)
+	var levels: Array[float] = []
+	for start in range(0, values.size() - window, window):
+		var sum := 0.0
+		for i in window:
+			sum += values[start + i] * values[start + i]
+		levels.append(sqrt(sum / window))
+	var kick := 0
+	var best := 0.0
+	# The thud's own attack is the first 0.15 s; past it, the largest jump over the 20 ms before.
+	for i in range(30, levels.size()):
+		var before := maxf(maxf(levels[i - 4], levels[i - 3]), maxf(levels[i - 2], levels[i - 1]))
+		var rise := levels[i] / maxf(before, 0.0001)
+		if rise > best:
+			best = rise
+			kick = i
+	assert_float(kick * 0.005).is_equal_approx(spec.dock_hold_s, 0.03)
 
 
 func test_a_render_is_the_same_every_time() -> void:

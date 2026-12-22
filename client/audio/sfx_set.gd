@@ -56,13 +56,28 @@ const RESPAWN := &"respawn"
 ## The bar: a mug poured at the tap, a drink.
 const TAP_POUR := &"tap_pour"
 const DRINK := &"drink"
-## The pinball: a flipper raised, a bumper, kicker or target scored, a ball launched, a ball lost,
-## a new best.
+## The pinball (PinballSounds): a flipper raised, a ball launched, a ball lost, a new best; and each
+## hit's own (#1761, the decision page of #1741): a pop bumper's pop, a sling's click, a drop
+## target's clack, a spinner's tick a turn, a top lane's ding and the chord of all three lit, an
+## orbit's (or a combo's) whoosh, the skill shot's fanfare, the multiball's launch siren, the
+## jackpot's big hit, a ball saved's short beep; the unlit dock's dull thud and the ball's kick-out
+## (the engineer's word, 2026-12-12).
 const PINBALL_FLIPPER := &"pinball_flipper"
 const PINBALL_BUMPER := &"pinball_bumper"
 const PINBALL_LAUNCH := &"pinball_launch"
 const PINBALL_DRAIN := &"pinball_drain"
 const PINBALL_BEST := &"pinball_best"
+const PINBALL_SLING := &"pinball_sling"
+const PINBALL_DROP := &"pinball_drop"
+const PINBALL_SPINNER := &"pinball_spinner"
+const PINBALL_LANE := &"pinball_lane"
+const PINBALL_LANES := &"pinball_lanes"
+const PINBALL_ORBIT := &"pinball_orbit"
+const PINBALL_SKILL := &"pinball_skill"
+const PINBALL_MULTIBALL := &"pinball_multiball"
+const PINBALL_JACKPOT := &"pinball_jackpot"
+const PINBALL_SAVE := &"pinball_save"
+const PINBALL_DOCK := &"pinball_dock"
 ## The mirror's colour menu opening (the own player's only).
 const MIRROR_OPEN := &"mirror_open"
 ## The engine: a gill opened or shut again, breakers tripped, one switched on, its lamp green, a
@@ -117,6 +132,17 @@ const FILES: Dictionary[StringName, Array] = {
 	PINBALL_LAUNCH: [M8 + "pinball_launch.wav"],
 	PINBALL_DRAIN: [M8 + "pinball_drain.wav"],
 	PINBALL_BEST: [M8 + "pinball_best.wav"],
+	PINBALL_SLING: [M8 + "pinball_sling.wav"],
+	PINBALL_DROP: [M8 + "pinball_drop.wav"],
+	PINBALL_SPINNER: [M8 + "pinball_spinner.wav"],
+	PINBALL_LANE: [M8 + "pinball_lane.wav"],
+	PINBALL_LANES: [M8 + "pinball_lanes.wav"],
+	PINBALL_ORBIT: [M8 + "pinball_orbit.wav"],
+	PINBALL_SKILL: [M8 + "pinball_skill.wav"],
+	PINBALL_MULTIBALL: [M8 + "pinball_multiball.wav"],
+	PINBALL_JACKPOT: [M8 + "pinball_jackpot.wav"],
+	PINBALL_SAVE: [M8 + "pinball_save.wav"],
+	PINBALL_DOCK: [M8 + "pinball_dock.wav"],
 	MIRROR_OPEN: [M8 + "mirror_open.wav"],
 	ENGINE_GILL_OPEN: [M8 + "engine_gill_open.wav"],
 	ENGINE_GILL_SHUT: [M8 + "engine_gill_shut.wav"],

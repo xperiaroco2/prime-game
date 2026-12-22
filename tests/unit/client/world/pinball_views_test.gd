@@ -5,7 +5,8 @@ extends GdUnitTestSuite
 ## bodies' render tick, a new game starting the tracks afresh, a LoadMatch or a level swap snapping
 ## the close-up, and the `shot` previews (client/dev/pinball_*_preview.tscn) building headless;
 ## each PinballMoment played as its ball is drawn there (#1760): the body's flash, the score pop,
-## the display's text, the seated lens's shake.
+## the display's text, the seated lens's shake; and its sound (#1761), by the body hit's kind, at
+## the table, a lane that lit the last one the chord's, a spinner's points counted in turns.
 
 const LOBBY := "res://levels/lobby/lobby.tscn"
 const PLAYER := preload("res://client/player/player.tscn")
@@ -173,6 +174,94 @@ func test_a_moment_plays_as_its_ball_is_drawn_there() -> void:
 	_views.play_moment(skill, 12.0)
 	assert_str(_views.display.event_now()).starts_with(tr(&"pinball.skill_shot"))
 	assert_float(_views.table.lights.field_flash()).is_greater(0.0)
+
+
+## #1761: a moment's sound goes out with its light, at the table's mount, picked by the body hit's
+## kind; a lane hit leaving no lane lit in the state folded with it plays the chord; a joiner hears
+## no moment from before it looked.
+func test_each_moment_sounds_with_its_light_at_the_table() -> void:
+	_views.mode = FixturePinball.rules_mode()
+	_lobby()
+	var heard: Array[StringName] = []
+	var at: Array[Vector3] = []
+	_views.sound_due.connect(
+		func(event_name: StringName, fields: Dictionary) -> void:
+			assert_str(event_name).is_equal(SoundChooser.CUE)
+			heard.append(fields["id"] as StringName)
+			at.append(fields["position"] as Vector3)
+	)
+	_model.pinball.game = 3
+	_model.pinball.player = OWN
+	_model.pinball.in_play = true
+	# Folded before the views first looked (a joiner's): never heard.
+	_model.pinball.fold(&"PinballMoment", _moment(3, &"pop", 100))
+	_views._physics_process(0.016)
+	_views._physics_process(PinballFeel.MOST_LAG_S)
+	assert_array(heard).not_contains([SfxSet.PINBALL_BUMPER])
+	heard.clear()
+	_model.pinball.fold(&"PinballMoment", _moment(3, &"pop", 100))
+	_model.pinball.lanes = 0b011
+	_model.pinball.fold(&"PinballMoment", _moment(3, &"lane_2", 500))
+	_views._physics_process(0.016)
+	assert_array(heard).contains_exactly([SfxSet.PINBALL_BUMPER, SfxSet.PINBALL_LANE])
+	assert_that(at[0]).is_equal(_views.table.global_position)
+	heard.clear()
+	# The last lane lit: the state shows none lit (the multiplier rose), the chord plays.
+	_model.pinball.lanes = 0
+	_model.pinball.fold(&"PinballMoment", _moment(3, &"lane_3", 500))
+	_views._physics_process(0.016)
+	assert_array(heard).contains_exactly([SfxSet.PINBALL_LANES])
+	heard.clear()
+	# No lane lit because the ball ended with it (a late frame folding both): one lane's ding.
+	_model.pinball.in_play = false
+	_model.pinball.fold(&"PinballMoment", _moment(3, &"lane_1", 500))
+	_views._physics_process(0.016)
+	assert_array(heard).contains_exactly([SfxSet.PINBALL_LANE])
+
+
+## #1761: a spinner's moment counts its turns from its points over the target's own (a tick's turns
+## add up in one moment); a target the mode does not hold, one.
+func test_a_spinner_s_points_count_its_turns() -> void:
+	var kind := FixturePinball.machine_kind(true)
+	var use := kind.actions[0].effects[0] as UsePinball
+	use.targets.append(FixturePinball.target(&"spinner", 25))
+	_views.mode = FixturePinball.with_machine(
+		FixtureLobbyHands.clearing(FixtureLobbyHands.mode()), false, kind
+	)
+	assert_int(_views.turns_of(_moment(3, &"spinner", 75))).is_equal(3)
+	assert_int(_views.turns_of(_moment(3, &"spinner", 25))).is_equal(1)
+	assert_int(_views.turns_of(_moment(3, &"spinner", 10))).is_equal(1)
+	assert_int(_views.turns_of(_moment(3, &"nothing", 75))).is_equal(1)
+
+
+## #1761: a spinner's moment of three turns, played through the views frame by frame, ticks three
+## times, each at least 1/SPIN_HZ after the last.
+func test_a_spinner_s_turns_tick_frame_by_frame() -> void:
+	var kind := FixturePinball.machine_kind(true)
+	var use := kind.actions[0].effects[0] as UsePinball
+	use.targets.append(FixturePinball.target(&"spinner", 25))
+	_views.mode = FixturePinball.with_machine(
+		FixtureLobbyHands.clearing(FixtureLobbyHands.mode()), false, kind
+	)
+	_lobby()
+	var ticks: Array[float] = []
+	var now := [0.0]
+	_views.sound_due.connect(
+		func(_event_name: StringName, fields: Dictionary) -> void:
+			if fields["id"] == SfxSet.PINBALL_SPINNER:
+				ticks.append(now[0])
+	)
+	_model.pinball.game = 3
+	_model.pinball.player = OWN
+	_model.pinball.in_play = true
+	_views._physics_process(1.0 / 60.0)
+	_model.pinball.fold(&"PinballMoment", _moment(3, &"spinner", 75))
+	for frame in 40:
+		now[0] = frame / 60.0
+		_views._physics_process(1.0 / 60.0)
+	assert_int(ticks.size()).is_equal(3)
+	for i in range(1, ticks.size()):
+		assert_float(ticks[i] - ticks[i - 1]).is_greater_equal(1.0 / PinballFeel.SPIN_HZ - 0.001)
 
 
 ## #1760: the multiball's start and the jackpot shake the seated lens big, a pop's hit small; a

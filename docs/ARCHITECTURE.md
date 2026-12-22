@@ -5378,20 +5378,34 @@ predicted. `PinballViews` (`client/world/pinball_views.gd`, in `ItemWorld` after
     insert (`ATTRACT_HZ` 4, `CHASE_LIT` 4 on; the order by angle about the inserts' centre);
   - the shake (`PinballCloseUp.shake`) moves only the seated player's close-up lens (not while it eases out), a random
     offset of its size fading out: `SHAKE_POP_M` 2 mm over 0.12 s on a pop's hit, `SHAKE_BIG_M` 5 mm over 0.35 s at the
-    multiball's start and the jackpot; a smaller shake meanwhile changes nothing; a bystander's camera never shakes.
+    multiball's start and the jackpot; a smaller shake meanwhile changes nothing; a bystander's camera never shakes;
+  - the sound (#1761): `play_moment` hands the moment and the body hit's kind to `PinballSounds.hit`, so it plays with
+    the light, at the table's mount, cut and muffled as every world sound (§4.7.70 "Views' own sounds"). A goal wins
+    over the body: a ball saved `PINBALL_SAVE`, the multiball's start `PINBALL_MULTIBALL`, a jackpot `PINBALL_JACKPOT`,
+    the skill shot `PINBALL_SKILL`; else by kind: `lane` `PINBALL_LANE` (`PINBALL_LANES`, the chord, when the state
+    folded with the moment shows no lane lit with its game's ball in play: the hit lit the last of them; two ticks
+    folded in one frame may miss it), `orbit` `PINBALL_ORBIT` (a combo too), `pop` `PINBALL_BUMPER`, `sling`
+    `PINBALL_SLING`, `drop` `PINBALL_DROP`, `dock` `PINBALL_DOCK` (the unlit dock's 500: a dull thud and, the table's
+    `dock_hold_s` later in the file, the ball's kick-out), `spinner` one `PINBALL_SPINNER` a turn (its points over its
+    target's points in the own mode, `turns_of`), ticked at most `SPIN_HZ` 12 a second and at most `MOST_SPINS` 4
+    behind; anything else nothing. One cue of each id a frame. The flipper, launch, drain and best stay the state's
+    edges; a drain is `in_play` down with a ball fewer (a saved ball keeps its count: its beep alone, then its
+    relaunch's launch); points alone play nothing.
   Every number is in `PinballFeel` (client feel, never a game number). `tests/harness/pinball_play` draws the lights,
   the pops and the backbox's text line too (its clip).
 - **Provisional** (the engineer's taste): keys Z and Slash, the close-up's fov 50 and ease 0.6 s, the gap and
   reconcile times, the display sizes (44/40/80/36); the greybox table's looks, the inserts' discs and colours, the
-  feedback's numbers past the decision page's (80 ms, 1 s, 2 s) and the strips' surface. The cabinet, table art and
+  feedback's numbers past the decision page's (80 ms, 1 s, 2 s) and the strips' surface; the spinner's rate (the
+  hits' and goals' sounds are his pick of 2026-12-12, `render_pinball_takes.gd`'s page). The cabinet, table art and
   markers are the approved art's (#1702; the close-up 0.1 m nearer the player so the playfield's front edge is in
   frame).
 - **Tests.** `tests/unit/client/world/pinball_ball_track_test.gd`, `pinball_keys_test.gd`,
   `pinball_table_view_test.gd` (constants against `PinballTableSpec` and `PinballTable.SCENE`),
   `pinball_display_test.gd` (rows inside the screen, the ratio in both languages, the UI fonts, the owner's colour,
   the event texts), `pinball_close_up_test.gd` (`held`, `cull_mask`, every exit and snap, the hall's frustum, the
-  shake), `pinball_lights_test.gd`, `pinball_views_test.gd` (a moment played on its ball, the shakes; incl. the `shot`
-  previews `client/dev/pinball_close_up_preview.tscn` and `pinball_table_preview.tscn`);
+  shake), `pinball_lights_test.gd`, `pinball_views_test.gd` (a moment played on its ball, the shakes, its sound by
+  kind and the chord, a spinner's turns ticked frame by frame; incl. the `shot` previews
+  `client/dev/pinball_close_up_preview.tscn` and `pinball_table_preview.tscn`);
   `controls_test.gd`, `input_actions_test.gd`, `lobby_hall_test.gd` (markers), `item_world_children_test.gd`.
 
 #### 4.7.64 The ship engine's sounds (#1501)
@@ -5646,12 +5660,13 @@ punch_default in the package's default colour), the eye in the ship's hall. Test
 No new event, row or rule: every M8 moment that was silent plays the engineer's picked sound (every recommended take
 of 61 heard), each from what the own client already receives, cut at the hearing range and muffled (§4.7.43) unless
 it is the own player's alone.
-- **The files.** `assets/audio/prime_m8/`, 27 mono WAVs via LFS, the project's own synthesis (`tools/sfx/m8_synth.gd`'s
-  `PICKS`: each file a take function of `m8_life_takes.gd`, `m8_lobby_takes.gd` or `m8_engine_takes.gd` over
-  `synth_voices.gd`; `tools/sfx/render_m8_sounds.gd` renders them seeded, the same bytes every render;
-  `docs/credits/prime_m8.md`). `sfx-check`'s `life`, `lobby` and `timer` categories take them beside `item` (swings)
-  and `task` (`engine*`). `engine_charging.wav` imports with a forward loop. `SfxSet` plays each under its file name's
-  id; the swing (`SoundChooser.SWING`) and the short circuit (`ENGINE_ZAP`) are M8 files.
+- **The files.** `assets/audio/prime_m8/`, 48 mono WAVs via LFS, the project's own synthesis (`tools/sfx/m8_synth.gd`'s
+  `PICKS`: each file a take function of `m8_life_takes.gd`, `m8_lobby_takes.gd`, `m8_engine_takes.gd`,
+  `m8_step_takes.gd` or `m8_pinball_takes.gd` over `synth_voices.gd`; `tools/sfx/render_m8_sounds.gd` renders them
+  seeded, the same bytes every render; `docs/credits/prime_m8.md`). `sfx-check`'s `life`, `lobby` and `timer` categories
+  take them beside `item` (swings) and `task` (`engine*`). `engine_charging.wav` imports with a forward loop. `SfxSet`
+  plays each under its file name's id; the swing (`SoundChooser.SWING`) and the short circuit (`ENGINE_ZAP`) are M8
+  files.
 - **Events** (`SoundChooser.source`): a `Swung` whose swinger holds a two-handed item (`heavy_hand`: the own model's
   hand, the mode's `ItemKind.is_two_handed`) `SWING_HEAVY`; any `KnockedDown` in play but a breaker's short circuit
   `KNOCKDOWN` at the body; `Died`'s `DEATH` and `Respawned`'s `RESPAWN` at their `position` (nothing on
@@ -5667,9 +5682,10 @@ it is the own player's alone.
   crystal's carrier, which plays the zap) plays nothing.
 - **Views' own sounds** travel as a `SoundChooser.CUE` (`id`, `position`) through `WorldSounds.on_event`, cut and
   muffled: `PinballSounds` (`PinballViews`, each physics frame, at the table's mount) from the own `ClientPinball`'s
-  edges within one game (a flipper up, `in_play` up a launch and down a drain, `score` up a bumper, kicker or target,
-  `best` up a new best; the first state, a new game and a repeated state play nothing, `LoadMatch` forgets); the
-  lobby's limp (`WorldSounds`, each physics frame): an avatar's public `limp` flag going true plays `KNOCKDOWN` at the
+  edges within one game (a flipper up, `in_play` up a launch and down with a ball fewer a drain, `best` up a new best;
+  the first state, a new game and a repeated state play nothing, `LoadMatch` forgets) and each public `PinballMoment`
+  as it plays (its goal's or its body's sound, §4.7.63; #1761); the lobby's limp (`WorldSounds`, each physics frame):
+  an avatar's public `limp` flag going true plays `KNOCKDOWN` at the
   drawn body (none for a player first seen limp).
 - **The engine** (`ShipEngineSounds.due`, §4.7.64, edges of the own `ClientEngineBook`): a problem gone with no blast
   `TASK_SUCCESS` at each of its stations; a gill set's slit opened `ENGINE_GILL_OPEN`, shut again `ENGINE_GILL_SHUT`,
