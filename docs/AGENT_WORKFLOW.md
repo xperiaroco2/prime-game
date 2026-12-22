@@ -482,10 +482,10 @@ edit <n> --base <its base>`).
   above; a file list GitHub cut short; no passing likeness verdict for its head among its comments (#1799: the art
   repo's `likeness record --comment pr:<n>`, its `docs/likeness.md`) unless its body says `Likeness: not a
   player-facing piece (<why>)` with a real reason and no verdict was ever posted on it (the exemption shows as a gate
-  note). The engineer can take a failed score in writing (#1815): a comment on the art PR with the line `Likeness
-  exception: <score> of 10 at <the full head commit>` as a paragraph of its own (plain text, no code block or HTML),
-  posted after the verdict and never edited, and in the PR's body the line
-  `Likeness exception by the engineer: <that comment's link>`. It excuses only that head's newest verdict, a real `fail`
+  note). The engineer can take a failed score in writing (#1815): a comment on the art PR with
+  `Likeness exception: <score> of 10 at <the full head commit>` (plain text, no code block or HTML), posted after the
+  verdict and never edited, and in the PR's body `Likeness exception by the engineer: <that comment's link>`, each a
+  paragraph of its own. It excuses only that head's newest verdict, a real `fail`
   with its critics and decoys in range; a new commit or verdict ends it, anything unclear refuses, and `Approved by the
   engineer:` does not count. **Only the director records one**, quoting the engineer's words in that comment; a card
   session never does, because the gate sees only the account, which sessions share with him. The director then takes

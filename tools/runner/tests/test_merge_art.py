@@ -351,6 +351,9 @@ class ArtGateTest(unittest.TestCase):
             ("words after it", f"{EXCEPTION_LINE} is not given yet", "its line in the PR's body is not"),
             ("quoted", f"> {EXCEPTION_LINE}", "its line in the PR's body is not"),
             ("two lines", f"{EXCEPTION_LINE}\n{EXCEPTION_LINE}", "the PR's body has 2 lines for it"),
+            ("struck out", f"~~Earlier:\n{EXCEPTION_LINE}\nwithdrawn~~", "its line in the PR's body is not"),
+            ("a quote's second line", f"> Not yet:\n{EXCEPTION_LINE}", "its line in the PR's body is not"),
+            ("an example", f"```text\n{EXCEPTION_LINE}\n```", "its line in the PR's body is not"),
         ):
             with self.subTest(name):
                 self.take(failed(), exception(), body=body)
@@ -375,6 +378,8 @@ class ArtGateTest(unittest.TestCase):
             ("quoted", exception(f"> {line}"), unread),
             ("in a hint", exception(f"<!-- {line} -->"), unread),
             ("an example", exception(f"Write this:\n```text\n{line}\n```"), "its comment has a code block or HTML"),
+            ("a code block a hint hides", exception(f"The `<!--` mark\n\n```\n-->\n\n{line}"),
+             "its comment has a code block or HTML"),
             ("two lines", exception(f"{line}\nLikeness exception: 6 of 10 at {HEAD}"), unread),
             ("empty", exception(body=None), unread),
             ("before the verdict", exception(createdAt="2026-12-22T12:00:00Z"), "its comment is not newer than the"),

@@ -22,13 +22,13 @@ objects into the game repository. The gate collects every refusal (a dry run pri
   counts), and no line `Likeness: not a player-facing piece (<why>)` with a real reason in its body (art
   `docs/likeness.md`); that line on a PR that carries a verdict is refused, and an accepted one is a gate note.
   One way past a failed verdict (#1815): the engineer's written exception to exactly that head and score. The body has
-  the line `Likeness exception by the engineer: <link>`, the link of a comment on this PR by the engineer's account with
-  the line `Likeness exception: <score> of 10 at <the full head commit>` as a paragraph of its own, posted after the
-  verdict and never edited (an edit by another account with write access keeps the author). The verdict must be
-  a real `fail`: by the engineer's account, unedited, one block, its critics' scores readable with every decoy in range,
-  and no likeness block newer than it. Anything missing or unclear refuses. The account is all the gate can check, and
-  sessions post as it too: only the director records an exception, quoting the engineer (AGENT_WORKFLOW §10). An
-  accepted one is a gate note and stands in the final line in place of "no exception".
+  the paragraph `Likeness exception by the engineer: <link>`, the link of a comment on this PR by the engineer's
+  account with the line `Likeness exception: <score> of 10 at <the full head commit>` as a paragraph of its own, posted
+  after the verdict and never edited (an edit by another account with write access keeps the author). The verdict must
+  be a real `fail`: by the engineer's account, unedited, one block, its critics' scores readable with every decoy in
+  range, and no likeness block newer than it. Anything missing or unclear refuses. The account is all the gate can
+  check, and sessions post as it too: only the director records an exception, quoting the engineer (AGENT_WORKFLOW
+  §10). An accepted one is a gate note and stands in the final line in place of "no exception".
 PRs stacked on it are notes that never refuse: GitHub retargets them to `main` when the merge deletes the head branch.
 
 Then `main` is read again (moved: refused), `gh pr merge <n> --repo <art> --merge --match-head-commit <oid>` runs as the
@@ -80,7 +80,8 @@ EXCUSED_FORM = "Likeness exception: <score> of 10 at <the full 40-character head
 EXCUSED_LOOSE_RE = re.compile(r"(?i)likeness exception:")
 EXCUSED_RE = re.compile(r"Likeness exception: (?P<score>[0-9]+(?:\.[0-9]+)?) of 10 at (?P<head>[0-9a-f]{40})")
 # A code block or raw HTML in that comment: the line may be shown as an example, or not at all.
-NOT_PLAIN_RE = re.compile(r"```|~~~|<[A-Za-z/!?]")
+CODE_RE = re.compile(r"```|~~~")
+NOT_PLAIN_RE = re.compile(rf"{CODE_RE.pattern}|<[A-Za-z/!?]")
 TIME_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")  # GitHub's createdAt; sorts as text
 
 
@@ -290,6 +291,11 @@ def _without_hints(text: Any) -> str:
     return merge.strip_comments(str(text or "")).partition("<!--")[0]
 
 
+def _paragraphs(text: str, loose: re.Pattern[str]) -> list[str]:
+    """The paragraphs `loose` finds: a line inside a longer one may be struck out, quoted or shown as code with it."""
+    return [p.strip("\n").rstrip() for p in re.split(r"\n[ \t]*\n", text) if loose.search(p)]
+
+
 def _verdict_problem(verdict: dict[str, Any], comment: dict[str, Any], view: dict[str, Any]) -> str:
     """Why the engineer's exception cannot excuse this verdict, the newest for the head: "" for a real failed one, with
     its critics and its decoys in range."""
@@ -338,14 +344,15 @@ def likeness_exception(
     """The engineer's written exception to a failed verdict's score (#1815): (the comment's link, "") when it holds for
     exactly this head and score, ("", what is missing and how to put it right) when it does not, ("", "") when the body
     has no line for one."""
-    lines = [ln.rstrip() for ln in _without_hints(view.get("body")).split("\n") if EXCEPTION_LOOSE_RE.search(ln)]
-    if not lines:
+    body = _without_hints(view.get("body"))
+    count = len(EXCEPTION_LOOSE_RE.findall(body))
+    if not count:
         return "", ""
-    if len(lines) > 1:
-        return "", f"the PR's body has {len(lines)} lines for it: keep one, `{EXCEPTION_FORM}`"
-    line = EXCEPTION_RE.fullmatch(lines[0])
+    if count > 1:
+        return "", f"the PR's body has {count} lines for it: keep one, `{EXCEPTION_FORM}`"
+    line = EXCEPTION_RE.fullmatch(_paragraphs(body, EXCEPTION_LOOSE_RE)[0])
     if not line:
-        return "", f"its line in the PR's body is not `{EXCEPTION_FORM}` on a line of its own"
+        return "", f"its line in the PR's body is not `{EXCEPTION_FORM}`, with an empty line above and below it"
     if int(line["pr"]) != pr.number:
         return "", f"its link is to art#{line['pr']}: link the engineer's exception on this PR, {pr.label}"
     if problem := _verdict_problem(verdict, comment, view):
@@ -365,11 +372,10 @@ def likeness_exception(
         return "", ("its comment was edited after it was posted (or GitHub does not say): the director records the "
                     "exception in a new comment")  # fmt: skip
     text = _without_hints(word.get("body"))
-    if NOT_PLAIN_RE.search(text):
+    if NOT_PLAIN_RE.search(text) or CODE_RE.search(str(word.get("body"))):
         return "", ("its comment has a code block or HTML, so its line may be an example: record the exception in a "
                     f"new comment, {form} as plain text")  # fmt: skip
-    # A paragraph of its own: a line inside a longer one may be struck out or quoted with it.
-    paragraphs = [p.strip("\n").rstrip() for p in re.split(r"\n[ \t]*\n", text) if EXCUSED_LOOSE_RE.search(p)]
+    paragraphs = _paragraphs(text, EXCUSED_LOOSE_RE)
     excused = EXCUSED_RE.fullmatch(paragraphs[0]) if len(paragraphs) == 1 else None
     if not excused:
         return "", (f"its comment needs one line {form}, with an empty line above and below it: record the exception "
