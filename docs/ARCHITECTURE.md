@@ -9678,6 +9678,13 @@ levels/
     occlusion culling on, and gets its own settings back as the lobby leaves, so no match map changes (the project
     setting stays off). The occluder is built on _ready from the docked ship's opaque hull (`skin_*`) and its shut
     nose, so the ship's interior is drawn only where a window shows it. Test: `lobby_render_test.gd`.
+  - Lamp shadows, project-wide (#1795; the lobby's and the ship's lamps cast them): `project.godot` filters omni and spot
+    shadows at Soft Medium (`rendering/lights_and_shadows/positional_shadow/soft_shadow_filter_quality` 3; Godot's
+    default is Soft Low, 2). Each pixel turns the filter's samples by its own angle, so at Low the pendants' blur of 1.5
+    drew a dotted pattern on another player's hand seen close and in the shadow at a player's feet (the own first-person
+    hands receive no shadows, §4.7.69). Medium keeps the blur and so the shadow's shape; High and Ultra widen it 1.5 and
+    2 times. Directional shadows keep the default: raising theirs changed no hand frame in the lobby or the House. Test:
+    `shadow_quality_test.gd`.
 - A kind that other modes can reuse (a role, an item kind, a task type, a win condition) gets its own file; a rule,
   a phase spec, a row or a station is a sub-resource of its owner.
 - **Markers.** A spawn point is a `Marker3D` in the level scene, in the persistent group `spawn_<tag>` of its one tag
