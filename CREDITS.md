@@ -460,10 +460,10 @@ asset is made from them.
   four-digit hand of PR xperiaroco2/prime-game-art#434, art #431; version 1 was PR
   xperiaroco2/prime-game-art#398 at `009f2b95`, art #393), `assets/character/alien_chameleon/export/`:
   `alien_chameleon.glb` (SHA-256 `1c561a77f410891a34b722d52b77078597267d3c84926e8e38a47899c3bb4ff9`),
-  `alien_chameleon.ragdoll.json` and `look/` (the look's scripts, shaders, JSON and mask, `alien_chameleon_mask.png` SHA-256
-  `b16f1e7b9ba5e2de61cacd00bdf384d2048c68d584a8cc28e2a1286b3acc948e`), each matching the package's `package.json`;
-  the manifest `assets/character/alien_chameleon/manifest.toml`, approved by xperiaroco2 on 2026-11-23 in
-  xperiaroco2/prime-game-art#398 (the engineer's pick, option A, prime-game#1095). Godot's importer may extract the
+  `alien_chameleon.ragdoll.json` and `look/` (the look's scripts, shaders, JSON and mask, `alien_chameleon_mask.png`
+  SHA-256 `b16f1e7b9ba5e2de61cacd00bdf384d2048c68d584a8cc28e2a1286b3acc948e`), each matching the package's
+  `package.json`; the manifest `assets/character/alien_chameleon/manifest.toml`, approved by xperiaroco2 on 2026-11-23
+  in xperiaroco2/prime-game-art#398 (the engineer's pick, option A, prime-game#1095). Godot's importer may extract the
   GLB's embedded textures beside it.
 - **License:** own work of the project (https://github.com/xperiaroco2/prime-game); the Quaternius parts CC0 1.0
   (https://creativecommons.org/publicdomain/zero/1.0/); the 100STYLE clips CC BY 4.0
@@ -489,7 +489,8 @@ player's colour goes on through `AlienStatic.set_skin`). The clips, as Godot imp
 `assets/` (data only, ARCHITECTURE §11.1): the client ports them to `client/player/character/alien_look/`, with `as`
 casts on the values they read from JSON and dictionaries (14 lines, for the game's warnings-as-errors typing), their
 preloads made absolute (the shaders stay in the package's `look/`) and their comments re-wrapped for `lint`; the logic
-is the package's. The art track takes the casts back into its package.
+is the package's, but for `alien_dress.gd`'s optional colour slots (`accent`, `gill`, `bases`): they are body B's, the
+chameleon's look file has none, and they are not ported. The art track takes the casts back into its package.
 
 ## The beer mug, held as `mug` and `mug_empty` (art#392) (prime-game-art)
 

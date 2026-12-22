@@ -12,7 +12,8 @@ extends RefCounted
 ## base skin (sRGB), the constant maps that stand in for the sidecar maps lost with D: ([r, g, b,
 ## a]: a 4 x 4 texture) and the shader's "alive" levers. Optional (art#450): the look's own "skin"
 ## (sRGB), worn while no skin colour is picked, with its "light_gain"; "base_skin" stays the paint's
-## median, the recolour's base.
+## median, the recolour's base. Not ported: the package's optional colour slots of body B ("accent",
+## "gill", "bases"), which the chameleon's file has none of.
 
 const AlienStatic = preload("res://client/player/character/alien_look/alien_static.gd")
 
