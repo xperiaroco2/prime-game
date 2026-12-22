@@ -25,6 +25,33 @@ def likeness(status: str = "pass", head: str = HEAD, at: str = "2026-12-10T10:00
     return {"body": f"## Likeness gate: {status.upper()}\n\n<!-- likeness-verdict {block} -->\n", "createdAt": at}
 
 
+def failed(score: object = 7.0, at: str = "2026-12-22T13:00:00Z", critics: str = "a 7 (decoy 2); b 8 (decoy 1)",
+           **block: object) -> dict:  # fmt: skip
+    """A failed verdict's comment, whole, as the art repo's _likeness.comment writes it and gh lists it (#1815)."""
+    data = {"v": 1, "piece": "alien-head", "status": "fail", "score": score, "threshold": 8, "head": HEAD,
+            "build_sha256": "e" * 64, "sheet_sha256": "f" * 64, **block}  # fmt: skip
+    return {
+        "body": f"## Likeness gate: FAIL (7/10, pass at 8)\n\n- Piece: `alien-head`\n- Critics: {critics}\n\n"
+                f"<!-- likeness-verdict {json.dumps(data)} -->\n",
+        "createdAt": at, "author": {"login": merge.ENGINEER_LOGIN}, "url": comment_url(1), "isMinimized": False,
+        "includesCreatedEdit": False,
+    }  # fmt: skip
+
+
+def comment_url(comment: int, number: int = 415) -> str:
+    return f"https://github.com/{ART}/pull/{number}#issuecomment-{comment}"
+
+
+def exception(line: str = f"Likeness exception: 7 of 10 at {HEAD}", **extra: object) -> dict:
+    """The comment that records the engineer's exception to a likeness score (#1815)."""
+    return {"body": f"The engineer, relayed by the director (2026-12-22): \"Yes, merge it too\".\r\n\r\n{line}\r\n",
+            "createdAt": "2026-12-22T14:00:00Z", "author": {"login": merge.ENGINEER_LOGIN}, "url": comment_url(2),
+            "isMinimized": False, "includesCreatedEdit": False, **extra}  # fmt: skip
+
+
+EXCEPTION_LINE = f"Likeness exception by the engineer: {comment_url(2)}"
+
+
 def _gh_result(data: object, rc: int = 0) -> Result:
     return Result(rc, data if isinstance(data, str) else json.dumps(data), False, 0.0)
 
@@ -256,6 +283,187 @@ class ArtGateTest(unittest.TestCase):
         self.gh.prs[415]["comments"] = [likeness("fail")]
         self.assert_refused("its body says it is not a player-facing piece (docs only), but its comments carry a "
                             "likeness verdict")
+
+    def take(self, *comments: dict, body: str = EXCEPTION_LINE) -> None:
+        self.gh.prs[415].update(body=f"Closes #9\r\n\r\n{body}\r\n", comments=list(comments))
+
+    def assert_no_exception(self, why: str) -> None:
+        text = self.assert_refused(f"its likeness verdict for {HEAD[:10]} is fail (7/10, pass at 8), and the "
+                                   f"exception does not count: {why}")  # fmt: skip
+        self.assertNotIn("gate: note: likeness", text)
+
+    def test_the_engineers_likeness_exception(self) -> None:
+        # #1815: his written exception for exactly this head and score, in the dry run and in the merge.
+        words = f"the engineer's likeness exception, 7/10 (pass at 8): {comment_url(2)}"
+        self.take(failed(), exception())
+        rc, text = self.verdict()
+        self.assertEqual(rc, 0, text)
+        self.assertIn(f"gate: note: {words}", text)
+        self.assertIn(f"an up-to-date head; {words}, nothing open)", text)
+        self.assertNotIn("no exception", text)
+        # Another refusal still refuses, with the accepted exception shown.
+        self.gh.prs[415]["isDraft"] = True
+        self.assertIn(f"gate: note: {words}", self.assert_refused("art#415 is a draft"))
+        self.gh.prs[415]["isDraft"] = False
+        rc, text = self.verdict(dry_run=False)
+        self.assertEqual(rc, 0, text)
+        self.assertEqual(len(self.gh.merges), 1)
+        self.assertIn(words, self.printed[-1])
+        self.assertNotIn("no exception", text)
+
+    def test_a_half_score_and_an_older_verdict(self) -> None:
+        self.take(failed(score=5.0, critics="a 5 (decoy 2); b 5 (decoy 1)", at="2026-12-22T12:00:00Z"),
+                  failed(score=7.5, critics="a 7.5 (decoy 4); b 8 (decoy 1)"),
+                  exception(f"Likeness exception: 7.5 of 10 at {HEAD}"))  # fmt: skip
+        rc, text = self.verdict()
+        self.assertEqual(rc, 0, text)
+        self.assertIn("exception, 7.5/10 (pass at 8)", text)
+
+    def test_a_long_score_and_a_huge_one(self) -> None:
+        # The art repo writes the critics' scores with 6 digits and the block's score whole.
+        self.take(failed(score=7.1234567, critics="a 7.12346 (decoy 2); b 8 (decoy 1)"),
+                  exception(f"Likeness exception: 7.12346 of 10 at {HEAD}"))  # fmt: skip
+        self.assertEqual(self.verdict()[0], 0)
+        self.take(failed(score=10**400), exception())
+        self.assertIn("the verdict has no readable score", self.assert_refused("its likeness verdict for"))
+        self.take(failed(), exception(), body=f"{EXCEPTION_LINE.partition('/pull/')[0]}/pull/{'9' * 5000}#issuecomment-2")
+        self.assert_no_exception("its line in the PR's body is not")
+
+    def test_no_exception_line_refuses_as_before(self) -> None:
+        for body in ("", f"Approved by the engineer: {comment_url(2)}", f"<!-- {EXCEPTION_LINE} -->",
+                     f"<!-- a hint left open\n{EXCEPTION_LINE}"):  # fmt: skip
+            with self.subTest(body):
+                self.take(failed(), exception(), body=body)
+                text = self.assert_refused(f"its likeness verdict for {HEAD[:10]} is fail (7/10, pass at 8): fix the "
+                                           "build or change the route")  # fmt: skip
+                self.assertIn("`Approved by the engineer:` does not count here", text)
+        # What cannot be excused is not offered: only a real `fail` is the engineer's to take.
+        self.take(failed(status="no-verdict"), body="")
+        text = self.assert_refused(f"its likeness verdict for {HEAD[:10]} is no-verdict (7/10, pass at 8): run the")
+        self.assertNotIn("in writing", text)
+
+    def test_the_exception_line_in_the_body(self) -> None:
+        for name, body, why in (
+            ("another PR", f"Likeness exception by the engineer: {comment_url(2, 414)}", "its link is to art#414"),
+            ("no link", "Likeness exception by the engineer: yes", "its line in the PR's body is not"),
+            ("the game repo", EXCEPTION_LINE.replace("prime-game-art", "prime-game"), "its line in the PR's body is not"),
+            ("the PR, no comment", EXCEPTION_LINE.partition("#")[0], "its line in the PR's body is not"),
+            ("words after it", f"{EXCEPTION_LINE} is not given yet", "its line in the PR's body is not"),
+            ("quoted", f"> {EXCEPTION_LINE}", "its line in the PR's body is not"),
+            ("two lines", f"{EXCEPTION_LINE}\n{EXCEPTION_LINE}", "the PR's body has 2 lines for it"),
+            ("struck out", f"~~Earlier:\n{EXCEPTION_LINE}\nwithdrawn~~", "its line in the PR's body is not"),
+            ("a quote's second line", f"> Not yet:\n{EXCEPTION_LINE}", "its line in the PR's body is not"),
+            ("an example", f"```text\n{EXCEPTION_LINE}\n```", "its line in the PR's body is not"),
+        ):
+            with self.subTest(name):
+                self.take(failed(), exception(), body=body)
+                self.assert_no_exception(why)
+
+    def test_the_exceptions_comment(self) -> None:
+        at = f"7 of 10 at {HEAD}"
+        line = f"Likeness exception: {at}"
+        unread = "its comment needs one line"
+        for name, comment, why in (
+            ("deleted, or another PR's", exception(url=comment_url(3)), "no comment of this PR has its link"),
+            ("another account", exception(author={"login": "SwiftySinister"}), "its comment is by SwiftySinister, not"),
+            ("no author", exception(author=None), "its comment is by ?, not"),
+            ("hidden", exception(isMinimized=True), "its comment is hidden on GitHub"),
+            ("another head", exception(f"Likeness exception: 7 of 10 at {'d' * 40}"), "it is for dddddddddd, not the"),
+            ("a short head", exception(f"Likeness exception: 7 of 10 at {HEAD[:8]}"), unread),
+            ("another score", exception(f"Likeness exception: 6 of 10 at {HEAD}"), "it is for 6 of 10, not the"),
+            ("no score", exception(f"Likeness exception: {HEAD}"), unread),
+            ("no line", exception(f"Merge it, {at}."), unread),
+            ("the general approval", exception(f"Approved by the engineer: {at}"), unread),
+            ("a refusal", exception(f"{line} is refused"), unread),
+            ("quoted", exception(f"> {line}"), unread),
+            ("in a hint", exception(f"<!-- {line} -->"), unread),
+            ("an example", exception(f"Write this:\n```text\n{line}\n```"), "its comment has a code block or HTML"),
+            ("a code block a hint hides", exception(f"The `<!--` mark\n\n```\n-->\n\n{line}"),
+             "its comment has a code block or HTML"),
+            ("two lines", exception(f"{line}\nLikeness exception: 6 of 10 at {HEAD}"), unread),
+            ("empty", exception(body=None), unread),
+            ("before the verdict", exception(createdAt="2026-12-22T12:00:00Z"), "its comment is not newer than the"),
+            ("the same second", exception(createdAt="2026-12-22T13:00:00Z"), "its comment is not newer than the"),
+            ("no time", exception(createdAt=None), "its comment is not newer than the"),
+            ("an odd time", exception(createdAt="x"), "its comment is not newer than the"),
+            # Someone with write access can rewrite another account's comment; its author stays the same.
+            ("edited", exception(includesCreatedEdit=True), "its comment was edited"),
+            ("edited or not, unknown", exception(includesCreatedEdit=None), "its comment was edited"),
+            ("hidden or not, unknown", exception(isMinimized=None), "its comment is hidden on GitHub"),
+            ("struck out", exception(f"~~Earlier:\n{line}\nwithdrawn~~"), unread),
+            ("a quote's second line", exception(f"> He was asked about\n{line}"), unread),
+            ("an HTML example", exception(f"<pre>\n\n{line}\n\n</pre>"), "its comment has a code block or HTML"),
+        ):
+            with self.subTest(name):
+                self.take(failed(), comment)
+                self.assert_no_exception(why)
+
+    def test_a_newer_verdict_ends_the_exception(self) -> None:
+        later = "2026-12-22T15:00:00Z"
+        self.take(failed(), exception(), failed(at=later))
+        self.assert_no_exception("its comment is not newer than the")
+        self.take(failed(), exception(), failed(score=6.0, critics="a 6 (decoy 2); b 8 (decoy 1)", at=later))
+        self.assert_refused(f"its likeness verdict for {HEAD[:10]} is fail (6/10, pass at 8), and the exception does")
+        # A newer block the gate cannot place (unreadable, another version, a short head) is no older verdict's leave.
+        for name, block in (("unreadable", {"body": "<!-- likeness-verdict {not json} -->"}),
+                            ("cut", {"body": "<!-- likeness-verdict {\"v\": 1"}),
+                            ("another version", {"body": failed(v=2)["body"]}),
+                            ("a short head", {"body": failed(head=HEAD[:8])["body"]})):  # fmt: skip
+            with self.subTest(name):
+                self.take(failed(), exception(), {**failed(at=later), **block})
+                self.assert_no_exception("a newer likeness verdict on this PR")
+
+    def test_no_exception_without_a_real_verdict(self) -> None:
+        # No verdict for the head: refused as today, the exception does not stand in for it.
+        for comments in ([], [failed(head="d" * 40)], [failed(v=2)]):
+            with self.subTest(comments=len(comments)):
+                self.take(*comments, exception())
+                self.assert_refused(f"no likeness verdict for its head {HEAD[:10]}")
+        # A lenient critic or a missing one makes the art repo's verdict "no-verdict"; nothing but "fail" is excused.
+        for status in ("no-verdict", "stopped", None):
+            with self.subTest(status=status):
+                self.take(failed(status=status), exception())
+                self.assert_refused(f"its likeness verdict for {HEAD[:10]} is {status} (7/10, pass at 8), and the "
+                                    "exception does not count: only a `fail`")  # fmt: skip
+        for name, verdict, why in (
+            ("a failed decoy", failed(critics="a 7 (decoy 2); b 8 (decoy 5)"), "critic b scored the decoy 5 (at most 4"),
+            ("no decoy", failed(critics="a 7 (decoy 2); b 8 (decoy -)"), "the verdict's comment has no readable"),
+            ("one critic", failed(critics="a 7 (decoy 2)"), "the verdict has 1 critic"),
+            ("one critic twice", failed(critics="a 7 (decoy 2); a 8 (decoy 1)"), "the verdict has 1 critic"),
+            ("no critics", failed(critics=""), "the verdict's comment has no readable"),
+            ("the critics' lowest is not the score", failed(critics="a 6 (decoy 2); b 8 (decoy 1)"),
+             "its critics' lowest score is 6, not the verdict's 7"),
+            ("another account's verdict", {**failed(), "author": {"login": "someone"}}, "the verdict is by someone, not"),
+            ("an edited verdict", {**failed(), "includesCreatedEdit": True}, "the verdict's comment was edited"),
+            ("edited or not, unknown", {**failed(), "includesCreatedEdit": None}, "the verdict's comment was edited"),
+            ("no time", failed(at=None), "its comment is not newer than the"),
+            ("two blocks", {**failed(), "body": failed()["body"] * 2}, "the verdict's comment has 2 verdict blocks"),
+        ):  # fmt: skip
+            with self.subTest(name):
+                self.take(verdict, exception())
+                self.assert_no_exception(why)
+        for name, change in (("no score", {"score": None}), ("a word", {"score": "7"}), ("true", {"score": True}),
+                             ("nan", {"score": float("nan")}), ("no threshold", {"threshold": None})):  # fmt: skip
+            with self.subTest(name):
+                self.take(failed(**change), exception())
+                self.assertIn("exception does not count: the verdict has no readable score and threshold",
+                              self.assert_refused(f"its likeness verdict for {HEAD[:10]} is fail"))  # fmt: skip
+
+    def test_the_exception_is_not_an_exemption(self) -> None:
+        self.take(failed(), exception(), body=f"{EXCEPTION_LINE}\n\nLikeness: not a player-facing piece (docs)")
+        self.assert_refused("its body says it is not a player-facing piece (docs)")
+        # On a pass nothing is excused: the line is not read and the gate says "no exception".
+        self.take(likeness(), body="Likeness exception by the engineer: yes")
+        rc, text = self.verdict()
+        self.assertEqual(rc, 0, text)
+        self.assertIn("no exception, nothing open", text)
+
+    def test_comments_github_does_not_give_refuse(self) -> None:
+        self.gh.prs[415]["comments"] = "HTTP 502"
+        with self.assertRaises(Failure) as caught:
+            merge.merge(415, base="main", repo="art")
+        self.assertIn("could not read art#415's comments", str(caught.exception))
+        self.assertEqual(self.gh.merges, [])
 
     def test_safety_files_are_the_engineers(self) -> None:
         for path in (".claude/settings.json", ".claude/settings.local.json", ".claude/githooks/pre-push",

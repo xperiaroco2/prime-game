@@ -21,6 +21,14 @@ objects into the game repository. The gate collects every refusal (a dry run pri
   `likeness record --comment pr:<n>` posts it, `<!-- likeness-verdict {...} -->` version 1; the newest for the head
   counts), and no line `Likeness: not a player-facing piece (<why>)` with a real reason in its body (art
   `docs/likeness.md`); that line on a PR that carries a verdict is refused, and an accepted one is a gate note.
+  One way past a failed verdict (#1815): the engineer's written exception to exactly that head and score. The body has
+  the paragraph `Likeness exception by the engineer: <link>`, the link of a comment on this PR by the engineer's
+  account with the line `Likeness exception: <score> of 10 at <the full head commit>` as a paragraph of its own, posted
+  after the verdict and never edited (an edit by another account with write access keeps the author). The verdict must
+  be a real `fail`: by the engineer's account, unedited, one block, its critics' scores readable with every decoy in
+  range, and no likeness block newer than it. Anything missing or unclear refuses. The account is all the gate can
+  check, and sessions post as it too: only the director records an exception, quoting the engineer (AGENT_WORKFLOW
+  §10). An accepted one is a gate note and stands in the final line in place of "no exception".
 PRs stacked on it are notes that never refuse: GitHub retargets them to `main` when the merge deletes the head branch.
 
 Then `main` is read again (moved: refused), `gh pr merge <n> --repo <art> --merge --match-head-commit <oid>` runs as the
@@ -31,6 +39,7 @@ merge commit. The log is tools/out/logs/merge-art-<pr>-output.log (merge.merge_c
 from __future__ import annotations
 
 import json
+import math
 import re
 import time
 from dataclasses import replace
@@ -52,6 +61,28 @@ NO_CHECKS_RE = re.compile(r"(?i)no checks reported")
 LIKENESS_RE = re.compile(r"<!--\s*likeness-verdict\s+(\{.*?\})\s*-->", re.S)
 LIKENESS_EXEMPT_RE = re.compile(r"(?im)^\s*Likeness:\s*not a player-facing piece\s*\((?P<why>[^)]*)\)")
 LIKENESS_VERSION = 1  # the block's "v" this gate reads; another version counts as no verdict
+# What a failed verdict needs before the engineer's exception (#1815) can excuse its score: the art repo's
+# tools/likeness.toml (`critics`, `decoy_max`); its `judge` gives "no-verdict", never "fail", outside them.
+LIKENESS_CRITICS = 2
+LIKENESS_DECOY_MAX = 4
+LIKENESS_MARK_RE = re.compile(r"<!--\s*likeness-verdict\b")
+CRITICS_RE = re.compile(r"(?m)^- Critics:[ \t]*(.*)$")
+CRITIC_RE = re.compile(r"(?P<name>\S.*?) (?P<score>[0-9]+(?:\.[0-9]+)?) \(decoy (?P<decoy>[0-9]+(?:\.[0-9]+)?)\)")
+# The exception's two lines: the PR body's, with the comment's link, and that comment's, with the score and the head.
+# A line that only looks like one (the loose pattern) is refused with the right form, never skipped.
+EXCEPTION_FORM = f"Likeness exception by the engineer: https://github.com/{ART_REPO}/pull/<this PR>#issuecomment-<id>"
+EXCEPTION_LOOSE_RE = re.compile(r"(?i)likeness exception by the engineer")
+EXCEPTION_RE = re.compile(
+    rf"Likeness exception by the engineer: (?P<link>https://github\.com/{re.escape(ART_REPO)}/pull/(?P<pr>[0-9]{{1,9}})"
+    r"#issuecomment-[0-9]+)"
+)
+EXCUSED_FORM = "Likeness exception: <score> of 10 at <the full 40-character head commit>"
+EXCUSED_LOOSE_RE = re.compile(r"(?i)likeness exception:")
+EXCUSED_RE = re.compile(r"Likeness exception: (?P<score>[0-9]+(?:\.[0-9]+)?) of 10 at (?P<head>[0-9a-f]{40})")
+# A code block or raw HTML in that comment: the line may be shown as an example, or not at all.
+CODE_RE = re.compile(r"```|~~~")
+NOT_PLAIN_RE = re.compile(rf"{CODE_RE.pattern}|<[A-Za-z/!?]")
+TIME_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")  # GitHub's createdAt; sorts as text
 
 
 def gh_json(*args: str) -> Any:
@@ -214,26 +245,159 @@ def likeness_exemption(body: str) -> str:
     return ""
 
 
-def likeness_verdicts(view: dict[str, Any]) -> list[dict[str, Any]]:
-    """The verdict blocks among the PR's comments, oldest first by the comment's time; an unreadable block or one of
-    another version is skipped."""
-    comments = sorted(view.get("comments") or [], key=lambda c: str((c or {}).get("createdAt") or ""))
+def _comments(view: dict[str, Any]) -> list[dict[str, Any]]:
+    """The PR's comments, oldest first by their time."""
+    comments = view.get("comments") or []
+    if not (isinstance(comments, list) and all(isinstance(c, dict) for c in comments)):
+        raise Failure(f"could not read art#{view.get('number')}'s comments: GitHub's answer is not a list of comments")
+    return sorted(comments, key=lambda c: str(c.get("createdAt") or ""))
+
+
+def likeness_verdicts(view: dict[str, Any]) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+    """(verdict block, its comment) among the PR's comments, oldest first by the comment's time; an unreadable block or
+    one of another version is skipped."""
     verdicts = []
-    for c in comments:
-        for m in LIKENESS_RE.finditer(str((c or {}).get("body") or "")):
+    for c in _comments(view):
+        for m in LIKENESS_RE.finditer(str(c.get("body") or "")):
             try:
                 data = json.loads(m.group(1))
             except ValueError:
                 continue
             if isinstance(data, dict) and data.get("v") == LIKENESS_VERSION:
-                verdicts.append(data)
+                verdicts.append((data, c))
     return verdicts
 
 
-def likeness_gate(pr: merge.PullRequest, view: dict[str, Any]) -> tuple[list[str], list[str]]:
-    """The likeness gate (#1799) as (refusals, notes): a passing verdict for the PR's head among its comments, the
-    newest for the head deciding, or the body's exemption with its reason. A PR that has a verdict went through the
-    critics, so it is a player-facing piece and cannot be exempted; an exemption shows as a note."""
+def _is_number(value: Any) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:  # an integer no float holds
+        return False
+
+
+def _g(value: Any) -> str:
+    """A score as people and the art repo's comment write it: 7, not 7.0, at most 6 digits. Scores compare so."""
+    return format(value, "g") if _is_number(value) else str(value)
+
+
+def _author(comment: dict[str, Any]) -> str:
+    return str((comment.get("author") or {}).get("login") or "?")
+
+
+def _without_hints(text: Any) -> str:
+    """A body or a comment without its HTML comments, also one left open."""
+    return merge.strip_comments(str(text or "")).partition("<!--")[0]
+
+
+def _paragraphs(text: str, loose: re.Pattern[str]) -> list[str]:
+    """The paragraphs `loose` finds: a line inside a longer one may be struck out, quoted or shown as code with it."""
+    return [p.strip("\n").rstrip() for p in re.split(r"\n[ \t]*\n", text) if loose.search(p)]
+
+
+def _verdict_problem(verdict: dict[str, Any], comment: dict[str, Any], view: dict[str, Any]) -> str:
+    """Why the engineer's exception cannot excuse this verdict, the newest for the head: "" for a real failed one, with
+    its critics and its decoys in range."""
+    again = "post the round again with the art repo's `likeness record --comment`, then record the exception after it"
+    if verdict.get("status") != "fail":
+        return "only a `fail` can be excused, a score that counts: run the likeness gate on this head again"
+    score, threshold = verdict.get("score"), verdict.get("threshold")
+    if not (_is_number(score) and _is_number(threshold)):
+        return f"the verdict has no readable score and threshold: {again}"
+    if _author(comment) != merge.ENGINEER_LOGIN:
+        return f"the verdict is by {_author(comment)}, not {merge.ENGINEER_LOGIN}: {again}"
+    if comment.get("includesCreatedEdit") is not False:
+        return f"the verdict's comment was edited after it was posted (or GitHub does not say): {again}"
+    body = str(comment.get("body") or "").replace("\r\n", "\n")
+    blocks = len(LIKENESS_MARK_RE.findall(body))
+    if blocks != 1:
+        return f"the verdict's comment has {blocks} verdict blocks, not one: {again}"
+    listed = CRITICS_RE.findall(body)
+    critics = [CRITIC_RE.fullmatch(part.strip()) for part in listed[0].split(";")] if len(listed) == 1 else []
+    if not critics or not all(critics):
+        return ("the verdict's comment has no readable \"- Critics:\" line with each critic's score and decoy: "
+                f"{again}")  # fmt: skip
+    found = [(m["name"], float(m["score"]), float(m["decoy"])) for m in critics if m]
+    count = len({name for name, _, _ in found})
+    if count < LIKENESS_CRITICS:
+        return (f"the verdict has {count} critic{'' if count == 1 else 's'}, a round needs {LIKENESS_CRITICS}: run the "
+                "likeness gate on this head again")  # fmt: skip
+    for name, _, decoy in found:
+        if decoy > LIKENESS_DECOY_MAX:
+            return (f"critic {name} scored the decoy {_g(decoy)} (at most {LIKENESS_DECOY_MAX} counts), so the scores "
+                    "do not count: run the likeness gate on this head again")  # fmt: skip
+    lowest = min(s for _, s, _ in found)
+    if _g(lowest) != _g(score):
+        return f"its critics' lowest score is {_g(lowest)}, not the verdict's {_g(score)}: {again}"
+    newer = _comments(view)
+    newer = newer[[c is comment for c in newer].index(True) + 1:]  # fmt: skip
+    if any(LIKENESS_MARK_RE.search(str(c.get("body") or "")) for c in newer):
+        return ("a newer likeness verdict on this PR is for another head or cannot be read: run the likeness gate on "
+                "this head again, then record the exception after it")  # fmt: skip
+    return ""
+
+
+def likeness_exception(
+    pr: merge.PullRequest, view: dict[str, Any], verdict: dict[str, Any], comment: dict[str, Any]
+) -> tuple[str, str]:
+    """The engineer's written exception to a failed verdict's score (#1815): (the comment's link, "") when it holds for
+    exactly this head and score, ("", what is missing and how to put it right) when it does not, ("", "") when the body
+    has no line for one."""
+    body = _without_hints(view.get("body"))
+    count = len(EXCEPTION_LOOSE_RE.findall(body))
+    if not count:
+        return "", ""
+    if count > 1:
+        return "", f"the PR's body has {count} lines for it: keep one, `{EXCEPTION_FORM}`"
+    line = EXCEPTION_RE.fullmatch(_paragraphs(body, EXCEPTION_LOOSE_RE)[0])
+    if not line:
+        return "", f"its line in the PR's body is not `{EXCEPTION_FORM}`, with an empty line above and below it"
+    if int(line["pr"]) != pr.number:
+        return "", f"its link is to art#{line['pr']}: link the engineer's exception on this PR, {pr.label}"
+    if problem := _verdict_problem(verdict, comment, view):
+        return "", problem
+    link = line["link"]
+    linked = [c for c in _comments(view) if c.get("url") == link]
+    if len(linked) != 1:
+        return "", f"no comment of this PR has its link {link}: link the comment that records the exception"
+    word = linked[0]
+    form = f"`{EXCUSED_FORM}`"
+    if _author(word) != merge.ENGINEER_LOGIN:
+        return "", f"its comment is by {_author(word)}, not {merge.ENGINEER_LOGIN}: the director records the exception"
+    if word.get("isMinimized") is not False:
+        return "", ("its comment is hidden on GitHub (or GitHub does not say): the director records the exception in a "
+                    "new comment")  # fmt: skip
+    if word.get("includesCreatedEdit") is not False:
+        return "", ("its comment was edited after it was posted (or GitHub does not say): the director records the "
+                    "exception in a new comment")  # fmt: skip
+    text = _without_hints(word.get("body"))
+    if NOT_PLAIN_RE.search(text) or CODE_RE.search(str(word.get("body"))):
+        return "", ("its comment has a code block or HTML, so its line may be an example: record the exception in a "
+                    f"new comment, {form} as plain text")  # fmt: skip
+    paragraphs = _paragraphs(text, EXCUSED_LOOSE_RE)
+    excused = EXCUSED_RE.fullmatch(paragraphs[0]) if len(paragraphs) == 1 else None
+    if not excused:
+        return "", (f"its comment needs one line {form}, with an empty line above and below it: record the exception "
+                    "in a new comment")  # fmt: skip
+    if excused["head"] != pr.oid:
+        return "", (f"it is for {excused['head'][:10]}, not the head {pr.oid[:10]}: a new commit ends an exception, "
+                    "ask the engineer again")  # fmt: skip
+    if _g(float(excused["score"])) != _g(verdict["score"]):
+        return "", (f"it is for {excused['score']} of 10, not the newest verdict's {_g(verdict['score'])}: ask the "
+                    "engineer again")  # fmt: skip
+    judged, taken = str(comment.get("createdAt")), str(word.get("createdAt"))
+    if not (TIME_RE.fullmatch(judged) and TIME_RE.fullmatch(taken) and judged < taken):
+        return "", ("its comment is not newer than the newest verdict for this head: a new verdict ends an exception, "
+                    "ask the engineer again")  # fmt: skip
+    return link, ""
+
+
+def likeness_gate(pr: merge.PullRequest, view: dict[str, Any]) -> tuple[list[str], list[str], str]:
+    """The likeness gate (#1799) as (refusals, notes, the exception it took or ""): a passing verdict for the PR's head
+    among its comments, the newest for the head deciding, the engineer's exception to that verdict's score (#1815), or
+    the body's exemption with its reason. A PR that has a verdict went through the critics, so it is a player-facing
+    piece and cannot be exempted; an exemption and an exception show as notes."""
     verdicts = likeness_verdicts(view)
     why = likeness_exemption(str(view.get("body") or ""))
     if why:
@@ -241,30 +405,42 @@ def likeness_gate(pr: merge.PullRequest, view: dict[str, Any]) -> tuple[list[str
             return [
                 f"its body says it is not a player-facing piece ({why}), but its comments carry a likeness verdict: "
                 "a piece that went through the critics merges on a pass for its head"
-            ], []
-        return [], [f"likeness: not a player-facing piece ({why})"]
-    mine = [v for v in verdicts if v.get("head") == pr.oid]
+            ], [], ""
+        return [], [f"likeness: not a player-facing piece ({why})"], ""
+    mine = [(v, c) for v, c in verdicts if v.get("head") == pr.oid]
     if not mine:
         other = ""
         if verdicts:
-            other = (f" (the newest verdict is for {str(verdicts[-1].get('head'))[:10]}; a verdict's head is the full "
+            other = (f" (the newest verdict is for {str(verdicts[-1][0].get('head'))[:10]}; a verdict's head is the full "
                      "40-character head commit)")  # fmt: skip
         return [
             f"no likeness verdict for its head {pr.oid[:10]}{other}: run the art repo's likeness gate on its head's "
             f"build (`likeness render`, then `likeness record --comment pr:{pr.number}`), or say in its body "
             "`Likeness: not a player-facing piece (<why>)` with the reason"
-        ], []
-    last = mine[-1]
-    if last.get("status") != "pass":
-        return [
-            f"its likeness verdict for {pr.oid[:10]} is {last.get('status')} ({last.get('score')}/10, pass at "
-            f"{last.get('threshold')}): fix the build or change the route; nothing reaches the engineer without a pass"
-        ], []
-    return [], []
+        ], [], ""
+    last, comment = mine[-1]
+    if last.get("status") == "pass":
+        return [], [], ""
+    verdict = (f"its likeness verdict for {pr.oid[:10]} is {last.get('status')} ({_g(last.get('score'))}/10, pass at "
+               f"{_g(last.get('threshold'))})")  # fmt: skip
+    link, problem = likeness_exception(pr, view, last, comment)
+    if link:
+        taken = f"the engineer's likeness exception, {_g(last['score'])}/10 (pass at {_g(last['threshold'])}): {link}"
+        return [], [taken], taken
+    if problem:
+        return [f"{verdict}, and the exception does not count: {problem}"], [], ""
+    if last.get("status") != "fail":
+        again = "run the likeness gate on this head again; nothing reaches the engineer without a pass"
+        return [f"{verdict}: {again}"], [], ""
+    return [
+        f"{verdict}: fix the build or change the route; nothing reaches the engineer without a pass, unless he takes "
+        "this score in writing and the director records it (AGENT_WORKFLOW §10; `Approved by the engineer:` does not "
+        "count here)"
+    ], [], ""
 
 
 def gate(pr: merge.PullRequest, view: dict[str, Any]) -> tuple[list[str], list[str], str, str]:
-    """(refusals, notes, main's tip, the gate's words) for a merge of an open art PR into main."""
+    """(refusals, notes, main's tip, the gate's words with its exception) for a merge of an open art PR into main."""
     reasons = merge._who_refusals(pr, view)
     branch = main_branch()
     tip = main_tip(branch)
@@ -284,9 +460,10 @@ def gate(pr: merge.PullRequest, view: dict[str, Any]) -> tuple[list[str], list[s
     if safety:
         reasons.append(f"permission and safety files ({merge._files_cell(safety, 3)}): the engineer merges these")
     reasons += [f"\"Needs the engineer\": {p}" for p in merge.open_needs(str(view.get("body") or ""))]
-    likeness_reasons, likeness_notes = likeness_gate(pr, view)
+    likeness_reasons, likeness_notes, exception = likeness_gate(pr, view)
     reasons += likeness_reasons
     words = f"{ci_words} on {place_words}" if ci_words.startswith("CI") else f"{ci_words}; {place_words}"
+    words += f"; {exception or 'no exception'}, nothing open"
     return reasons, stacked_notes(pr) + likeness_notes, tip, words
 
 
@@ -338,7 +515,7 @@ def merge_pr(number: int, dry_run: bool) -> int:
             f"{'s' if len(reasons) > 1 else ''}); nothing was merged")  # fmt: skip
         return 1
     if dry_run:
-        say(f"gate: {pr.label} would merge into the art repo's {BASE} ({words}; no exception, nothing open)")
+        say(f"gate: {pr.label} would merge into the art repo's {BASE} ({words})")
         return 0
     now = main_tip()
     if now != tip:
@@ -352,7 +529,7 @@ def merge_pr(number: int, dry_run: bool) -> int:
         warn(f"GitHub does not show {pr.label} merged yet: check gh pr view {number} --repo {ART_REPO} --json state")
     say(
         f"wave: merged {pr.label} ({pr.head}) into the art repo's {BASE} as {sha[:12] or '?'} through GitHub; gate: "
-        f"{words}; no exception, nothing open"
+        f"{words}"
         + (f"; {len(notes)} gate note{'s' if len(notes) > 1 else ''} above" if notes else "")
         + ("" if confirmed else "; GitHub did not show it merged yet")
     )
