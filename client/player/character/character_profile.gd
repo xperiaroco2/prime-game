@@ -98,14 +98,14 @@ func rate_factor(base: StringName, slot: StringName, blend: Vector2) -> float:
 	return assumed / maxf(move_mps(base, slot, blend), 0.01)
 
 
-## The shipped character: the base alien (art#398's HANDOFF and swap note; its package at version 8,
-## the four-digit hand of art#434, #1788). Its sockets: the Hand in the curled fingers (version 8's
-## middle finger's curl centre: a held item the hand does not close round), the Grip in the hollow
-## of the grip's fist (#1788: the knife and the mug close the fingers into the runs' fist; measured
-## on that fist, between the middle finger's proximal and distal joints and the palm, as the curl
-## centre sits outside the closed fingers), the Belt on the hip, the Carry in front of the chest
-## (fitted on the idle clip: no carry clip); the art measured the others on the GLB at its own
-## size, so each point is scaled to the drawn one.
+## The shipped character: the base alien (art#398's HANDOFF and swap note; its package at version 9,
+## the look of art#452, #1817, on version 8's GLB, the four-digit hand of art#434, #1788). Its
+## sockets: the Hand in the curled fingers (version 8's middle finger's curl centre: a held item the
+## hand does not close round), the Grip in the hollow of the grip's fist (#1788: the knife and the
+## mug close the fingers into the runs' fist; measured on that fist, between the middle finger's
+## proximal and distal joints and the palm, as the curl centre sits outside the closed fingers), the
+## Belt on the hip, the Carry in front of the chest (fitted on the idle clip: no carry clip); the
+## art measured the others on the GLB at its own size, so each point is scaled to the drawn one.
 static func alien() -> CharacterProfile:
 	var out := CharacterProfile.new()
 	out.glb = "res://assets/characters/alien_chameleon/alien_chameleon.glb"

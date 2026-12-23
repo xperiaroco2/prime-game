@@ -4701,8 +4701,8 @@ unchanged.
 
 #### 4.7.53 The animated character (#522)
 The art character on the avatars, its clips from a pure mapping, and the knocked-down body as its skeleton's ragdoll.
-**The character is the base alien** (`assets/characters/alien_chameleon/`, art#398, §11.3; its package's version 8,
-the four-digit hand of art#434, since #1788);
+**The character is the base alien** (`assets/characters/alien_chameleon/`, art#398, §11.3; its package's version 9,
+the look of art#452, since #1817, on version 8's GLB, the four-digit hand of art#434, #1788);
 `assets/characters/slice_m1/` stays for its files and the tests' fixture.
 - **`CharacterProfile`** (`client/player/character/character_profile.gd`, #1693): what the game needs of a character
   beyond its scene, one per character (`alien()`, `slice_m1()`): its GLB, ragdoll and look files; the bones it hangs
@@ -4724,9 +4724,11 @@ the four-digit hand of art#434, since #1788);
   changes; the measured speeds times 0.94), within the rate clamp: the alien's back jog plays about 2.4 times the
   table's rate, nothing slides; the footsteps time its contacts by the same factor (`WorldSounds._cycle_of`). Its look
   (the client's port `alien_look/alien_dress.gd`: the static skin's `ShaderMaterial`s, its own per rig) takes the body
-  colour through the look (`AlienStatic.set_skin`; white puts back its own skin; a dead body keeps it, #1739). The first-person
-  hands are not the character (§4.7.69). Not built: the cast (heads, hair, faces, art#42) and which parts take the
-  body colour, and a mirror or shadow of the own living player.
+  colour through the look (`AlienStatic.set_skin`; white puts back the look file's own `skin` with its `light_gain`,
+  `AlienStatic.set_own_skin`, #1817; a dead body keeps the colour, #1739). The host gives every player one of the ten
+  colours (§3.5), so today no player wears the own skin. The first-person hands are not the character
+  (§4.7.69). Not built: the cast (heads, hair, faces, art#42) and which parts take the body colour, and a mirror or
+  shadow of the own living player.
 - `client/player/AvatarClips` (pure, `RefCounted`): the drawn state in, the clip out. The state is what the client may
   draw (invariants 2 and 7): a remote avatar's drawn move (its interpolated position's change over the drawn frame,
   never `Pose.velocity`, a claimed or host velocity; a source test holds it), its drawn body's yaw (the lagging

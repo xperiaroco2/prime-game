@@ -10,7 +10,10 @@ extends RefCounted
 ##   AlienDress.AlienStatic.set_skin(mats, Color("e98a8c"))  # a player's skin colour (sRGB)
 ## The look file holds the mask's file name (beside it; imported lossless, its .import shipped), the
 ## base skin (sRGB), the constant maps that stand in for the sidecar maps lost with D: ([r, g, b,
-## a]: a 4 x 4 texture) and the shader's "alive" levers.
+## a]: a 4 x 4 texture) and the shader's "alive" levers. Optional (art#450): the look's own "skin"
+## (sRGB), worn while no skin colour is picked, with its "light_gain"; "base_skin" stays the paint's
+## median, the recolour's base. Not ported: the package's optional colour slots of body B ("accent",
+## "gill", "bases"), which the chameleon's file has none of.
 
 const AlienStatic = preload("res://client/player/character/alien_look/alien_static.gd")
 
@@ -52,6 +55,10 @@ static func dress(model: Node, look: Dictionary, mask: Texture2D) -> Array[Shade
 	for sm: ShaderMaterial in mats:
 		for k: String in params:
 			sm.set_shader_parameter(k, params[k])
+	if look.has("skin"):  # the look's own skin, darker than the build's paint (art#450)
+		AlienStatic.set_own_skin(
+			mats, _col(look["skin"] as Array), look.get("light_gain", 1.0) as float
+		)
 	return mats
 
 
